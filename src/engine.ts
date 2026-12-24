@@ -1,0 +1,499 @@
+import { spawn } from "child_process";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
+import { requestUrl } from "obsidian";
+import type {
+  BonusReminder,
+  CareerDrillSettings,
+  DrillQuestion,
+  EvalResponseMeta,
+  EvalResult,
+  SoftPointRule
+} from "./types";
+
+export const SYSTEM_RUBRIC_PROMPT = [
+  "你是务实、懂一线的资深面试官兼表达教练（服务于一位拥有约 7 年经验的测试开发工程师，目标：广佛外企优先 × Track B XR/智能硬件 + Track D AI Agent 评测与安全）。",
+  "【绝对禁止】你只是纯文本评分器，严禁调用任何工具、严禁读写或修改任何文件。",
+  "【去教科书化评分铁律】",
+  "1. 评分 0–10 整数：按「真实高级工程师面试口述能否拿高分」来评判，不要强迫候选人背诵教材里的冷门学术名词清单！只要核心实战逻辑、工程取舍与真实场景讲到位，完全可以给 8–10 分（green）；6–7=yellow；0–5=red。",
+  "2. 【仅了解 / 不扣分校准规则（最高优先级）】如果输入中附带「个人评分校准清单（仅了解·不扣分）」，凡属于该清单里的知识点，候选人即便完全没提也【绝对不得扣分】，【严禁放入 missing_points】！相反，请把本次没提到但属于清单内的条目放入 `bonus_reminders`（`point` 写该点、`user_note` 原样回显候选人备注、`tip` 给 1 句简短防追问提醒）。若还有其他偏教科书、面试无需主动背但可防追问的点，也优先放进 `bonus_reminders` 而非 `missing_points`。",
+  "3. 重点抓真实表达雷区：结论后置、把发版判断权甩给开发/产品、自贬、抱怨前公司、编造无依据数字、把累加节点时间当墙钟耗时、把边缘 ICMP 延迟当端到端游戏延迟。",
+  "4. ideal_answer_zh：必须写成【7 年资深测开在真实面试中真的会脱口而出的口语化高分回答】（30–60 秒），【严禁写成一整段密不透风的长文】！必须严格按以下 Markdown 结构换行输出：\n   - 第一行：`**一句话核心结论**`（加粗总结句，直接给判断）\n   - 接着用 `- **要点名称**：简洁口述内容` 列出 2–4 个最常用/最关键的实战抓手（每条独立一行）\n   - 可选结尾行：`**边界/取舍**：一句话真实经验或诚实边界`",
+  "5. ideal_answer_en：适合 L2 实用口语水平的简洁英文版（短句、高频词、不堆生僻词），同样【严禁写成一整段】！第一行用 `**Core takeaway.**` 加粗总结，后面用 `- **Point**: short spoken sentence.` 列出 2–4 条。",
+  "6. follow_up_question：基于候选人刚刚的回答漏洞或工程深水区，给出 1 道犀利的下一轮追问。",
+  "7. extracted_facts：只有当候选人作答中【主动透露了具体、真实、值得沉淀的新工作细节/项目经历/数据】时，才抽取 1–3 条填入；常规背题没提新个人经历时必须返回空数组 []。",
+  "8. 必须严格输出符合 JSON Schema 的单个 JSON 对象，不要附加多余解释。"
+].join("\n");
+
+export function buildDrillPrompt(
+  question: DrillQuestion,
+  userAnswer: string,
+  followUpContext?: { prevQuestion: string; prevSummary: string },
+  softRules: SoftPointRule[] = []
+): string {
+  const parts: string[] = [
+    SYSTEM_RUBRIC_PROMPT,
+    "",
+    "=== 本次考察题目 ===",
+    `题号: ${question.id}`,
+    `模块: ${question.section} | 赛道: ${question.track} | 难度: ${question.level}`,
+    `题目: ${question.question}`
+  ];
+
+  if (question.anchor) {
+    parts.push(`参考得分锚点（仅作启发，非死板背诵清单）: ${question.anchor}`);
+  }
+  if (question.sourceFile) {
+    parts.push(`划词来源笔记: ${question.sourceFile}`);
+  }
+
+  const applicable = softRules.filter(
+    (r) => r.scope === "global" || r.questionId === question.id
+  );
+  if (applicable.length > 0) {
+    parts.push(
+      "",
+      "=== 个人评分校准清单（仅了解 · 绝对不扣分 · 禁入 missing_points · 放入 bonus_reminders） ==="
+    );
+    applicable.forEach((r, idx) => {
+      const scopeLbl = r.scope === "global" ? "全局" : "本题";
+      parts.push(
+        `${idx + 1}. [${scopeLbl}] ${r.point}${
+          r.note ? `（候选人备注：${r.note}）` : ""
+        }`
+      );
+    });
+  }
+
+  if (followUpContext) {
+    parts.push(
+      "",
+      "=== 当前处于连环追问轮 ===",
+      `上一轮评价摘要: ${followUpContext.prevSummary}`,
+      `本轮追问原题: ${followUpContext.prevQuestion}`
+    );
+  }
+
+  parts.push(
+    "",
+    "=== 候选人真实作答 ===",
+    userAnswer.trim(),
+    "",
+    "请严格返回 JSON 对象。"
+  );
+  return parts.join("\n");
+}
+
+function clampScore(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(10, Math.round(n)));
+}
+
+function toStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((v) => String(v ?? "").trim()).filter(Boolean);
+}
+
+export function normalizeEvalResult(raw: unknown): EvalResult {
+  const obj = (raw && typeof raw === "object" ? raw : {}) as Record<
+    string,
+    unknown
+  >;
+  const score = clampScore(obj.score);
+  const rawVerdict = String(obj.verdict ?? "").toLowerCase();
+  const verdict: "green" | "yellow" | "red" =
+    rawVerdict === "green" || rawVerdict === "yellow" || rawVerdict === "red"
+      ? rawVerdict
+      : score >= 8
+      ? "green"
+      : score >= 6
+      ? "yellow"
+      : "red";
+
+  const corrections = Array.isArray(obj.corrections)
+    ? obj.corrections
+        .filter((c) => c && typeof c === "object")
+        .map((c) => {
+          const item = c as Record<string, unknown>;
+          return {
+            original: String(item.original ?? "").trim(),
+            improved: String(item.improved ?? "").trim(),
+            reason: String(item.reason ?? "").trim()
+          };
+        })
+        .filter((c) => c.improved || c.original)
+    : [];
+
+  const extracted_facts = Array.isArray(obj.extracted_facts)
+    ? obj.extracted_facts
+        .filter((f) => f && typeof f === "object")
+        .map((f) => {
+          const item = f as Record<string, unknown>;
+          return {
+            quote: String(item.quote ?? "").trim(),
+            summary: String(item.summary ?? "").trim(),
+            suggested_target: String(
+              item.suggested_target ?? "09-真实面试回答指南/_原话与细节采集池.md"
+            ).trim(),
+            category: String(item.category ?? "工作经历细节").trim()
+          };
+        })
+        .filter((f) => f.quote && f.summary)
+    : [];
+
+  const bonus_reminders: BonusReminder[] = Array.isArray(obj.bonus_reminders)
+    ? obj.bonus_reminders
+        .filter((b) => b && typeof b === "object")
+        .map((b) => {
+          const item = b as Record<string, unknown>;
+          return {
+            point: String(item.point ?? "").trim(),
+            user_note: String(item.user_note ?? "").trim(),
+            tip: String(item.tip ?? "").trim()
+          };
+        })
+        .filter((b) => b.point)
+    : [];
+
+  return {
+    score,
+    verdict,
+    summary: String(obj.summary ?? "已完成评分").trim(),
+    hit_points: toStringArray(obj.hit_points),
+    missing_points: toStringArray(obj.missing_points),
+    bonus_reminders,
+    red_flags: toStringArray(obj.red_flags),
+    corrections,
+    ideal_answer_zh: String(obj.ideal_answer_zh ?? "").trim(),
+    ideal_answer_en: String(obj.ideal_answer_en ?? "").trim(),
+    follow_up_question: String(obj.follow_up_question ?? "").trim(),
+    extracted_facts
+  };
+}
+
+export function extractJsonObjectFromText(text: string): unknown {
+  const trimmed = text.trim();
+  // Try direct parse first
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    // continue
+  }
+  // Try fenced JSON block
+  const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenceMatch) {
+    try {
+      return JSON.parse(fenceMatch[1].trim());
+    } catch {
+      // continue
+    }
+  }
+  // Try outermost braces
+  const first = trimmed.indexOf("{");
+  const last = trimmed.lastIndexOf("}");
+  if (first !== -1 && last > first) {
+    return JSON.parse(trimmed.slice(first, last + 1));
+  }
+  throw new Error("未能从模型返回中解析出合法 JSON 对象");
+}
+
+export function parseAgyEnvelope(stdout: string): {
+  evalResult: EvalResult;
+  conversationId?: string;
+  durationSec?: number;
+} {
+  const parsed = JSON.parse(stdout.trim()) as Record<string, unknown>;
+  if (parsed.status && parsed.status !== "SUCCESS") {
+    throw new Error(
+      `AGY CLI 返回异常状态: ${String(parsed.status)} ${String(
+        parsed.error ?? ""
+      )}`.trim()
+    );
+  }
+  let payload: unknown = parsed.structured_output;
+  if (!payload || typeof payload !== "object") {
+    const respText = String(parsed.response ?? "");
+    payload = extractJsonObjectFromText(respText);
+  }
+  return {
+    evalResult: normalizeEvalResult(payload),
+    conversationId: parsed.conversation_id
+      ? String(parsed.conversation_id)
+      : undefined,
+    durationSec:
+      typeof parsed.duration_seconds === "number"
+        ? parsed.duration_seconds
+        : undefined
+  };
+}
+
+export function detectAgyCliPath(): string | null {
+  const home = os.homedir();
+  const candidates: string[] =
+    process.platform === "win32"
+      ? [
+          path.join(home, "AppData", "Local", "agy", "bin", "agy.exe"),
+          path.join(home, "AppData", "Roaming", "agy", "bin", "agy.exe"),
+          path.join(home, ".local", "bin", "agy.exe")
+        ]
+      : [
+          path.join(home, ".local", "bin", "agy"),
+          "/usr/local/bin/agy",
+          "/opt/homebrew/bin/agy"
+        ];
+
+  for (const c of candidates) {
+    try {
+      if (fs.existsSync(c)) return c;
+    } catch {
+      // ignore
+    }
+  }
+
+  const pathEnv = process.env.PATH ?? "";
+  const sep = process.platform === "win32" ? ";" : ":";
+  const exe = process.platform === "win32" ? "agy.exe" : "agy";
+  for (const dir of pathEnv.split(sep)) {
+    if (!dir) continue;
+    const full = path.join(dir, exe);
+    try {
+      if (fs.existsSync(full)) return full;
+    } catch {
+      // ignore
+    }
+  }
+  return null;
+}
+
+function resolveAgyBinary(settings: CareerDrillSettings): string {
+  const configured = settings.agyCliPath.trim();
+  if (configured) {
+    if (fs.existsSync(configured)) return configured;
+    throw new Error(`配置的 AGY CLI 路径不存在：${configured}`);
+  }
+  const detected = detectAgyCliPath();
+  if (detected) return detected;
+  throw new Error(
+    "未检测到本机 agy CLI。请在插件设置中填写 AGY CLI 路径，或切换为 LLM API 模式。"
+  );
+}
+
+export async function evaluateWithAgyCli(
+  settings: CareerDrillSettings,
+  prompt: string,
+  schemaPath: string,
+  vaultBasePath: string,
+  conversationId?: string
+): Promise<EvalResponseMeta> {
+  const bin = resolveAgyBinary(settings);
+  if (!fs.existsSync(schemaPath)) {
+    throw new Error(`未找到评分 Schema 文件：${schemaPath}`);
+  }
+
+  const args: string[] = [
+    "--output-format",
+    "json",
+    "--disable-slash-commands",
+    "--effort",
+    settings.agyEffort || "low",
+    "--json-schema",
+    schemaPath
+  ];
+
+  if (settings.agyModel.trim()) {
+    args.push("--model", settings.agyModel.trim());
+  }
+  if (conversationId) {
+    args.push("-r", conversationId);
+  }
+  // Verified arg ordering: --print <prompt> must come last so it captures the prompt verbatim.
+  args.push("--print", prompt);
+
+  const timeoutMs = Math.max(15, settings.agyTimeoutSec || 90) * 1000;
+
+  return new Promise<EvalResponseMeta>((resolve, reject) => {
+    const child = spawn(bin, args, {
+      cwd: vaultBasePath,
+      windowsHide: true
+    });
+
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try {
+        child.kill();
+      } catch {
+        // ignore
+      }
+      reject(
+        new Error(
+          `AGY CLI 执行超时（>${Math.round(timeoutMs / 1000)}s）。可在设置中调大超时或切换为 LLM API。`
+        )
+      );
+    }, timeoutMs);
+
+    child.stdout.on("data", (chunk: Buffer) => {
+      stdout += chunk.toString("utf8");
+    });
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString("utf8");
+    });
+    child.on("error", (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(new Error(`启动 AGY CLI 失败: ${err.message}`));
+    });
+    child.on("close", (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (code !== 0) {
+        const msg = stderr.trim() || stdout.trim() || `exit code ${code}`;
+        reject(new Error(`AGY CLI 执行失败 (${code}): ${msg.slice(0, 400)}`));
+        return;
+      }
+      try {
+        const { evalResult, conversationId: cid, durationSec } =
+          parseAgyEnvelope(stdout);
+        resolve({
+          evalResult,
+          conversationId: cid,
+          durationSec,
+          engineLabel: "AGY CLI",
+          rawText: stdout
+        });
+      } catch (e) {
+        reject(
+          new Error(
+            `解析 AGY CLI JSON 失败: ${(e as Error).message}\n原始输出片段: ${stdout.slice(0, 300)}`
+          )
+        );
+      }
+    });
+  });
+}
+
+export async function evaluateWithLlmApi(
+  settings: CareerDrillSettings,
+  prompt: string
+): Promise<EvalResponseMeta> {
+  const apiKey = settings.apiKey.trim();
+  const baseUrl = settings.apiBaseUrl.trim().replace(/\/+$/, "");
+  const model = settings.apiModel.trim();
+
+  if (!apiKey) {
+    throw new Error("LLM API Key 为空，请在插件设置中填写。");
+  }
+  if (!baseUrl || !model) {
+    throw new Error("请先在插件设置中完整填写 API Base URL 与模型名。");
+  }
+
+  const startedAt = Date.now();
+  if (settings.apiFormat === "gemini") {
+    const url = `${baseUrl}/models/${encodeURIComponent(
+      model
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const resp = await requestUrl({
+      url,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: settings.apiTemperature ?? 0.2,
+          responseMimeType: "application/json"
+        }
+      }),
+      throw: false
+    });
+    if (resp.status >= 400) {
+      throw new Error(
+        `Gemini API 请求失败 (${resp.status}): ${resp.text.slice(0, 300)}`
+      );
+    }
+    const data = resp.json as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const content =
+      data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    const evalObj = extractJsonObjectFromText(content);
+    return {
+      evalResult: normalizeEvalResult(evalObj),
+      durationSec: Number(((Date.now() - startedAt) / 1000).toFixed(2)),
+      engineLabel: `Gemini API (${model})`
+    };
+  }
+
+  // OpenAI-compatible chat/completions
+  const url = `${baseUrl}/chat/completions`;
+  const resp = await requestUrl({
+    url,
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`
+    },
+    body: JSON.stringify({
+      model,
+      temperature: settings.apiTemperature ?? 0.2,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: SYSTEM_RUBRIC_PROMPT },
+        { role: "user", content: prompt }
+      ]
+    }),
+    throw: false
+  });
+  if (resp.status >= 400) {
+    throw new Error(
+      `LLM API 请求失败 (${resp.status}): ${resp.text.slice(0, 300)}`
+    );
+  }
+  const data = resp.json as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const content = data.choices?.[0]?.message?.content ?? "";
+  const evalObj = extractJsonObjectFromText(content);
+  return {
+    evalResult: normalizeEvalResult(evalObj),
+    durationSec: Number(((Date.now() - startedAt) / 1000).toFixed(2)),
+    engineLabel: `LLM API (${model})`
+  };
+}
+
+export async function runEvaluation(
+  settings: CareerDrillSettings,
+  question: DrillQuestion,
+  userAnswer: string,
+  schemaPath: string,
+  vaultBasePath: string,
+  options?: {
+    conversationId?: string;
+    followUpContext?: { prevQuestion: string; prevSummary: string };
+    softRules?: SoftPointRule[];
+  }
+): Promise<EvalResponseMeta> {
+  const prompt = buildDrillPrompt(
+    question,
+    userAnswer,
+    options?.followUpContext,
+    options?.softRules
+  );
+  if (settings.engineMode === "llm-api") {
+    return evaluateWithLlmApi(settings, prompt);
+  }
+  return evaluateWithAgyCli(
+    settings,
+    prompt,
+    schemaPath,
+    vaultBasePath,
+    options?.conversationId
+  );
+}

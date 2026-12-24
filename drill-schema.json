@@ -1,0 +1,93 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["green", "yellow", "red"]
+    },
+    "summary": {
+      "type": "string"
+    },
+    "hit_points": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "missing_points": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "bonus_reminders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "point": { "type": "string" },
+          "user_note": { "type": "string" },
+          "tip": { "type": "string" }
+        },
+        "required": ["point", "user_note", "tip"]
+      }
+    },
+    "red_flags": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "corrections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "original": { "type": "string" },
+          "improved": { "type": "string" },
+          "reason": { "type": "string" }
+        },
+        "required": ["original", "improved", "reason"]
+      }
+    },
+    "ideal_answer_zh": {
+      "type": "string"
+    },
+    "ideal_answer_en": {
+      "type": "string"
+    },
+    "follow_up_question": {
+      "type": "string"
+    },
+    "extracted_facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "quote": { "type": "string" },
+          "summary": { "type": "string" },
+          "suggested_target": { "type": "string" },
+          "category": { "type": "string" }
+        },
+        "required": ["quote", "summary", "suggested_target", "category"]
+      }
+    }
+  },
+  "required": [
+    "score",
+    "verdict",
+    "summary",
+    "hit_points",
+    "missing_points",
+    "bonus_reminders",
+    "red_flags",
+    "corrections",
+    "ideal_answer_zh",
+    "ideal_answer_en",
+    "follow_up_question",
+    "extracted_facts"
+  ]
+}
