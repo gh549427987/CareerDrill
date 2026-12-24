@@ -1,14 +1,28 @@
 import { App, normalizePath } from "obsidian";
+import { formatMockReportMarkdown } from "./mockInterview";
 import { formatLocalDate, getMastery } from "./sm2";
 import type {
   CareerDrillSettings,
   DrillAttempt,
   DrillQuestion,
   FactInboxStore,
+  MockInterviewReport,
+  MockReportStore,
   PendingFact,
   ProgressStore,
   RubricOverrideStore
 } from "./types";
+import {
+  formatWeeklyReportFilename,
+  formatWeeklyReportMarkdown,
+  type WeeklyReportData
+} from "./weeklyReport";
+
+const EMPTY_MOCK_REPORTS = (): MockReportStore => ({
+  version: 1,
+  updatedAt: new Date().toISOString(),
+  reports: []
+});
 
 const EMPTY_OVERRIDES = (): RubricOverrideStore => ({
   version: 1,
@@ -30,9 +44,14 @@ const EMPTY_INBOX = (): FactInboxStore => ({
 
 async function ensureFolder(app: App, folderPath: string): Promise<void> {
   const norm = normalizePath(folderPath);
-  const exists = await app.vault.adapter.exists(norm);
-  if (!exists) {
-    await app.vault.adapter.mkdir(norm);
+  if (!norm || norm === ".") return;
+  const parts = norm.split("/").filter(Boolean);
+  let current = "";
+  for (const part of parts) {
+    current = current ? `${current}/${part}` : part;
+    if (!(await app.vault.adapter.exists(current))) {
+      await app.vault.adapter.mkdir(current);
+    }
   }
 }
 
@@ -121,6 +140,59 @@ export async function saveRubricOverrides(
   store.updatedAt = new Date().toISOString();
   const filePath = normalizePath(`${settings.dataFolder}/rubric-overrides.json`);
   await app.vault.adapter.write(filePath, JSON.stringify(store, null, 2));
+}
+
+export async function loadMockReports(
+  app: App,
+  settings: CareerDrillSettings
+): Promise<MockReportStore> {
+  const filePath = normalizePath(`${settings.dataFolder}/mock-reports.json`);
+  try {
+    if (!(await app.vault.adapter.exists(filePath))) {
+      return EMPTY_MOCK_REPORTS();
+    }
+    const raw = await app.vault.adapter.read(filePath);
+    const parsed = JSON.parse(raw) as MockReportStore;
+    if (!parsed || !Array.isArray(parsed.reports)) return EMPTY_MOCK_REPORTS();
+    return parsed;
+  } catch {
+    return EMPTY_MOCK_REPORTS();
+  }
+}
+
+export async function saveMockReports(
+  app: App,
+  settings: CareerDrillSettings,
+  store: MockReportStore
+): Promise<void> {
+  await ensureFolder(app, settings.dataFolder);
+  store.updatedAt = new Date().toISOString();
+  const filePath = normalizePath(`${settings.dataFolder}/mock-reports.json`);
+  await app.vault.adapter.write(filePath, JSON.stringify(store, null, 2));
+}
+
+export async function saveMockReportMarkdown(
+  app: App,
+  settings: CareerDrillSettings,
+  report: MockInterviewReport
+): Promise<string> {
+  const outPath = normalizePath(report.markdownPath);
+  const parent = outPath.split("/").slice(0, -1).join("/");
+  if (parent) await ensureFolder(app, parent);
+  await app.vault.adapter.write(outPath, formatMockReportMarkdown(report));
+  return outPath;
+}
+
+export async function exportWeeklyReportMarkdown(
+  app: App,
+  settings: CareerDrillSettings,
+  report: WeeklyReportData
+): Promise<string> {
+  await ensureFolder(app, settings.dataFolder);
+  const filename = formatWeeklyReportFilename(report.reportDate);
+  const outPath = normalizePath(`${settings.dataFolder}/${filename}`);
+  await app.vault.adapter.write(outPath, formatWeeklyReportMarkdown(report));
+  return outPath;
 }
 
 export async function approveFactToPool(

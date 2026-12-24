@@ -1,6 +1,6 @@
 {
   "name": "career-drill",
-  "version": "2.4.0",
+  "version": "3.0.0",
   "description": "Read-only interview question bank drilling studio for Obsidian — React + shadcn/ui + ECharts + AGY CLI / LLM API dual-engine grading + SM-2 spaced repetition.",
   "main": "main.js",
   "scripts": {

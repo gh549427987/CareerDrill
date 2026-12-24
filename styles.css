@@ -1786,3 +1786,331 @@
     justify-content: flex-end;
   }
 }
+
+/* ============================================================
+   v3.0.0 · Red Drill Button, P7 Oral Framework Drawer,
+   Mock Interview Mode & Report Viewer (strictly .cd-app scoped)
+   ============================================================ */
+
+.cd-app .cd-red-drill-btn {
+  border-color: color-mix(in srgb, var(--cd-red) 45%, var(--cd-border));
+  color: var(--cd-red);
+}
+
+.cd-app .cd-red-drill-btn:hover:not(:disabled) {
+  background: var(--cd-red-soft);
+  border-color: var(--cd-red);
+}
+
+.cd-app .cd-red-drill-btn.has-reds {
+  background: var(--cd-red-soft);
+  border-color: color-mix(in srgb, var(--cd-red) 65%, var(--cd-border));
+  font-weight: 650;
+}
+
+/* P7 Oral Framework Drawer */
+.cd-framework-drawer {
+  border-left: 3px solid var(--cd-accent);
+  background: color-mix(in srgb, var(--cd-accent-soft) 35%, var(--cd-card));
+}
+
+.cd-framework-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 780px) {
+  .cd-framework-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cd-framework-card {
+  padding: 12px 13px;
+  border-radius: var(--cd-radius-sm);
+  border: 1px solid var(--cd-border);
+  background: var(--cd-card);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.cd-framework-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--cd-fg);
+}
+
+.cd-framework-summary {
+  font-size: 12px;
+  color: var(--cd-fg-muted);
+  line-height: 1.45;
+}
+
+.cd-framework-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cd-framework-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.cd-framework-step-key {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--cd-card-muted);
+  border: 1px solid var(--cd-border);
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--cd-accent);
+}
+
+.cd-framework-step-text {
+  color: var(--cd-fg);
+  word-break: break-word;
+}
+
+.cd-framework-pitfall {
+  font-size: 11.5px;
+  color: var(--cd-amber);
+  font-weight: 550;
+  padding-top: 4px;
+  border-top: 1px dashed var(--cd-border);
+}
+
+/* Mock Interview Templates */
+.cd-mock-tpl-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 780px) {
+  .cd-mock-tpl-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cd-mock-tpl-card {
+  padding: 15px 16px;
+  border-radius: var(--cd-radius);
+  border: 1px solid var(--cd-border);
+  background: var(--cd-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color 0.14s ease, transform 0.1s ease;
+}
+
+.cd-mock-tpl-card:hover {
+  border-color: var(--cd-accent);
+  transform: translateY(-1px);
+}
+
+.cd-mock-tpl-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cd-fg);
+  line-height: 1.35;
+}
+
+.cd-mock-tpl-desc {
+  font-size: 12.5px;
+  color: var(--cd-fg-muted);
+  line-height: 1.5;
+  flex: 1;
+}
+
+.cd-app .cd-mock-start-btn {
+  width: 100%;
+  height: auto !important;
+  min-height: 36px;
+  padding: 7px 14px;
+  white-space: normal !important;
+}
+
+/* Active Mock Session Control & Countdown */
+.cd-mock-control-card {
+  border-top: 3px solid var(--cd-accent);
+}
+
+.cd-mock-session-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cd-fg);
+}
+
+.cd-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--cd-accent);
+  background: var(--cd-accent-soft);
+  color: var(--cd-accent);
+  font-weight: 700;
+}
+
+.cd-timer-pill.is-warn {
+  border-color: var(--cd-amber);
+  background: var(--cd-amber-soft);
+  color: var(--cd-amber);
+}
+
+.cd-timer-pill.is-urgent {
+  border-color: var(--cd-red);
+  background: var(--cd-red-soft);
+  color: var(--cd-red);
+}
+
+.cd-timer-pill.is-paused {
+  opacity: 0.85;
+}
+
+.cd-timer-text {
+  font-size: 16px;
+  letter-spacing: 0.04em;
+}
+
+/* Mock Reports */
+.cd-mock-report--pass {
+  border-top: 3px solid var(--cd-green);
+}
+
+.cd-mock-report--borderline {
+  border-top: 3px solid var(--cd-amber);
+}
+
+.cd-mock-report--needs-work {
+  border-top: 3px solid var(--cd-red);
+}
+
+.cd-mock-report-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 680px) {
+  .cd-mock-report-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cd-mock-kpi {
+  padding: 10px 12px;
+  border-radius: var(--cd-radius-sm);
+  border: 1px solid var(--cd-border);
+  background: var(--cd-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cd-mock-kpi-val {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--cd-fg);
+}
+
+.cd-mock-kpi-val small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--cd-fg-muted);
+  margin-left: 2px;
+}
+
+.cd-mock-detail-cell {
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cd-mock-detail-q {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--cd-fg);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.cd-mock-weak-item {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--cd-card) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cd-red) 28%, var(--cd-border));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cd-mock-hist-item {
+  border-radius: var(--cd-radius-sm);
+  border: 1px solid var(--cd-border);
+  background: var(--cd-bg);
+  overflow: hidden;
+}
+
+.cd-app .cd-mock-hist-btn {
+  width: 100%;
+  height: auto !important;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--cd-fg);
+  text-align: left;
+  white-space: normal !important;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.cd-app .cd-mock-hist-btn:hover {
+  background: var(--cd-card-muted);
+}
+
+.cd-mock-hist-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cd-mock-hist-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--cd-fg);
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.cd-mock-hist-body {
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--cd-border);
+  background: var(--cd-card);
+}
+
+@media (max-width: 680px) {
+  .cd-app .cd-mock-hist-btn {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

@@ -4,7 +4,9 @@ import {
   ArrowDown,
   ArrowUp,
   BarChart3,
+  BookMarked,
   BookOpen,
+  Calendar,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -13,6 +15,7 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Flame,
   Globe,
   History,
   Lightbulb,
@@ -24,6 +27,7 @@ import {
   Settings,
   Shuffle,
   Target,
+  Timer,
   Trash2,
   Zap
 } from "lucide-react";
@@ -47,6 +51,8 @@ import type { DrillController } from "../state";
 import type { Mastery, PickMode } from "../types";
 import { AttemptDetailView } from "./AttemptDetailView";
 import { EChartBox } from "./EChartBox";
+import { MockInterviewTab } from "./MockInterviewTab";
+import { OralFrameworkDrawer } from "./OralFrameworkDrawer";
 import {
   Badge,
   Button,
@@ -68,7 +74,7 @@ import {
 } from "./shared";
 import { TaskQueueDock } from "./TaskQueueDock";
 
-type MainTab = "studio" | "history" | "bank" | "analytics" | "inbox";
+type MainTab = "studio" | "mock" | "history" | "bank" | "analytics" | "inbox";
 
 const INBOX_FACT_CATEGORIES = [
   "工作经历细节",
@@ -85,6 +91,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const [masteryFilter, setMasteryFilter] = useState<"ALL" | Mastery>("ALL");
   const [bankSection, setBankSection] = useState("ALL");
   const [showQRules, setShowQRules] = useState(false);
+  const [showFrameworkDrawer, setShowFrameworkDrawer] = useState(false);
   const [showFloatingSwitcher, setShowFloatingSwitcher] = useState(false);
   const [activeMocId, setActiveMocId] = useState("anchor-question");
 
@@ -447,6 +454,11 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
           onChange={(id) => setTab(id as MainTab)}
           items={[
             { id: "studio", label: "刷题工作台", icon: <Target size={14} /> },
+            {
+              id: "mock",
+              label: ctrl.mockSession ? "模拟面试 · 进行中" : "模拟面试",
+              icon: <Timer size={14} />
+            },
             { id: "history", label: "作答记录", icon: <History size={14} /> },
             { id: "bank", label: "题库总览", icon: <BookOpen size={14} /> },
             { id: "analytics", label: "数据仪表盘", icon: <BarChart3 size={14} /> },
@@ -522,12 +534,35 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                     onChange={(v) => ctrl.setSessionSize(Number(v))}
                   />
                   <Button
+                    variant="outline"
+                    className={`cd-red-drill-btn ${stats.red > 0 ? "has-reds" : ""}`}
+                    onClick={() => ctrl.startRedDrillSession(10)}
+                    title="一键按分数升序打包当前红题（无红题时自动回退黄题）"
+                  >
+                    <Flame size={14} />
+                    红题攻坚{stats.red > 0 ? ` (${stats.red})` : ""}
+                  </Button>
+                  <Button
+                    variant={showFrameworkDrawer ? "secondary" : "outline"}
+                    onClick={() => setShowFrameworkDrawer((v) => !v)}
+                    title="展开 / 折叠 P7 口语框架速查抽屉"
+                  >
+                    <BookMarked size={14} />
+                    口语框架
+                  </Button>
+                  <Button
                     onClick={() => ctrl.startNewSession(ctrl.sessionSize)}
                   >
                     <Shuffle size={14} /> 开启新问卷
                   </Button>
                 </CardContent>
               </Card>
+
+              {/* 1b. Collapsible P7 Oral Framework Quick-Reference Drawer */}
+              <OralFrameworkDrawer
+                open={showFrameworkDrawer}
+                onClose={() => setShowFrameworkDrawer(false)}
+              />
 
               {/* 2. Session Stepper Bar (5 Questions per Quiz) */}
               {ctrl.sessionSlots.length > 0 && (
@@ -539,6 +574,17 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                         <span className="cd-section-label">
                           面试题进度：{sessionAnsweredCount}/{ctrl.sessionSlots.length} 已提交
                         </span>
+                        {ctrl.sessionLabel && (
+                          <Badge
+                            variant={
+                              ctrl.sessionLabel.includes("红题")
+                                ? "red"
+                                : "amber"
+                            }
+                          >
+                            {ctrl.sessionLabel}
+                          </Badge>
+                        )}
                         <Badge variant="outline">
                           已出分 {sessionDoneSlots.length}/{ctrl.sessionSlots.length}
                         </Badge>
@@ -886,6 +932,8 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
               )}
             </div>
           )}
+
+          {tab === "mock" && <MockInterviewTab ctrl={ctrl} />}
 
           {tab === "history" && (
             <div className="cd-stack-md">
@@ -1336,13 +1384,20 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                         所有记录同步写至 _drill_data/练习日志/YYYY-MM-DD.md
                       </CardDescription>
                     </div>
-                    <div className="cd-row-gap-sm">
+                    <div className="cd-row-gap-sm cd-wrap">
                       <Button
                         variant="outline"
                         size="sm"
                         onClick={() => ctrl.openTodayLog()}
                       >
                         <FileText size={14} /> 打开今日日志
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => ctrl.exportWeeklyReport()}
+                      >
+                        <Calendar size={14} /> 导出近 7 天周报
                       </Button>
                       <Button size="sm" onClick={() => ctrl.syncDashboard()}>
                         <RefreshCw size={14} /> 同步 Markdown 看板
@@ -1701,6 +1756,10 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
           onJumpToQuestion={(qid) => {
             ctrl.jumpToQuestionId(qid);
             setTab("studio");
+          }}
+          onJumpToTask={(task) => {
+            const targetTab = ctrl.jumpToTask(task);
+            setTab(targetTab);
           }}
         />
       </div>

@@ -38,6 +38,8 @@ export interface GradingTask {
   answer: string;
   conversationId?: string;
   followUpContext?: { prevQuestion: string; prevSummary: string };
+  source?: "studio" | "mock";
+  mockSessionId?: string;
   status: "queued" | "running" | "done" | "error";
   enqueuedAt: number;
   startedAt?: number;
@@ -45,6 +47,98 @@ export interface GradingTask {
   score?: number;
   verdict?: "green" | "yellow" | "red";
   error?: string;
+}
+
+export type MockTemplateId =
+  | "track-b-xr-hw"
+  | "track-d-ai-agent"
+  | "foreign-l2-behavioral"
+  | "red-pressure";
+
+export type MockVerdict = "pass" | "borderline" | "needs-work";
+
+export interface MockInterviewTemplate {
+  id: MockTemplateId;
+  slug: string;
+  name: string;
+  shortName: string;
+  subtitle: string;
+  description: string;
+  questionCount: number;
+  durationMinutes: number;
+  primaryTracks: string[];
+  secondaryTracks: string[];
+  mode: "track" | "red-pressure";
+}
+
+export interface MockReportItem {
+  questionId: string;
+  section: string;
+  track: string;
+  level: string;
+  question: string;
+  userAnswer: string;
+  score: number | null;
+  verdict: "green" | "yellow" | "red" | "unanswered" | "ungraded";
+  summary: string;
+  hitPoints: string[];
+  missingPoints: string[];
+  redFlags: string[];
+  durationSec?: number;
+}
+
+export interface MockWeaknessItem {
+  questionId: string;
+  score: number;
+  question: string;
+  summary: string;
+  missingPoints: string[];
+  redFlags: string[];
+}
+
+export interface MockInterviewReport {
+  id: string;
+  templateId: MockTemplateId;
+  templateSlug: string;
+  templateName: string;
+  selectionNote: string;
+  startedAt: string;
+  finishedAt: string;
+  durationPlannedSec: number;
+  durationUsedSec: number;
+  earlySubmit: boolean;
+  totalQuestions: number;
+  answeredCount: number;
+  gradedCount: number;
+  avgScore: number;
+  verdict: MockVerdict;
+  verdictLabel: "稳过" | "边缘" | "需加强";
+  items: MockReportItem[];
+  strengths: string[];
+  weaknesses: MockWeaknessItem[];
+  nextActions: string[];
+  markdownPath: string;
+}
+
+export interface MockReportStore {
+  version: number;
+  updatedAt: string;
+  reports: MockInterviewReport[];
+}
+
+export type MockSessionStatus = "running" | "paused" | "awaiting-grades";
+
+export interface MockSessionState {
+  id: string;
+  template: MockInterviewTemplate;
+  selectionNote: string;
+  slots: SessionSlot[];
+  activeSlotIndex: number;
+  startedAt: string;
+  durationPlannedSec: number;
+  remainingSec: number;
+  status: MockSessionStatus;
+  earlySubmit: boolean;
 }
 
 export interface DrillQuestion {

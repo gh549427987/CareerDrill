@@ -13,9 +13,11 @@ import { CareerDrillSettingTab } from "./settings";
 import { DrillController } from "./state";
 import {
   loadFactInbox,
+  loadMockReports,
   loadProgressStore,
   loadRubricOverrides,
   saveFactInbox,
+  saveMockReports,
   saveProgressStore,
   saveRubricOverrides
 } from "./store";
@@ -24,6 +26,7 @@ import {
   DEFAULT_SETTINGS,
   type DrillQuestion,
   type FactInboxStore,
+  type MockReportStore,
   type ProgressStore,
   type RubricOverrideStore
 } from "./types";
@@ -40,6 +43,7 @@ export default class CareerDrillPlugin extends Plugin {
   progressStore: ProgressStore = { version: 1, updatedAt: "", items: {} };
   factInbox: FactInboxStore = { version: 1, updatedAt: "", items: [] };
   rubricOverrides: RubricOverrideStore = { version: 1, updatedAt: "", rules: [] };
+  mockReportStore: MockReportStore = { version: 1, updatedAt: "", reports: [] };
   controller: DrillController;
   private loaded = false;
 
@@ -142,6 +146,7 @@ export default class CareerDrillPlugin extends Plugin {
     this.progressStore = await loadProgressStore(this.app, this.settings);
     this.factInbox = await loadFactInbox(this.app, this.settings);
     this.rubricOverrides = await loadRubricOverrides(this.app, this.settings);
+    this.mockReportStore = await loadMockReports(this.app, this.settings);
   }
 
   async persistProgress(): Promise<void> {
@@ -154,6 +159,10 @@ export default class CareerDrillPlugin extends Plugin {
 
   async persistRubricOverrides(): Promise<void> {
     await saveRubricOverrides(this.app, this.settings, this.rubricOverrides);
+  }
+
+  async persistMockReports(): Promise<void> {
+    await saveMockReports(this.app, this.settings, this.mockReportStore);
   }
 
   getVaultBasePath(): string {

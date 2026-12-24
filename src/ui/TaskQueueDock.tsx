@@ -10,12 +10,14 @@ import {
   Trash2
 } from "lucide-react";
 import type { DrillController } from "../state";
+import type { GradingTask } from "../types";
 import { Badge, Button } from "./primitives";
 
 export const TaskQueueDock: React.FC<{
   ctrl: DrillController;
   onJumpToQuestion: (questionId: string) => void;
-}> = ({ ctrl, onJumpToQuestion }) => {
+  onJumpToTask?: (task: GradingTask) => void;
+}> = ({ ctrl, onJumpToQuestion, onJumpToTask }) => {
   if (ctrl.tasks.length === 0) return null;
 
   const counts = ctrl.activeTaskCounts;
@@ -98,7 +100,11 @@ export const TaskQueueDock: React.FC<{
             <div
               key={task.id}
               className={`cd-dock-item is-${task.status}`}
-              onClick={() => onJumpToQuestion(task.questionId)}
+              onClick={() =>
+                onJumpToTask
+                  ? onJumpToTask(task)
+                  : onJumpToQuestion(task.questionId)
+              }
             >
               <div className="cd-dock-icon">
                 {task.status === "running" && (

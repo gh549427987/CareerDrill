@@ -238,6 +238,9 @@ export const EvalFeedbackCard: React.FC<{
   isFollowUpPending: boolean;
   progress?: QuestionProgress;
   compact?: boolean;
+  onDraftFollowUp?: (val: string) => void;
+  onSubmitFollowUp?: () => void;
+  onNextQuestion?: () => void;
 }> = ({
   ctrl,
   questionId,
@@ -247,7 +250,10 @@ export const EvalFeedbackCard: React.FC<{
   isLatestRound,
   isFollowUpPending,
   progress,
-  compact = false
+  compact = false,
+  onDraftFollowUp,
+  onSubmitFollowUp,
+  onNextQuestion
 }) => {
   const [idealLang, setIdealLang] = useState<"zh" | "en">("zh");
   const [editingPoint, setEditingPoint] = useState<string | null>(null);
@@ -732,26 +738,35 @@ export const EvalFeedbackCard: React.FC<{
                     placeholder="在这里接招追问（Ctrl+Enter 异步提交，不卡住切换）…"
                     value={followUpDraft}
                     onChange={(e) =>
-                      ctrl.setSlotFollowUpDraft(questionId, e.target.value)
+                      onDraftFollowUp
+                        ? onDraftFollowUp(e.target.value)
+                        : ctrl.setSlotFollowUpDraft(questionId, e.target.value)
                     }
                     onKeyDown={(e) => {
                       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
                         e.preventDefault();
-                        ctrl.submitSlot(questionId, true, false);
+                        if (onSubmitFollowUp) onSubmitFollowUp();
+                        else ctrl.submitSlot(questionId, true, false);
                       }
                     }}
                   />
                   <div className="cd-row-gap-sm">
                     <Button
                       size="sm"
-                      onClick={() => ctrl.submitSlot(questionId, true, false)}
+                      onClick={() =>
+                        onSubmitFollowUp
+                          ? onSubmitFollowUp()
+                          : ctrl.submitSlot(questionId, true, false)
+                      }
                     >
                       提交追问（后台批改）
                     </Button>
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => ctrl.drawNext()}
+                      onClick={() =>
+                        onNextQuestion ? onNextQuestion() : ctrl.drawNext()
+                      }
                     >
                       切到下一题 <ArrowRight size={13} />
                     </Button>

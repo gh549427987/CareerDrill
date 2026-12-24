@@ -409,3 +409,329 @@ test("history helpers flatten, sort newest-first, filter, and extract dates clea
   assert.equal(byMissing.length, 1);
   assert.equal(byMissing[0].attempt.score, 4);
 });
+
+test("buildRedDrillBatch sorts red questions ascending and falls back to yellow when empty", async () => {
+  const { buildRedDrillBatch } = await loadModule("src/sm2.ts");
+  const qs = Array.from({ length: 14 }, (_, i) => ({
+    id: `Q-${String(i + 1).padStart(3, "0")}`,
+    section: "A",
+    track: "通用基础",
+    level: "P5",
+    question: `q${i + 1}`,
+    anchor: "",
+    detailLink: "",
+    detailNote: "",
+    detailHeading: ""
+  }));
+
+  const makeProg = (id, score, mastery, avg = score, nextReviewDate = "2026-12-25") => ({
+    id,
+    mastery,
+    attemptsCount: 1,
+    bestScore: score,
+    lastScore: score,
+    avgScore: avg,
+    easeFactor: 2.5,
+    intervalDays: 1,
+    repetitions: 1,
+    nextReviewDate,
+    lastPracticedAt: "2026-12-24T10:00:00.000Z",
+    history: []
+  });
+
+  // 12 red questions: should return weakest 10 in ascending score order
+  const redMap = {};
+  for (let i = 1; i <= 12; i++) {
+    const score = i % 5; // 1,2,3,4,0...
+    redMap[`Q-${String(i).padStart(3, "0")}`] = makeProg(
+      `Q-${String(i).padStart(3, "0")}`,
+      score,
+      "red"
+    );
+  }
+  const redBatch = buildRedDrillBatch(qs, redMap, 10);
+  assert.equal(redBatch.sourceMastery, "red");
+  assert.equal(redBatch.fellBackToYellow, false);
+  assert.equal(redBatch.totalMatched, 12);
+  assert.equal(redBatch.questions.length, 10);
+  const scores = redBatch.questions.map((q) => redMap[q.id].lastScore);
+  for (let i = 1; i < scores.length; i++) {
+    assert.ok(scores[i] >= scores[i - 1], `Expected ascending scores, got ${scores}`);
+  }
+
+  // No red questions -> fallback to yellow sorted ascending
+  const yellowMap = {
+    "Q-001": makeProg("Q-001", 9, "green"),
+    "Q-002": makeProg("Q-002", 7, "yellow"),
+    "Q-003": makeProg("Q-003", 6, "yellow")
+  };
+  const fbBatch = buildRedDrillBatch(qs, yellowMap, 10);
+  assert.equal(fbBatch.sourceMastery, "yellow");
+  assert.equal(fbBatch.fellBackToYellow, true);
+  assert.deepEqual(fbBatch.questions.map((q) => q.id), ["Q-003", "Q-002"]);
+
+  // Only green/unseen -> empty result
+  const emptyBatch = buildRedDrillBatch(qs, { "Q-001": makeProg("Q-001", 9, "green") }, 10);
+  assert.equal(emptyBatch.sourceMastery, "none");
+  assert.equal(emptyBatch.questions.length, 0);
+});
+
+test("mock interview templates pick weak-first questions and format structured reports", async () => {
+  const {
+    MOCK_TEMPLATES,
+    pickMockQuestions,
+    generateMockReport,
+    formatMockReportFilename,
+    formatMockReportMarkdown
+  } = await loadModule("src/mockInterview.ts");
+
+  assert.equal(MOCK_TEMPLATES.length, 4);
+
+  const mkQ = (id, section, track, level = "P6") => ({
+    id,
+    section,
+    track,
+    level,
+    question: `Question ${id}`,
+    anchor: "anchor",
+    detailLink: "",
+    detailNote: "",
+    detailHeading: ""
+  });
+
+  const qs = [
+    mkQ("Q-046", "四、Track B · XR", "Track B"),
+    mkQ("Q-047", "四、Track B · XR", "Track B"),
+    mkQ("Q-048", "四、Track B · XR", "Track B"),
+    mkQ("Q-049", "四、Track B · XR", "Track B"),
+    mkQ("Q-050", "四、Track B · XR", "Track B"),
+    mkQ("Q-051", "四、Track B · XR", "Track B"),
+    mkQ("Q-061", "五、Track D · AI", "Track D"),
+    mkQ("Q-062", "五、Track D · AI", "Track D"),
+    mkQ("Q-063", "五、Track D · AI", "Track D"),
+    mkQ("Q-064", "五、Track D · AI", "Track D"),
+    mkQ("Q-065", "五、Track D · AI", "Track D"),
+    mkQ("Q-086", "七、广佛外企高频 Behavioral", "外企英文"),
+    mkQ("Q-087", "七、广佛外企高频 Behavioral", "外企英文"),
+    mkQ("Q-088", "七、广佛外企高频 Behavioral", "外企英文"),
+    mkQ("Q-089", "七、广佛外企高频 Behavioral", "外企英文"),
+    mkQ("Q-090", "七、广佛外企高频 Behavioral", "外企英文")
+  ];
+
+  const makeProg = (id, score, mastery, nextReviewDate = "2026-12-20") => ({
+    id,
+    mastery,
+    attemptsCount: 1,
+    bestScore: score,
+    lastScore: score,
+    avgScore: score,
+    easeFactor: 2.5,
+    intervalDays: 1,
+    repetitions: 1,
+    nextReviewDate,
+    lastPracticedAt: "2026-12-24T08:00:00.000Z",
+    history: []
+  });
+
+  const progressMap = {
+    "Q-046": makeProg("Q-046", 9, "green", "2026-12-30"),
+    "Q-049": makeProg("Q-049", 4, "red", "2026-12-20"),
+    "Q-050": makeProg("Q-050", 6, "yellow", "2026-12-21"),
+    "Q-062": makeProg("Q-062", 3, "red", "2026-12-20"),
+    "Q-088": makeProg("Q-088", 5, "red", "2026-12-22")
+  };
+
+  // Track B should pick red Q-049 first, yellow Q-050 second, then unseen, and skip green Q-046
+  const trackBPick = pickMockQuestions(MOCK_TEMPLATES[0], qs, progressMap, "2026-12-25");
+  assert.equal(trackBPick.questions.length, 5);
+  assert.equal(trackBPick.questions[0].id, "Q-049");
+  assert.equal(trackBPick.questions[1].id, "Q-050");
+  assert.ok(!trackBPick.questions.some((q) => q.id === "Q-046"));
+
+  // Track D should pick Q-062 first
+  const trackDPick = pickMockQuestions(MOCK_TEMPLATES[1], qs, progressMap, "2026-12-25");
+  assert.equal(trackDPick.questions.length, 5);
+  assert.equal(trackDPick.questions[0].id, "Q-062");
+
+  // Foreign L2 should pick red Q-088 first
+  const foreignPick = pickMockQuestions(MOCK_TEMPLATES[2], qs, progressMap, "2026-12-25");
+  assert.equal(foreignPick.questions.length, 5);
+  assert.equal(foreignPick.questions[0].id, "Q-088");
+
+  // Red pressure should pick all 3 reds sorted by score (Q-062=3, Q-049=4, Q-088=5) + yellow Q-050 + 1 unseen
+  const redPick = pickMockQuestions(MOCK_TEMPLATES[3], qs, progressMap, "2026-12-25");
+  assert.equal(redPick.questions.length, 5);
+  assert.deepEqual(
+    redPick.questions.slice(0, 4).map((q) => q.id),
+    ["Q-062", "Q-049", "Q-088", "Q-050"]
+  );
+
+  // Report generation & verdict calibration
+  const mkSlot = (q, score, hit, miss, flag) => ({
+    question: q,
+    draft: "answer",
+    followUpDraft: "",
+    status: "done",
+    evalRounds: [
+      {
+        round: 1,
+        isFollowUp: false,
+        promptQuestion: q.question,
+        userAnswer: `My answer for ${q.id}`,
+        evalResult: {
+          score,
+          verdict: score >= 8 ? "green" : score >= 6 ? "yellow" : "red",
+          summary: `summary ${q.id}`,
+          hit_points: hit ? [hit] : [],
+          missing_points: miss ? [miss] : [],
+          bonus_reminders: [],
+          red_flags: flag ? [flag] : [],
+          corrections: [],
+          ideal_answer_zh: "",
+          ideal_answer_en: "",
+          follow_up_question: "",
+          extracted_facts: []
+        },
+        engineLabel: "AGY CLI",
+        durationSec: 4.2,
+        timestamp: "2026-12-25T00:10:00.000Z"
+      }
+    ],
+    currentFollowUpQuestion: "",
+    showAnchor: false
+  });
+
+  const finishDate = new Date(2026, 11, 25, 0, 35);
+  assert.equal(formatMockReportFilename(finishDate, "track-b-xr-hw"), "2026-12-25-0035-track-b-xr-hw.md");
+
+  // Average 8.0 but one 4-point red -> borderline (边缘)
+  const report = generateMockReport({
+    id: "MOCK-TEST",
+    template: MOCK_TEMPLATES[0],
+    selectionNote: trackBPick.note,
+    slots: [
+      mkSlot(qs[0], 9, "讲清 VSync 窗口", "", ""),
+      mkSlot(qs[1], 9, "ANR 阈值准确", "", ""),
+      mkSlot(qs[2], 9, "tombstone 符号还原", "", ""),
+      mkSlot(qs[3], 9, "区分 OOM 与 LMK", "", ""),
+      mkSlot(qs[4], 4, "", "未提及 thermal_zone", "结论后置")
+    ],
+    startedAt: "2026-12-25T00:10:00.000Z",
+    finishedAt: finishDate,
+    durationPlannedSec: 1800,
+    durationUsedSec: 1500,
+    earlySubmit: true,
+    dataFolder: "02-Areas/职业OS/_drill_data"
+  });
+
+  assert.equal(report.avgScore, 8);
+  assert.equal(report.verdict, "borderline");
+  assert.equal(report.verdictLabel, "边缘");
+  assert.equal(report.weaknesses.length, 1);
+  assert.equal(report.weaknesses[0].questionId, "Q-050");
+  assert.equal(report.markdownPath, "02-Areas/职业OS/_drill_data/模拟面试报告/2026-12-25-0035-track-b-xr-hw.md");
+
+  const md = formatMockReportMarkdown(report);
+  assert.ok(md.includes("模拟面试报告 · Track B · XR / 硬件测开一面"));
+  assert.ok(md.includes("高危短板（≤5 分）"));
+  assert.ok(md.includes("Q-050"));
+  assert.ok(md.includes("结论后置"));
+  assert.ok(md.includes("下一步攻坚建议"));
+});
+
+test("weekly report aggregates 7-day metrics, deltas, red flags, and formats Markdown", async () => {
+  const { buildWeeklyReport, formatWeeklyReportFilename, formatWeeklyReportMarkdown } =
+    await loadModule("src/weeklyReport.ts");
+
+  const qs = [
+    { id: "Q-001", section: "基础", track: "通用基础", level: "P5", question: "黑盒方法", anchor: "", detailLink: "", detailNote: "", detailHeading: "" },
+    { id: "Q-002", section: "基础", track: "通用基础", level: "P5", question: "401 vs 403", anchor: "", detailLink: "", detailNote: "", detailHeading: "" },
+    { id: "Q-003", section: "Track B", track: "Track B", level: "P6", question: "VSync 掉帧", anchor: "", detailLink: "", detailNote: "", detailHeading: "" },
+    { id: "Q-004", section: "Track D", track: "Track D", level: "P6", question: "pass^k 概念", anchor: "", detailLink: "", detailNote: "", detailHeading: "" }
+  ];
+
+  // Anchor now at 2026-12-25 local noon; 7-day window = 2026-12-19..2026-12-25
+  const now = new Date(2026, 11, 25, 12, 0);
+  const store = {
+    version: 1,
+    updatedAt: "",
+    items: {
+      // Q-001: before window red(4) -> inside window green(8) => +4 improvement!
+      "Q-001": {
+        id: "Q-001",
+        mastery: "green",
+        attemptsCount: 2,
+        bestScore: 8,
+        lastScore: 8,
+        avgScore: 6,
+        easeFactor: 2.5,
+        intervalDays: 3,
+        repetitions: 2,
+        nextReviewDate: "2026-12-28",
+        lastPracticedAt: new Date(2026, 11, 24, 10, 0).toISOString(),
+        history: [
+          { timestamp: new Date(2026, 11, 10, 10, 0).toISOString(), engine: "AGY", userAnswer: "old", score: 4, verdict: "red", summary: "s", missingPoints: [], redFlags: ["旧雷区不应计入"] },
+          { timestamp: new Date(2026, 11, 24, 10, 0).toISOString(), engine: "AGY", userAnswer: "new", score: 8, verdict: "green", summary: "s", missingPoints: [], redFlags: ["结论后置"] }
+        ]
+      },
+      // Q-002: inside window only, 2 attempts (5 -> 7) => +2 improvement, still yellow
+      "Q-002": {
+        id: "Q-002",
+        mastery: "yellow",
+        attemptsCount: 2,
+        bestScore: 7,
+        lastScore: 7,
+        avgScore: 6,
+        easeFactor: 2.5,
+        intervalDays: 1,
+        repetitions: 1,
+        nextReviewDate: "2026-12-25",
+        lastPracticedAt: new Date(2026, 11, 23, 18, 0).toISOString(),
+        history: [
+          { timestamp: new Date(2026, 11, 20, 10, 0).toISOString(), engine: "AGY", userAnswer: "a", score: 5, verdict: "red", summary: "s", missingPoints: [], redFlags: ["结论后置！"] },
+          { timestamp: new Date(2026, 11, 23, 18, 0).toISOString(), engine: "AGY", userAnswer: "b", score: 7, verdict: "yellow", summary: "s", missingPoints: [], redFlags: ["自贬"] }
+        ]
+      },
+      // Q-003: inside window red(3)
+      "Q-003": {
+        id: "Q-003",
+        mastery: "red",
+        attemptsCount: 1,
+        bestScore: 3,
+        lastScore: 3,
+        avgScore: 3,
+        easeFactor: 2.3,
+        intervalDays: 1,
+        repetitions: 0,
+        nextReviewDate: "2026-12-24",
+        lastPracticedAt: new Date(2026, 11, 25, 9, 0).toISOString(),
+        history: [
+          { timestamp: new Date(2026, 11, 25, 9, 0).toISOString(), engine: "AGY", userAnswer: "c", score: 3, verdict: "red", summary: "s", missingPoints: [], redFlags: ["甩锅给开发"] }
+        ]
+      }
+    }
+  };
+
+  const report = buildWeeklyReport(store, qs, now);
+  assert.equal(formatWeeklyReportFilename(report.reportDate), "刷题周报-2026-12-25.md");
+  assert.equal(report.dateRangeStart, "2026-12-19");
+  assert.equal(report.dateRangeEnd, "2026-12-25");
+  assert.equal(report.totalAttemptsInWeek, 4);
+  assert.equal(report.distinctQuestionsInWeek, 3);
+  assert.equal(report.coveredQuestionsTotal, 3);
+  assert.equal(report.coveragePct, 75);
+  assert.deepEqual(report.masteryBefore, { green: 0, yellow: 0, red: 1, unseen: 3 });
+  assert.deepEqual(report.masteryNow, { green: 1, yellow: 1, red: 1, unseen: 1 });
+  assert.deepEqual(report.masteryDelta, { green: 1, yellow: 1, red: 0, unseen: -2 });
+  assert.deepEqual(report.fastestImproved.map((x) => [x.questionId, x.delta]), [["Q-001", 4], ["Q-002", 2]]);
+  assert.equal(report.needsReviewTop[0].questionId, "Q-003");
+  assert.equal(report.redFlagAgg[0].count, 2); // "结论后置" and "结论后置！" normalized together!
+  assert.ok(!report.redFlagAgg.some((r) => r.flag.includes("旧雷区")));
+
+  const md = formatWeeklyReportMarkdown(report);
+  assert.ok(md.includes("# 近 7 天刷题周报（2026-12-19 ～ 2026-12-25）"));
+  assert.ok(md.includes("进步最快 Top 题"));
+  assert.ok(md.includes("最需复习 Top 题"));
+  assert.ok(md.includes("高危表达雷区聚合"));
+  assert.ok(md.includes("下周行动计划"));
+});

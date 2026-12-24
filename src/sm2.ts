@@ -230,3 +230,69 @@ export function pickQuestionBatch(
 
   return ranked.slice(0, targetCount).map((r) => r.q);
 }
+
+export interface RedDrillBatchResult {
+  questions: DrillQuestion[];
+  sourceMastery: "red" | "yellow" | "none";
+  totalMatched: number;
+  fellBackToYellow: boolean;
+}
+
+/**
+ * Pack mastery === "red" questions sorted by score ascending (weakest first).
+ * Falls back to mastery === "yellow" when no red questions exist.
+ */
+export function buildRedDrillBatch(
+  questions: DrillQuestion[],
+  progressMap: Record<string, QuestionProgress>,
+  maxCount = 10
+): RedDrillBatchResult {
+  const limit = Math.max(1, maxCount);
+  const sortWeakest = (a: DrillQuestion, b: DrillQuestion) => {
+    const pa = progressMap[a.id];
+    const pb = progressMap[b.id];
+    const sa = pa?.lastScore ?? 999;
+    const sb = pb?.lastScore ?? 999;
+    if (sa !== sb) return sa - sb;
+    const aa = pa?.avgScore ?? 999;
+    const ab = pb?.avgScore ?? 999;
+    if (aa !== ab) return aa - ab;
+    const da = pa?.nextReviewDate ?? "9999-12-31";
+    const db = pb?.nextReviewDate ?? "9999-12-31";
+    if (da !== db) return da.localeCompare(db);
+    return a.id.localeCompare(b.id);
+  };
+
+  const reds = questions
+    .filter((q) => getMastery(progressMap, q.id) === "red")
+    .sort(sortWeakest);
+
+  if (reds.length > 0) {
+    return {
+      questions: reds.slice(0, limit),
+      sourceMastery: "red",
+      totalMatched: reds.length,
+      fellBackToYellow: false
+    };
+  }
+
+  const yellows = questions
+    .filter((q) => getMastery(progressMap, q.id) === "yellow")
+    .sort(sortWeakest);
+
+  if (yellows.length > 0) {
+    return {
+      questions: yellows.slice(0, limit),
+      sourceMastery: "yellow",
+      totalMatched: yellows.length,
+      fellBackToYellow: true
+    };
+  }
+
+  return {
+    questions: [],
+    sourceMastery: "none",
+    totalMatched: 0,
+    fellBackToYellow: false
+  };
+}

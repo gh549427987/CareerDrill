@@ -3,7 +3,13 @@ import * as path from "path";
 import { runEvaluation } from "./engine";
 import type CareerDrillPlugin from "./main";
 import {
+  generateMockReport,
+  getMockTemplate,
+  pickMockQuestions
+} from "./mockInterview";
+import {
   addDays,
+  buildRedDrillBatch,
   formatLocalDate,
   getMastery,
   pickQuestionBatch,
@@ -13,12 +19,17 @@ import {
 import {
   appendDailyLogMarkdown,
   approveFactToPool,
+  exportWeeklyReportMarkdown,
+  saveMockReportMarkdown,
   syncDashboardMarkdown
 } from "./store";
 import type {
   DrillQuestion,
   GradingTask,
   Mastery,
+  MockInterviewReport,
+  MockSessionState,
+  MockTemplateId,
   PendingFact,
   PickMode,
   SessionSlot,
@@ -26,6 +37,7 @@ import type {
   SoftPointRule,
   SoftPointScope
 } from "./types";
+import { buildWeeklyReport } from "./weeklyReport";
 
 type Listener = () => void;
 
@@ -46,6 +58,7 @@ export class DrillController {
   private listeners = new Set<Listener>();
   private stopwatchTimer: number | null = null;
   private queueTickTimer: number | null = null;
+  private mockTimer: number | null = null;
   private runningCount = 0;
   private readonly maxConcurrent = 2;
   private writeChain: Promise<void> = Promise.resolve();
@@ -56,6 +69,7 @@ export class DrillController {
   sectionFilter = "ALL";
   pickMode: PickMode = "smart";
   sessionSize = 5;
+  sessionLabel: string | null = null;
 
   sessionSlots: SessionSlot[] = [];
   activeSlotIndex = 0;
@@ -64,6 +78,11 @@ export class DrillController {
 
   stopwatchSec = 0;
   stopwatchRunning = false;
+
+  // Mock Interview state (kept separate from Studio session, sharing the async grading queue)
+  mockSession: MockSessionState | null = null;
+  activeMockReport: MockInterviewReport | null = null;
+  mockFinalizing = false;
 
   constructor(plugin: CareerDrillPlugin) {
     this.plugin = plugin;
@@ -204,7 +223,9 @@ export class DrillController {
   }
 
   toggleAnchor(questionId?: string): void {
-    const slot = questionId ? this.findSlot(questionId) : this.currentSlot;
+    const slot = questionId
+      ? this.findSlot(questionId) ?? this.findMockSlot(questionId)
+      : this.currentSlot;
     if (!slot) return;
     slot.showAnchor = !slot.showAnchor;
     this.notify();
@@ -244,6 +265,7 @@ export class DrillController {
 
   dispose(): void {
     this.stopStopwatch();
+    this.stopMockTimer();
     if (this.queueTickTimer !== null) {
       window.clearInterval(this.queueTickTimer);
       this.queueTickTimer = null;
@@ -255,8 +277,61 @@ export class DrillController {
     return this.sessionSlots.find((s) => s.question.id === questionId);
   }
 
+  private findMockSlot(questionId: string): SessionSlot | undefined {
+    return this.mockSession?.slots.find((s) => s.question.id === questionId);
+  }
+
+  private startMockTicker(): void {
+    this.stopMockTimer();
+    this.mockTimer = window.setInterval(() => {
+      if (!this.mockSession || this.mockSession.status !== "running") {
+        this.stopMockTimer();
+        return;
+      }
+      if (this.mockSession.remainingSec <= 1) {
+        this.mockSession.remainingSec = 0;
+        this.stopMockTimer();
+        new Notice("⏰ 模拟面试倒计时结束，正在自动交卷并汇总报告！");
+        void this.finishMockSession(false, false);
+        return;
+      }
+      this.mockSession.remainingSec -= 1;
+      this.notify();
+    }, 1000);
+  }
+
+  private stopMockTimer(): void {
+    if (this.mockTimer !== null) {
+      window.clearInterval(this.mockTimer);
+      this.mockTimer = null;
+    }
+  }
+
+  getMockPendingTaskCount(sessionId?: string): number {
+    const id = sessionId ?? this.mockSession?.id;
+    if (!id) return 0;
+    return this.tasks.filter(
+      (t) =>
+        t.source === "mock" &&
+        t.mockSessionId === id &&
+        (t.status === "queued" || t.status === "running")
+    ).length;
+  }
+
+  getNextIdleMockSlotIndex(afterIndex = this.mockSession?.activeSlotIndex ?? 0): number {
+    const slots = this.mockSession?.slots ?? [];
+    const n = slots.length;
+    if (n <= 1) return -1;
+    for (let step = 1; step < n; step++) {
+      const idx = (afterIndex + step) % n;
+      if (slots[idx].status === "idle") return idx;
+    }
+    return -1;
+  }
+
   startNewSession(size = this.sessionSize, silent = false): void {
     this.sessionSize = size;
+    this.sessionLabel = null;
     const pool = this.getFilteredQuestions();
     if (pool.length === 0) {
       if (!silent) new Notice("当前筛选范围没有题目");
@@ -279,6 +354,309 @@ export class DrillController {
       new Notice(`已生成 ${batch.length} 题新问卷，答完每题可立即切下一题`);
     }
     this.notify();
+  }
+
+  startRedDrillSession(maxCount = 10): boolean {
+    const result = buildRedDrillBatch(
+      this.plugin.questions,
+      this.plugin.progressStore.items,
+      maxCount
+    );
+    if (result.questions.length === 0) {
+      new Notice("🎉 当前暂无红题或黄题！可以先开启普通新问卷积累作答。");
+      return false;
+    }
+    result.questions.forEach((q) => this.questionCache.set(q.id, q));
+    this.sessionSlots = result.questions.map(makeSlot);
+    this.activeSlotIndex = 0;
+    this.sessionLabel = result.fellBackToYellow
+      ? `黄题回退专卷（${result.questions.length}/${result.totalMatched}）`
+      : `红题攻坚专卷（${result.questions.length}/${result.totalMatched}）`;
+    this.stopStopwatch();
+    this.stopwatchSec = 0;
+    if (result.fellBackToYellow) {
+      new Notice(
+        `当前暂无红题，已回退打包 ${result.questions.length} 道黄题（按分数升序），已切到第 1 题`
+      );
+    } else {
+      new Notice(
+        `🔥 红题攻坚专卷已开启：已按分数升序打包 ${result.questions.length} 道红题（共 ${result.totalMatched} 题），已切到第 1 题`
+      );
+    }
+    this.notify();
+    return true;
+  }
+
+  startMockSession(templateId: MockTemplateId): boolean {
+    const template = getMockTemplate(templateId);
+    const picked = pickMockQuestions(
+      template,
+      this.plugin.questions,
+      this.plugin.progressStore.items
+    );
+    if (picked.questions.length === 0) {
+      new Notice("当前题库为空，无法开启模拟面试。");
+      return false;
+    }
+    picked.questions.forEach((q) => this.questionCache.set(q.id, q));
+    const plannedSec = template.durationMinutes * 60;
+    this.mockSession = {
+      id: `MOCK-${Date.now().toString(36).toUpperCase()}`,
+      template,
+      selectionNote: picked.note,
+      slots: picked.questions.map(makeSlot),
+      activeSlotIndex: 0,
+      startedAt: new Date().toISOString(),
+      durationPlannedSec: plannedSec,
+      remainingSec: plannedSec,
+      status: "running",
+      earlySubmit: false
+    };
+    this.activeMockReport = null;
+    this.startMockTicker();
+    new Notice(
+      `已开启「${template.name}」（${picked.questions.length} 题 · ${template.durationMinutes} 分钟）`
+    );
+    this.notify();
+    return true;
+  }
+
+  toggleMockTimer(): void {
+    if (!this.mockSession) return;
+    if (this.mockSession.status === "running") {
+      this.pauseMockTimer();
+    } else if (this.mockSession.status === "paused") {
+      this.resumeMockTimer();
+    }
+  }
+
+  pauseMockTimer(): void {
+    if (!this.mockSession || this.mockSession.status !== "running") return;
+    this.mockSession.status = "paused";
+    this.stopMockTimer();
+    this.notify();
+  }
+
+  resumeMockTimer(): void {
+    if (!this.mockSession || this.mockSession.status !== "paused") return;
+    this.mockSession.status = "running";
+    this.startMockTicker();
+    this.notify();
+  }
+
+  selectMockSlot(index: number): void {
+    if (!this.mockSession) return;
+    if (index < 0 || index >= this.mockSession.slots.length) return;
+    this.mockSession.activeSlotIndex = index;
+    this.notify();
+  }
+
+  setMockSlotDraft(questionId: string, val: string): void {
+    const slot = this.findMockSlot(questionId);
+    if (!slot) return;
+    slot.draft = val;
+    this.notify();
+  }
+
+  setMockSlotFollowUpDraft(questionId: string, val: string): void {
+    const slot = this.findMockSlot(questionId);
+    if (!slot) return;
+    slot.followUpDraft = val;
+    this.notify();
+  }
+
+  toggleMockAnchor(questionId?: string): void {
+    if (!this.mockSession) return;
+    const slot = questionId
+      ? this.findMockSlot(questionId)
+      : this.mockSession.slots[this.mockSession.activeSlotIndex];
+    if (!slot) return;
+    slot.showAnchor = !slot.showAnchor;
+    this.notify();
+  }
+
+  submitMockSlot(
+    questionId: string,
+    isFollowUp = false,
+    autoAdvance = true
+  ): void {
+    const session = this.mockSession;
+    if (!session) return;
+    const slot = this.findMockSlot(questionId);
+    if (!slot) return;
+
+    const answer = (isFollowUp ? slot.followUpDraft : slot.draft).trim();
+    if (!answer) {
+      new Notice("请先输入你的模拟面试口述/作答内容");
+      return;
+    }
+
+    const lastRound = slot.evalRounds[slot.evalRounds.length - 1];
+    const followUpContext =
+      isFollowUp && lastRound
+        ? {
+            prevQuestion: slot.currentFollowUpQuestion,
+            prevSummary: lastRound.evalResult.summary
+          }
+        : undefined;
+
+    const taskId = `MTASK-${Date.now().toString(36)}-${Math.random()
+      .toString(36)
+      .slice(2, 5)}`;
+
+    const task: GradingTask = {
+      id: taskId,
+      questionId: slot.question.id,
+      questionTitle: isFollowUp
+        ? slot.currentFollowUpQuestion || slot.question.question
+        : slot.question.question,
+      isFollowUp,
+      round: slot.evalRounds.length + 1,
+      answer,
+      conversationId: isFollowUp ? slot.conversationId : undefined,
+      followUpContext,
+      source: "mock",
+      mockSessionId: session.id,
+      status: "queued",
+      enqueuedAt: Date.now()
+    };
+
+    this.questionCache.set(slot.question.id, slot.question);
+    this.tasks.unshift(task);
+    slot.activeTaskId = taskId;
+    slot.status = "queued";
+    slot.errorMessage = undefined;
+    if (isFollowUp) {
+      slot.followUpDraft = "";
+    }
+
+    let advanced = false;
+    if (autoAdvance && !isFollowUp) {
+      const currentIdx = session.slots.findIndex(
+        (s) => s.question.id === questionId
+      );
+      const nextIdle = this.getNextIdleMockSlotIndex(currentIdx);
+      if (nextIdle !== -1) {
+        session.activeSlotIndex = nextIdle;
+        advanced = true;
+      }
+    }
+
+    new Notice(
+      advanced
+        ? `已加入后台批改队列，已自动切至第 ${session.activeSlotIndex + 1} 题`
+        : "已加入后台批改队列（倒计时继续，可切换其他题）"
+    );
+    this.notify();
+    this.pumpQueue();
+  }
+
+  async finishMockSession(
+    earlySubmit = true,
+    forceImmediate = false
+  ): Promise<MockInterviewReport | null> {
+    const session = this.mockSession;
+    if (!session || this.mockFinalizing) return null;
+
+    this.stopMockTimer();
+    session.earlySubmit = session.earlySubmit || earlySubmit;
+
+    const pendingCount = this.getMockPendingTaskCount(session.id);
+    if (pendingCount > 0 && !forceImmediate) {
+      session.status = "awaiting-grades";
+      new Notice(
+        `已交卷，正在等待后台 ${pendingCount} 道题批改完成，出分后将自动汇总并同步报告`
+      );
+      this.notify();
+      return null;
+    }
+
+    this.mockFinalizing = true;
+    try {
+      const finishedAt = new Date();
+      const usedSec = session.durationPlannedSec - session.remainingSec;
+      const report = generateMockReport({
+        id: session.id,
+        template: session.template,
+        selectionNote: session.selectionNote,
+        slots: session.slots,
+        startedAt: session.startedAt,
+        finishedAt,
+        durationPlannedSec: session.durationPlannedSec,
+        durationUsedSec: usedSec,
+        earlySubmit: session.earlySubmit,
+        dataFolder: this.plugin.settings.dataFolder
+      });
+
+      await this.enqueueWrite(async () => {
+        const mdPath = await saveMockReportMarkdown(
+          this.plugin.app,
+          this.plugin.settings,
+          report
+        );
+        report.markdownPath = mdPath;
+        this.plugin.mockReportStore.reports.unshift(report);
+        await this.plugin.persistMockReports();
+      });
+
+      this.activeMockReport = report;
+      this.mockSession = null;
+      new Notice(
+        `📊 模拟面试报告已生成（${report.verdictLabel} · ${report.avgScore}/10），已写入 OB 库`
+      );
+      this.notify();
+      return report;
+    } catch (e) {
+      new Notice(`生成模拟面试报告失败：${(e as Error).message}`, 8000);
+      return null;
+    } finally {
+      this.mockFinalizing = false;
+      this.notify();
+    }
+  }
+
+  abandonMockSession(): void {
+    this.stopMockTimer();
+    this.mockSession = null;
+    new Notice("已放弃当前模拟面试（已出分单题记录仍保留在 progress.json）");
+    this.notify();
+  }
+
+  clearActiveMockReport(): void {
+    this.activeMockReport = null;
+    this.notify();
+  }
+
+  async openMockReportMarkdown(report: MockInterviewReport): Promise<void> {
+    if (!report.markdownPath) return;
+    if (await this.plugin.app.vault.adapter.exists(report.markdownPath)) {
+      this.plugin.app.workspace.openLinkText(report.markdownPath, "", false);
+    } else {
+      const saved = await saveMockReportMarkdown(
+        this.plugin.app,
+        this.plugin.settings,
+        report
+      );
+      this.plugin.app.workspace.openLinkText(saved, "", false);
+    }
+  }
+
+  jumpToTask(task: GradingTask): "studio" | "mock" {
+    if (
+      task.source === "mock" &&
+      this.mockSession &&
+      this.mockSession.id === task.mockSessionId
+    ) {
+      const idx = this.mockSession.slots.findIndex(
+        (s) => s.question.id === task.questionId
+      );
+      if (idx !== -1) {
+        this.selectMockSlot(idx);
+        return "mock";
+      }
+    }
+    this.jumpToQuestionId(task.questionId);
+    return "studio";
   }
 
   selectSlot(index: number): void {
@@ -462,7 +840,10 @@ export class DrillController {
     task.error = undefined;
     task.startedAt = undefined;
     task.finishedAt = undefined;
-    const slot = this.findSlot(task.questionId);
+    const slot =
+      task.source === "mock"
+        ? this.findMockSlot(task.questionId)
+        : this.findSlot(task.questionId);
     if (slot) {
       slot.status = "queued";
       slot.activeTaskId = task.id;
@@ -494,7 +875,12 @@ export class DrillController {
     this.runningCount++;
     task.status = "running";
     task.startedAt = Date.now();
-    const slot = this.findSlot(task.questionId);
+    const isMockTask = task.source === "mock";
+    const slot = isMockTask
+      ? this.mockSession?.id === task.mockSessionId
+        ? this.findMockSlot(task.questionId)
+        : undefined
+      : this.findSlot(task.questionId);
     if (slot && slot.activeTaskId === task.id) {
       slot.status = "grading";
     }
@@ -541,8 +927,12 @@ export class DrillController {
         timestamp: nowIso
       };
 
-      // Attach result to slot if still active in current session
-      const targetSlot = this.findSlot(task.questionId);
+      // Attach result to slot if still active in current Studio or Mock session
+      const targetSlot = isMockTask
+        ? this.mockSession?.id === task.mockSessionId
+          ? this.findMockSlot(task.questionId)
+          : undefined
+        : this.findSlot(task.questionId);
       if (targetSlot) {
         targetSlot.evalRounds.push(evalRound);
         targetSlot.conversationId = res.conversationId;
@@ -639,7 +1029,11 @@ export class DrillController {
       task.status = "error";
       task.finishedAt = Date.now();
       task.error = msg;
-      const targetSlot = this.findSlot(task.questionId);
+      const targetSlot = isMockTask
+        ? this.mockSession?.id === task.mockSessionId
+          ? this.findMockSlot(task.questionId)
+          : undefined
+        : this.findSlot(task.questionId);
       if (targetSlot && targetSlot.activeTaskId === task.id) {
         targetSlot.status = "error";
         targetSlot.errorMessage = msg;
@@ -650,6 +1044,16 @@ export class DrillController {
       this.syncQueueTicker();
       this.notify();
       this.pumpQueue();
+
+      if (
+        isMockTask &&
+        this.mockSession &&
+        this.mockSession.id === task.mockSessionId &&
+        this.mockSession.status === "awaiting-grades" &&
+        this.getMockPendingTaskCount(this.mockSession.id) === 0
+      ) {
+        void this.finishMockSession(this.mockSession.earlySubmit, true);
+      }
     }
   }
 
@@ -689,8 +1093,14 @@ export class DrillController {
 
     await this.enqueueWrite(() => this.plugin.persistRubricOverrides());
 
-    const slot = qId ? this.findSlot(qId) : this.currentSlot;
-    if (slot) {
+    const matchingSlots = qId
+      ? [...this.sessionSlots, ...(this.mockSession?.slots ?? [])].filter(
+          (s) => s.question.id === qId
+        )
+      : this.currentSlot
+      ? [this.currentSlot]
+      : [];
+    for (const slot of matchingSlots) {
       for (const r of slot.evalRounds) {
         if (r.evalResult.missing_points.includes(pointText)) {
           r.evalResult = {
@@ -734,7 +1144,10 @@ export class DrillController {
     );
     await this.enqueueWrite(() => this.plugin.persistRubricOverrides());
     if (target) {
-      for (const slot of this.sessionSlots) {
+      for (const slot of [
+        ...this.sessionSlots,
+        ...(this.mockSession?.slots ?? [])
+      ]) {
         for (const r of slot.evalRounds) {
           r.evalResult = {
             ...r.evalResult,
@@ -754,24 +1167,34 @@ export class DrillController {
     questionId?: string,
     roundNumber?: number
   ): Promise<void> {
-    const slot = questionId ? this.findSlot(questionId) : this.currentSlot;
-    if (!slot || slot.evalRounds.length === 0) return;
+    const targetSlots = questionId
+      ? [...this.sessionSlots, ...(this.mockSession?.slots ?? [])].filter(
+          (s) => s.question.id === questionId && s.evalRounds.length > 0
+        )
+      : this.currentSlot && this.currentSlot.evalRounds.length > 0
+      ? [this.currentSlot]
+      : [];
+    if (targetSlots.length === 0) return;
 
     const clamped = Math.max(0, Math.min(10, Math.round(newScore)));
     const newVerdict = scoreToMastery(clamped) as "green" | "yellow" | "red";
 
-    const roundObj = roundNumber
-      ? slot.evalRounds.find((r) => r.round === roundNumber)
-      : slot.evalRounds[slot.evalRounds.length - 1];
-    if (!roundObj) return;
-
-    roundObj.evalResult = {
-      ...roundObj.evalResult,
-      score: clamped,
-      verdict: newVerdict
-    };
-
-    const qId = slot.question.id;
+    let primaryRoundObj: SlotEvalRound | undefined;
+    for (const slot of targetSlots) {
+      const roundObj = roundNumber
+        ? slot.evalRounds.find((r) => r.round === roundNumber)
+        : slot.evalRounds[slot.evalRounds.length - 1];
+      if (!roundObj) continue;
+      roundObj.evalResult = {
+        ...roundObj.evalResult,
+        score: clamped,
+        verdict: newVerdict
+      };
+      if (!primaryRoundObj) primaryRoundObj = roundObj;
+    }
+    if (!primaryRoundObj) return;
+    const roundObj = primaryRoundObj;
+    const qId = targetSlots[0].question.id;
     await this.enqueueWrite(async () => {
       const prog = this.plugin.progressStore.items[qId];
       if (prog && prog.history.length > 0) {
@@ -893,6 +1316,22 @@ export class DrillController {
     );
     new Notice(`已同步看板：${p}`);
     this.plugin.app.workspace.openLinkText(p, "", false);
+  }
+
+  async exportWeeklyReport(): Promise<string> {
+    const report = buildWeeklyReport(
+      this.plugin.progressStore,
+      this.plugin.questions,
+      new Date()
+    );
+    const outPath = await exportWeeklyReportMarkdown(
+      this.plugin.app,
+      this.plugin.settings,
+      report
+    );
+    new Notice(`已导出近 7 天刷题周报：${outPath}`);
+    this.plugin.app.workspace.openLinkText(outPath, "", false);
+    return outPath;
   }
 
   async openLogByDate(dateStr: string): Promise<void> {
