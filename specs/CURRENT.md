@@ -14,7 +14,7 @@
 | Stage 5 | 双视图对齐 / 左右 Diff 高亮 / 500 条性能基准 | [006-candidate-deep-calibration-and-polish/spec.md](./006-candidate-deep-calibration-and-polish/spec.md) | `Done` | Gate 1 + Gate 2 PASS (`147+9` 单测 + 17ms 压测) · 已热部署 |
 | Stage 6 | 今日 15 分钟冲刺包 & 模拟面试错题回流 | [007-daily-sprint-and-mock-remediation/spec.md](./007-daily-sprint-and-mock-remediation/spec.md) | `Done` | Gate 1 + Gate 2 PASS (`167+12` 单测 + `agy.exe` 冒烟 + 8.9/10) · 已热部署 |
 | Stage 7 | 投前 48h · 目标 JD 定向突击包 & A11y 收口 | [008-jd-targeted-prep-and-a11y-closure/spec.md](./008-jd-targeted-prep-and-a11y-closure/spec.md) | `Done` | Gate 1 + Gate 2 PASS (`202+12` 单测 + 真实 100 题库精准验证) · 已热部署 |
-| Stage 8 | 真实百题全库契约压测 & `v4.0.0` RC 封版 | [009-real-vault-contract-and-v4-release-candidate/spec.md](./009-real-vault-contract-and-v4-release-candidate/spec.md) | `Active` | 已建档 `spec.md` / `plan.md` / `tasks.md` |
+| Stage 8 | 真实百题全库契约压测 & `v4.0.0` RC 封版 | [009-real-vault-contract-and-v4-release-candidate/spec.md](./009-real-vault-contract-and-v4-release-candidate/spec.md) | `Done` | Gate 1 + Gate 2 PASS (`224/224` + 30 份真库 `byteDrift=0` + `v4.0.0` 已热部署) |
 
 ## 二、已替代 / 已废弃条款台账
 
