@@ -1304,6 +1304,255 @@ async function main() {
       "Expected 0 nested <button> in MockInterviewTab"
     );
 
+    // =========================================================================
+    // Stage 5 Golden Journeys (006-candidate-deep-calibration-and-polish)
+    // =========================================================================
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.setTheme("light");
+      window.__CAREER_DRILL_PREVIEW__.setThemePreset("porcelain");
+      window.__CAREER_DRILL_PREVIEW__.setMockMode("normal");
+      return window.__CAREER_DRILL_PREVIEW__.resetVault();
+    });
+    await page.waitForTimeout(220);
+
+    // Stage 5 GJ-01: Dual-view switcher + SidebarApp v4.0 themes + BlindHintCollapse + Takeaway + 360px/380px zero overflow
+    await page.getByRole("button", { name: "右侧精练快栏" }).click();
+    await page.getByTestId("sidebar-app").waitFor({ timeout: 4000 });
+    assert.equal(
+      await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.getViewMode()),
+      "sidebar"
+    );
+    assert.equal(await page.locator("select").count(), 0, "Zero naked <select> in SidebarApp");
+
+    const sbBox = page.getByTestId("preview-sidebar-frame");
+    const themePrimarySet = new Set();
+    for (const preset of ["porcelain", "sage", "azure"]) {
+      for (const mode of ["light", "dark"]) {
+        await page.evaluate(
+          ([p, m]) => {
+            window.__CAREER_DRILL_PREVIEW__.setThemePreset(p);
+            window.__CAREER_DRILL_PREVIEW__.setTheme(m);
+          },
+          [preset, mode]
+        );
+        await page.waitForTimeout(110);
+        const sbTheme = await page.evaluate(() => {
+          const el = document.querySelector('[data-testid="sidebar-app"]');
+          const frame = document.querySelector('[data-testid="preview-sidebar-frame"]');
+          if (!el || !frame) return null;
+          const cs = getComputedStyle(el);
+          return {
+            attr: el.getAttribute("data-theme"),
+            bg: cs.getPropertyValue("--background").trim(),
+            primary: cs.getPropertyValue("--primary").trim(),
+            card: cs.getPropertyValue("--card").trim(),
+            sw: frame.scrollWidth,
+            cw: frame.clientWidth
+          };
+        });
+        assert.ok(sbTheme, `Missing sidebar app in ${preset}/${mode}`);
+        assert.equal(sbTheme.attr, preset, `Sidebar data-theme mismatch for ${preset}`);
+        assert.ok(sbTheme.bg.length > 0 && sbTheme.primary.length > 0 && sbTheme.card.length > 0);
+        assert.ok(
+          sbTheme.sw <= sbTheme.cw + 1,
+          `Sidebar 380px overflow in ${preset}/${mode}: ${sbTheme.sw} > ${sbTheme.cw}`
+        );
+        if (mode === "light") themePrimarySet.add(sbTheme.primary);
+      }
+    }
+    assert.equal(themePrimarySet.size, 3, "Expected 3 distinct --primary colors across porcelain/sage/azure in SidebarApp");
+
+    // Verify 360px narrow viewport zero overflow too
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.setThemePreset("porcelain");
+      window.__CAREER_DRILL_PREVIEW__.setTheme("light");
+    });
+    await page.waitForTimeout(140);
+    const narrowOv = await page.evaluate(() => {
+      const frame = document.querySelector('[data-testid="preview-sidebar-frame"]');
+      return { sw: frame?.scrollWidth ?? 999, cw: frame?.clientWidth ?? 0 };
+    });
+    assert.ok(narrowOv.sw <= narrowOv.cw + 1, `Sidebar 360px overflow: ${narrowOv.sw} > ${narrowOv.cw}`);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-001"));
+    await page.waitForTimeout(180);
+
+    // Pacing badge tabular-nums check
+    const pacingTabular = await page.evaluate(() => {
+      const badge = document.querySelector('[data-testid="sidebar-pacing-badge"]');
+      const sw = document.querySelector(".cd-stopwatch-time");
+      return {
+        badgeFn: badge ? getComputedStyle(badge).fontVariantNumeric : "",
+        swFn: sw ? getComputedStyle(sw).fontVariantNumeric : "",
+        badgeText: badge?.textContent ?? ""
+      };
+    });
+    assert.ok(pacingTabular.badgeFn.includes("tabular-nums"), `Sidebar pacing badge must use tabular-nums, got ${pacingTabular.badgeFn}`);
+    assert.ok(pacingTabular.swFn.includes("tabular-nums"), `Stopwatch time must use tabular-nums, got ${pacingTabular.swFn}`);
+
+    // BlindHintCollapse default collapsed & anti-spoiler
+    const sbHintBtn = page.getByTestId("sidebar-app").getByRole("button", { name: /破题口诀与防踩雷/ });
+    assert.equal(await sbHintBtn.getAttribute("aria-expanded"), "false", "BlindHintCollapse must start collapsed in SidebarApp");
+    await sbHintBtn.click();
+    await page.waitForTimeout(240);
+    assert.equal(await sbHintBtn.getAttribute("aria-expanded"), "true");
+
+    // Verify textarea aria-label & submit staying on slot -> Spoken Master Takeaway unlocks
+    const sbTextarea = page.getByLabel("右侧精练快栏作答输入框");
+    await sbTextarea.fill("先按等价类、边界值、状态迁移分层覆盖，再补弱网与权限测试。");
+    await page.getByRole("button", { name: "仅提交本题留在此页" }).click();
+    await page.getByTestId("sidebar-takeaway-strip").waitFor({ timeout: 4000 });
+    const takeawayText = await page.getByTestId("sidebar-takeaway-strip").innerText();
+    assert.ok(takeawayText.includes("Spoken Master Takeaway"), "Expected Spoken Master Takeaway header");
+    assert.ok(takeawayText.includes("核心拍板"), "Expected coreConclusion label");
+
+    // Check clicking "大屏" returns to WorkspaceApp cleanly
+    await page.getByTestId("sidebar-app").getByRole("button", { name: "展开大屏主工作台" }).click();
+    await page.getByRole("tab", { name: /刷题工作台/ }).waitFor({ timeout: 4000 });
+    assert.equal(
+      await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.getViewMode()),
+      "workspace"
+    );
+    console.log("[e2e] Stage 5 GJ-01 (dual-view switcher + SidebarApp v4.0 + 360px/380px zero overflow) passed.");
+
+    // Stage 5 GJ-02: SidebarApp non-blind emergency gate inline confirm (zero window.confirm)
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-002"));
+    await page.waitForTimeout(160);
+    await page.getByRole("button", { name: "右侧精练快栏" }).click();
+    await page.getByTestId("sidebar-app").waitFor({ timeout: 3000 });
+    await page.getByRole("button", { name: "急救看拍板（标非盲）" }).click();
+    await page.waitForTimeout(240);
+    await page.getByRole("button", { name: "确认展开（非盲答）" }).click();
+    await page.getByTestId("sidebar-takeaway-strip").waitFor({ timeout: 3000 });
+    assert.ok(
+      (await page.getByTestId("sidebar-takeaway-strip").innerText()).includes("非盲答"),
+      "Expected 非盲答 badge after inline reveal confirm"
+    );
+    await page.getByTestId("sidebar-app").getByRole("button", { name: "展开大屏主工作台" }).click();
+    await page.getByRole("tab", { name: /刷题工作台/ }).waitFor({ timeout: 3000 });
+    console.log("[e2e] Stage 5 GJ-02 (SidebarApp non-blind inline confirm synced) passed.");
+
+    // Stage 5 GJ-03: AnswerDiffPanel split inline highlighting + "红题基线 vs 历史最高" + role="note"
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.setMockMode("normal");
+      return window.__CAREER_DRILL_PREVIEW__.resetVault();
+    });
+    await page.waitForTimeout(200);
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-001"));
+    await page.waitForTimeout(180);
+
+    // Submit 1 high-scoring answer (green) then 1 brief low-scoring answer (regression)
+    const wsTextarea = page.locator("textarea.cd-textarea--lg").first();
+    await wsTextarea.fill("【核心结论】等价类、边界值、状态迁移和弱网安全分层。在 Creed 项目用双 PICO 真机验证 37/38 条，诚实边界待核实。");
+    await submitCurrentAnswer(page);
+    await page.waitForTimeout(350);
+    await page.getByRole("button", { name: "提交追问（后台批改）" }).waitFor({ timeout: 4000 });
+    await page.locator(".cd-textarea--sm").first().fill("随便说一句测试。");
+    await page.getByRole("button", { name: "提交追问（后台批改）" }).click();
+    await page.waitForTimeout(400);
+
+    await page.getByRole("button", { name: /对比历史演进|对比演进|查看红转绿对比/ }).first().click();
+    await page.getByTestId("answer-diff-panel").waitFor({ timeout: 3000 });
+    const diffPanel = page.getByTestId("answer-diff-panel");
+    assert.ok(
+      (await diffPanel.locator('[role="note"]').innerText()).includes("基于模型原话与原文精确对比"),
+      "Expected exact-match precision note"
+    );
+    await diffPanel.getByRole("button", { name: /红题基线 vs 历史最高/ }).click();
+    await page.waitForTimeout(150);
+    assert.equal(
+      await diffPanel.getByRole("button", { name: /红题基线 vs 历史最高/ }).getAttribute("aria-pressed"),
+      "true",
+      "Expected best-pair button aria-pressed=true"
+    );
+    await diffPanel.getByRole("button", { name: /左右对照/ }).click();
+    await page.waitForTimeout(150);
+    const splitCheck = await page.evaluate(() => {
+      const before = document.querySelector('[data-testid="diff-split-before"]');
+      const after = document.querySelector('[data-testid="diff-split-after"]');
+      return {
+        beforeDel: before?.querySelectorAll(".cd-diff-seg-del").length ?? 0,
+        beforeAdd: before?.querySelectorAll(".cd-diff-seg-add").length ?? 0,
+        afterDel: after?.querySelectorAll(".cd-diff-seg-del").length ?? 0,
+        afterAdd: after?.querySelectorAll(".cd-diff-seg-add").length ?? 0
+      };
+    });
+    assert.ok(splitCheck.beforeDel > 0, "Split left column must highlight deleted segments");
+    assert.equal(splitCheck.beforeAdd, 0, "Split left column must NOT contain added segments");
+    assert.ok(splitCheck.afterAdd > 0, "Split right column must highlight added segments");
+    assert.equal(splitCheck.afterDel, 0, "Split right column must NOT contain deleted segments");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
+    console.log("[e2e] Stage 5 GJ-03 (AnswerDiffPanel split highlights + best-pair + precision note) passed.");
+
+    // Stage 5 GJ-04: EnglishL2Tab Q-087 6 vs 5 misaligned hooks rendered in standalone strip
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.patchSpokenGuide("Q-087", {
+        coreConclusion: "紧排期下先用最小补丁保核心离线主流程。",
+        actionHooks: [
+          "在 Creed 项目里升级引擎前出现崩溃。",
+          "用 64-byte libUE4.so 补丁控制改动范围。",
+          "明确把多人联机排到下一阶段验证。",
+          "备选弹药：moss 37/38 eval 门禁校验。"
+        ],
+        l2English:
+          "In the Creed project, we hit a release crash. The main problem was inside libUE4.so. To keep the change safe, I only used a 64-byte patch. We focused on the offline single-player flow first. I ran full acceptance tests on two PICO devices before shipping. We noted the remaining risk honestly."
+      });
+    });
+    await page.getByRole("tab", { name: /外企英语/ }).click();
+    await page.getByTestId("english-l2-tab").waitFor({ timeout: 4000 });
+    await page.locator(".cd-l2-deck-item", { hasText: "Q-087" }).click();
+    await page.waitForTimeout(200);
+
+    const inlineMossCount = await page.locator(".cd-l2-sentence-zh", { hasText: "moss" }).count();
+    assert.equal(inlineMossCount, 0, "Misaligned 'moss' hint MUST NOT attach to an unrelated EN sentence row");
+    const standaloneEl = page.getByTestId("l2-standalone-zh-hooks");
+    await standaloneEl.waitFor({ timeout: 3000 });
+    const standaloneText = await standaloneEl.innerText();
+    assert.ok(standaloneText.includes("5 条 · 独立对照，英文共 6 句"), `Unexpected standalone header: ${standaloneText}`);
+    assert.ok(standaloneText.includes("moss"), "Standalone strip must preserve 'moss' hook");
+
+    // Collapse via cue-cards step -> standalone strip collapses inside SmoothCollapse
+    await page.locator('button[data-l2-step="cue-cards"]').click();
+    await page.waitForTimeout(260);
+    const l2BilingualExpanded = await page.getByRole("button", { name: /双语逐句拆解/ }).getAttribute("aria-expanded");
+    assert.equal(l2BilingualExpanded, "false", "Standalone strip must collapse with SmoothCollapse in cue-cards step");
+
+    // Restore fixture vault after temporary in-memory Q-087 override
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.resetVault());
+    await page.waitForTimeout(180);
+    console.log("[e2e] Stage 5 GJ-04 (Q-087 6v5 standalone zh hooks strip & anti-spoiler collapse) passed.");
+
+    // Stage 5 GJ-06: 5-round view/tab switching leak & ResizeObserver check
+    for (let round = 1; round <= 5; round++) {
+      await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.setViewMode("workspace"));
+      await page.getByRole("tab", { name: /刷题工作台/ }).click();
+      await page.waitForTimeout(80);
+      assert.equal(await page.locator("canvas").count(), 0, `Round ${round} Studio should have 0 canvas`);
+
+      await page.getByRole("tab", { name: /数据仪表盘/ }).click();
+      await page.waitForTimeout(220);
+      assert.ok((await page.locator("canvas").count()) >= 1, `Round ${round} Analytics should mount ECharts canvas`);
+
+      await page.getByRole("tab", { name: /外企英语/ }).click();
+      await page.waitForTimeout(80);
+      assert.equal(await page.locator("canvas").count(), 0, `Round ${round} EnglishL2 should dispose all canvas`);
+
+      await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.setViewMode("sidebar"));
+      await page.waitForTimeout(80);
+      assert.equal(await page.locator("canvas").count(), 0, `Round ${round} Sidebar should have 0 canvas`);
+    }
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.setViewMode("workspace"));
+    await page.waitForTimeout(120);
+    const roErrors = [...consoleErrors, ...pageErrors].filter((m) =>
+      /ResizeObserver loop/i.test(m)
+    );
+    assert.deepEqual(roErrors, [], `Unexpected ResizeObserver loop errors: ${JSON.stringify(roErrors)}`);
+    console.log("[e2e] Stage 5 GJ-06 (5-round view/tab switching 0 leaked canvas & 0 ResizeObserver loop) passed.");
+
     // Stage 1 DDT-13: Strict read-only immutability on FixtureVault spoken guides & project reviews
     const roAfter = await page.evaluate(() => {
       const files = window.__CAREER_DRILL_PREVIEW__.getVaultSnapshot().files;

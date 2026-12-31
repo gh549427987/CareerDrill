@@ -7,11 +7,13 @@ import {
   GitCompare,
   Rows3,
   RotateCcw,
+  TrendingUp,
   X
 } from "lucide-react";
 import {
   compareAttempts,
   formatScoreDelta,
+  selectBestDiffPair,
   selectDefaultDiffPair
 } from "../answerDiff";
 import type { DrillAttempt } from "../types";
@@ -47,6 +49,10 @@ export const AnswerDiffPanel: React.FC<AnswerDiffPanelProps> = ({
 }) => {
   const defaultPair = useMemo(
     () => selectDefaultDiffPair(attempts),
+    [attempts]
+  );
+  const bestPair = useMemo(
+    () => selectBestDiffPair(attempts),
     [attempts]
   );
 
@@ -182,19 +188,41 @@ export const AnswerDiffPanel: React.FC<AnswerDiffPanelProps> = ({
                     onChange={(v) => setAfterIdx(Number(v))}
                   />
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    if (defaultPair) {
-                      setBeforeIdx(defaultPair.beforeIndex);
-                      setAfterIdx(defaultPair.afterIndex);
-                    }
-                  }}
-                >
-                  <RotateCcw size={13} /> 重置为红题基线 vs 最新
-                </Button>
+                <div className="cd-diff-sel-actions">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (defaultPair) {
+                        setBeforeIdx(defaultPair.beforeIndex);
+                        setAfterIdx(defaultPair.afterIndex);
+                      }
+                    }}
+                  >
+                    <RotateCcw size={13} /> 重置为红题基线 vs 最新
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={!bestPair}
+                    aria-pressed={Boolean(
+                      bestPair &&
+                        diff.beforeIndex === bestPair.beforeIndex &&
+                        diff.afterIndex === bestPair.afterIndex
+                    )}
+                    title="对比红题基线与历史最高分作答"
+                    onClick={() => {
+                      if (bestPair) {
+                        setBeforeIdx(bestPair.beforeIndex);
+                        setAfterIdx(bestPair.afterIndex);
+                      }
+                    }}
+                  >
+                    <TrendingUp size={13} /> 红题基线 vs 历史最高
+                  </Button>
+                </div>
               </div>
 
               {/* KPI Summary Strip */}
@@ -312,6 +340,10 @@ export const AnswerDiffPanel: React.FC<AnswerDiffPanelProps> = ({
                 </div>
               </div>
 
+              <div className="cd-diff-precision-note" role="note">
+                基于模型原话与原文精确对比，近义表述可能同时出现在「已补漏点」与「新增漏点」中。
+              </div>
+
               {/* Safe React Text Diff (ZERO dangerouslySetInnerHTML) */}
               <Card>
                 <div className="cd-diff-text-head">
@@ -393,7 +425,7 @@ export const AnswerDiffPanel: React.FC<AnswerDiffPanelProps> = ({
                     </div>
                   ) : (
                     <div className="cd-two-col">
-                      <div className="cd-diff-split-col">
+                      <div className="cd-diff-split-col" data-testid="diff-split-before">
                         <div className="cd-section-label">
                           基线作答（#{diff.beforeIndex + 1} ·{" "}
                           <span className="cd-mono cd-tabular">
@@ -402,10 +434,30 @@ export const AnswerDiffPanel: React.FC<AnswerDiffPanelProps> = ({
                           ）
                         </div>
                         <div className="cd-diff-split-text">
-                          {diff.before.userAnswer || "（空）"}
+                          {diff.before.userAnswer ? (
+                            diff.textDiff.segments
+                              .filter((seg) => seg.type !== "add")
+                              .map((seg, idx) =>
+                                seg.type === "del" ? (
+                                  <span
+                                    key={idx}
+                                    className="cd-diff-seg-del"
+                                    aria-label={`删除：${seg.text}`}
+                                  >
+                                    − {seg.text}
+                                  </span>
+                                ) : (
+                                  <span key={idx} className="cd-diff-seg-eq">
+                                    {seg.text}
+                                  </span>
+                                )
+                              )
+                          ) : (
+                            <span className="cd-muted-xs">（空）</span>
+                          )}
                         </div>
                       </div>
-                      <div className="cd-diff-split-col">
+                      <div className="cd-diff-split-col" data-testid="diff-split-after">
                         <div className="cd-section-label">
                           对比作答（#{diff.afterIndex + 1} ·{" "}
                           <span className="cd-mono cd-tabular">
@@ -414,7 +466,27 @@ export const AnswerDiffPanel: React.FC<AnswerDiffPanelProps> = ({
                           ）
                         </div>
                         <div className="cd-diff-split-text">
-                          {diff.after.userAnswer || "（空）"}
+                          {diff.after.userAnswer ? (
+                            diff.textDiff.segments
+                              .filter((seg) => seg.type !== "del")
+                              .map((seg, idx) =>
+                                seg.type === "add" ? (
+                                  <span
+                                    key={idx}
+                                    className="cd-diff-seg-add"
+                                    aria-label={`新增：${seg.text}`}
+                                  >
+                                    + {seg.text}
+                                  </span>
+                                ) : (
+                                  <span key={idx} className="cd-diff-seg-eq">
+                                    {seg.text}
+                                  </span>
+                                )
+                              )
+                          ) : (
+                            <span className="cd-muted-xs">（空）</span>
+                          )}
                         </div>
                       </div>
                     </div>

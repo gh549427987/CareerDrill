@@ -4,12 +4,15 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  LayoutPanelLeft,
   Moon,
+  PanelRight,
   RotateCcw,
   ShieldCheck,
   Sun
 } from "lucide-react";
 import CareerDrillPlugin from "../src/main";
+import { SidebarApp } from "../src/ui/SidebarApp";
 import { WorkspaceApp } from "../src/ui/WorkspaceApp";
 import {
   DEFAULT_SETTINGS,
@@ -17,6 +20,7 @@ import {
   type CareerDrillSettings,
   type EngineMode,
   type ProgressStore,
+  type SpokenGuideEntry,
   type UiThemePreset
 } from "../src/types";
 import {
@@ -84,6 +88,12 @@ interface PreviewControlHandle {
   };
   getLastMockPrompt: () => string;
   getLastTaskLanguageMode: () => string | null;
+  setViewMode: (mode: "workspace" | "sidebar") => void;
+  getViewMode: () => "workspace" | "sidebar";
+  patchSpokenGuide: (
+    questionId: string,
+    patch: Partial<SpokenGuideEntry>
+  ) => void;
 }
 
 declare global {
@@ -187,6 +197,15 @@ const PreviewShell: React.FC = () => {
     document.body.classList.contains("theme-dark")
   );
   const [resetting, setResetting] = useState(false);
+  const [viewMode, setViewModeState] = useState<"workspace" | "sidebar">(
+    "workspace"
+  );
+  const viewModeRef = React.useRef<"workspace" | "sidebar">("workspace");
+  const setViewMode = (mode: "workspace" | "sidebar") => {
+    const safe = mode === "sidebar" ? "sidebar" : "workspace";
+    viewModeRef.current = safe;
+    setViewModeState(safe);
+  };
   const [statsSummary, setStatsSummary] = useState({ questions: 0, attempts: 0 });
 
   useEffect(() => {
@@ -298,7 +317,21 @@ const PreviewShell: React.FC = () => {
         return { tasksBefore, tasksAfter };
       },
       getLastMockPrompt: () => getMockLastPrompt(),
-      getLastTaskLanguageMode: () => plugin.controller.tasks[0]?.languageMode ?? null
+      getLastTaskLanguageMode: () => plugin.controller.tasks[0]?.languageMode ?? null,
+      setViewMode: (mode: "workspace" | "sidebar") => setViewMode(mode),
+      getViewMode: () => viewModeRef.current,
+      patchSpokenGuide: (
+        questionId: string,
+        patch: Partial<SpokenGuideEntry>
+      ) => {
+        const existing = plugin.spokenGuideBundle.guidesById[questionId];
+        if (!existing) return;
+        plugin.spokenGuideBundle.guidesById[questionId] = {
+          ...existing,
+          ...patch
+        };
+        plugin.controller.notify();
+      }
     };
 
     return () => {
@@ -341,6 +374,39 @@ const PreviewShell: React.FC = () => {
         </div>
 
         <div className="preview-topbar-right">
+          <div
+            className="preview-mode-group"
+            role="group"
+            aria-label="预览视图模式"
+          >
+            <button
+              type="button"
+              data-view="workspace"
+              aria-pressed={viewMode === "workspace"}
+              title="切换至大屏主工作台（CareerDrillWorkspaceView）"
+              className={`preview-mode-btn ${
+                viewMode === "workspace" ? "is-active" : ""
+              }`}
+              onClick={() => setViewMode("workspace")}
+            >
+              <LayoutPanelLeft size={13} />
+              <span>大屏主工作台</span>
+            </button>
+            <button
+              type="button"
+              data-view="sidebar"
+              aria-pressed={viewMode === "sidebar"}
+              title="切换至右侧精练快栏（CareerDrillSidebarView · 380px）"
+              className={`preview-mode-btn ${
+                viewMode === "sidebar" ? "is-active" : ""
+              }`}
+              onClick={() => setViewMode("sidebar")}
+            >
+              <PanelRight size={13} />
+              <span>右侧精练快栏</span>
+            </button>
+          </div>
+
           <div
             className="preview-mode-group"
             role="group"
@@ -395,6 +461,18 @@ const PreviewShell: React.FC = () => {
           </div>
         ) : !ready ? (
           <div className="preview-loading">正在初始化离线夹具与工作台…</div>
+        ) : viewMode === "sidebar" ? (
+          <div className="preview-sidebar-backdrop">
+            <div
+              className="preview-sidebar-frame"
+              data-testid="preview-sidebar-frame"
+            >
+              <SidebarApp
+                ctrl={plugin.controller}
+                onOpenWorkspace={() => setViewMode("workspace")}
+              />
+            </div>
+          </div>
         ) : (
           <WorkspaceApp ctrl={plugin.controller} />
         )}

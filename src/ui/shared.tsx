@@ -175,8 +175,9 @@ export const StopwatchPill: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => 
       className={`cd-stopwatch ${warn ? "is-warn" : ""} ${
         over ? "is-over" : ""
       }`}
+      aria-label={`计时器 ${formatClock(ctrl.stopwatchSec)}`}
     >
-      <span className="cd-stopwatch-time">{formatClock(ctrl.stopwatchSec)}</span>
+      <span className="cd-stopwatch-time cd-tabular">{formatClock(ctrl.stopwatchSec)}</span>
       <button
         type="button"
         className="cd-sw-btn"

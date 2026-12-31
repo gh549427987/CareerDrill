@@ -40,6 +40,11 @@ export interface L2SentencePair {
   maxSec: number; // at 110 wpm
 }
 
+export interface L2StandaloneZhHooks {
+  coreConclusion?: string;
+  actionHooks: string[];
+}
+
 export interface L2CueCardData {
   questionId: string;
   hasDedicatedL2: boolean;
@@ -48,6 +53,8 @@ export interface L2CueCardData {
   keyMetrics: string[];
   keyPhrases: string[];
   bilingualLines: L2SentencePair[];
+  zhHintsAligned: boolean;
+  standaloneZhHooks?: L2StandaloneZhHooks;
   fallbackNotice?: string;
 }
 
@@ -513,20 +520,29 @@ export function extractL2CueCards(
 ): L2CueCardData {
   const qId = question?.id ?? "";
   const dedicatedEn = String(guide?.l2English ?? "").trim();
+  const cleanCore = guide?.coreConclusion
+    ? stripMarkdownLite(guide.coreConclusion)
+    : "";
+  const cleanActionHooks = Array.isArray(guide?.actionHooks)
+    ? guide.actionHooks.map(stripMarkdownLite).filter(Boolean)
+    : [];
   const zhHints: string[] = [];
-  if (guide?.coreConclusion) {
-    zhHints.push(`核心思路：${stripMarkdownLite(guide.coreConclusion)}`);
+  if (cleanCore) {
+    zhHints.push(`核心思路：${cleanCore}`);
   }
-  if (Array.isArray(guide?.actionHooks)) {
-    for (const h of guide.actionHooks) {
-      const clean = stripMarkdownLite(h);
-      if (clean) zhHints.push(`抓手对应：${clean}`);
-    }
+  for (const clean of cleanActionHooks) {
+    zhHints.push(`抓手对应：${clean}`);
   }
 
   // Case 1: Dedicated SpokenGuideEntry.l2English exists (e.g. Q-086~Q-100)
   if (dedicatedEn) {
-    const bilingualLines = buildSentencePairs(dedicatedEn, zhHints);
+    const sentences = splitL2Sentences(dedicatedEn);
+    const zhHintsAligned =
+      sentences.length > 0 && zhHints.length === sentences.length;
+    const bilingualLines = buildSentencePairs(
+      dedicatedEn,
+      zhHintsAligned ? zhHints : []
+    );
     if (bilingualLines.length > 0) {
       const rawKeywords = Array.isArray(guide?.l2Keywords)
         ? guide.l2Keywords
@@ -534,6 +550,8 @@ export function extractL2CueCards(
       const keyPhrases = dedupeStringsCI(rawKeywords, 10);
       const keyMetrics = extractMetricsFromText(dedicatedEn);
       const keyVerbs = extractVerbsFromText(dedicatedEn);
+      const hasStandaloneHooks =
+        !zhHintsAligned && (cleanCore.length > 0 || cleanActionHooks.length > 0);
       return {
         questionId: qId,
         hasDedicatedL2: true,
@@ -541,7 +559,14 @@ export function extractL2CueCards(
         keyVerbs,
         keyMetrics,
         keyPhrases,
-        bilingualLines
+        bilingualLines,
+        zhHintsAligned,
+        standaloneZhHooks: hasStandaloneHooks
+          ? {
+              coreConclusion: cleanCore || undefined,
+              actionHooks: cleanActionHooks
+            }
+          : undefined
       };
     }
   }
@@ -579,6 +604,7 @@ export function extractL2CueCards(
         bilingualLines.length > 0
           ? bilingualLines
           : L2_GENERIC_STARTER_FRAMES.map((f) => ({ ...f })),
+      zhHintsAligned: false,
       fallbackNotice
     };
   }
@@ -609,6 +635,7 @@ export function extractL2CueCards(
     keyMetrics,
     keyPhrases,
     bilingualLines: L2_GENERIC_STARTER_FRAMES.map((f) => ({ ...f })),
+    zhHintsAligned: false,
     fallbackNotice
   };
 }

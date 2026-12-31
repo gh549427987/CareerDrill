@@ -11,8 +11,8 @@
 | Stage 2 | 限时开口脚手架 / 多轮压力追问 / 前后 Diff | [003-oral-scaffold-pressure-followup-diff/spec.md](./003-oral-scaffold-pressure-followup-diff/spec.md) | `Done` | Gate 1 + Gate 2 PASS (`61+11` 单测 + E2E + `agy.exe` 冒烟) · 已热部署 |
 | Stage 3 | 外企 L2 英语口语特训模式 | [004-foreign-l2-english-coach/spec.md](./004-foreign-l2-english-coach/spec.md) | `Done` | Gate 1 + Gate 2 PASS (`80+14` 单测 + E2E + `agy.exe` 冒烟) · 已热部署 |
 | Stage 4 | `jhua-ui-ux` 三主题 / 悬浮球 / 快捷键升级 | [005-jhua-ui-ux-signature-upgrade/spec.md](./005-jhua-ui-ux-signature-upgrade/spec.md) | `Done` | Gate 1 + Gate 2 PASS (`138+9` 单测 + 12 矩阵 0 缺陷) · 已热部署 |
-| Stage 5 | 双视图对齐 / 左右 Diff 高亮 / 500 条性能基准 | [006-candidate-deep-calibration-and-polish/spec.md](./006-candidate-deep-calibration-and-polish/spec.md) | `Active` | 已建档 `spec.md` / `plan.md` / `tasks.md` |
-| Stage 6 | 今日 15 分钟冲刺包 & 模拟面试错题回流 | [007-daily-sprint-and-mock-remediation/spec.md](./007-daily-sprint-and-mock-remediation/spec.md) | `Queued` | 已建档 `spec.md` / `plan.md` / `tasks.md` |
+| Stage 5 | 双视图对齐 / 左右 Diff 高亮 / 500 条性能基准 | [006-candidate-deep-calibration-and-polish/spec.md](./006-candidate-deep-calibration-and-polish/spec.md) | `Done` | Gate 1 + Gate 2 PASS (`147+9` 单测 + 17ms 压测) · 已热部署 |
+| Stage 6 | 今日 15 分钟冲刺包 & 模拟面试错题回流 | [007-daily-sprint-and-mock-remediation/spec.md](./007-daily-sprint-and-mock-remediation/spec.md) | `Active` | 已建档 `spec.md` / `plan.md` / `tasks.md` |
 
 ## 二、已替代 / 已废弃条款台账
 

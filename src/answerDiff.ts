@@ -79,6 +79,45 @@ function parseTimestampSafe(ts?: string): number {
   return Number.isFinite(n) ? n : Number.NaN;
 }
 
+interface IndexedAttempt {
+  attempt: DrillAttempt;
+  originalIndex: number;
+  score: number;
+  timeMs: number;
+}
+
+function indexAttemptsByTime(attempts: DrillAttempt[]): IndexedAttempt[] {
+  return attempts
+    .map((attempt, originalIndex) => ({
+      attempt,
+      originalIndex,
+      score: Number.isFinite(Number(attempt?.score)) ? Number(attempt.score) : 0,
+      timeMs: parseTimestampSafe(attempt?.timestamp)
+    }))
+    .filter((item) => item.attempt && typeof item.attempt === "object")
+    .sort((a, b) => {
+      const va = Number.isFinite(a.timeMs);
+      const vb = Number.isFinite(b.timeMs);
+      if (va && vb && a.timeMs !== b.timeMs) return a.timeMs - b.timeMs;
+      return a.originalIndex - b.originalIndex;
+    });
+}
+
+function pickBaselineAttempt(byTimeAsc: IndexedAttempt[]): IndexedAttempt {
+  const redPool = byTimeAsc.filter(
+    (item) => item.attempt.verdict === "red" || item.score <= 5
+  );
+  const candidatePool = redPool.length > 0 ? redPool : byTimeAsc;
+
+  return [...candidatePool].sort((a, b) => {
+    if (a.score !== b.score) return a.score - b.score;
+    const va = Number.isFinite(a.timeMs);
+    const vb = Number.isFinite(b.timeMs);
+    if (va && vb && a.timeMs !== b.timeMs) return a.timeMs - b.timeMs;
+    return a.originalIndex - b.originalIndex;
+  })[0];
+}
+
 /**
  * Picks default Red-to-Green comparison pair from arbitrary-order attempts[].
  * Baseline: lowest-scoring Red (or score <= 5), earliest on ties; if no Red, lowest overall.
@@ -89,42 +128,51 @@ export function selectDefaultDiffPair(
 ): DefaultDiffPair | null {
   if (!Array.isArray(attempts) || attempts.length < 2) return null;
 
-  const indexed = attempts
-    .map((attempt, originalIndex) => ({
-      attempt,
-      originalIndex,
-      score: Number.isFinite(Number(attempt?.score)) ? Number(attempt.score) : 0,
-      timeMs: parseTimestampSafe(attempt?.timestamp)
-    }))
-    .filter((item) => item.attempt && typeof item.attempt === "object");
+  const byTimeAsc = indexAttemptsByTime(attempts);
+  if (byTimeAsc.length < 2) return null;
 
-  if (indexed.length < 2) return null;
-
-  const byTimeAsc = [...indexed].sort((a, b) => {
-    const va = Number.isFinite(a.timeMs);
-    const vb = Number.isFinite(b.timeMs);
-    if (va && vb && a.timeMs !== b.timeMs) return a.timeMs - b.timeMs;
-    return a.originalIndex - b.originalIndex;
-  });
-
-  const redPool = byTimeAsc.filter(
-    (item) => item.attempt.verdict === "red" || item.score <= 5
-  );
-  const candidatePool = redPool.length > 0 ? redPool : byTimeAsc;
-
-  const before = [...candidatePool].sort((a, b) => {
-    if (a.score !== b.score) return a.score - b.score;
-    const va = Number.isFinite(a.timeMs);
-    const vb = Number.isFinite(b.timeMs);
-    if (va && vb && a.timeMs !== b.timeMs) return a.timeMs - b.timeMs;
-    return a.originalIndex - b.originalIndex;
-  })[0];
-
+  const before = pickBaselineAttempt(byTimeAsc);
   const after = [...byTimeAsc]
     .reverse()
     .find((item) => item.originalIndex !== before.originalIndex);
 
   if (!after) return null;
+
+  return {
+    beforeIndex: before.originalIndex,
+    afterIndex: after.originalIndex,
+    before: before.attempt,
+    after: after.attempt
+  };
+}
+
+/**
+ * Picks "Red Baseline vs Historical Best" comparison pair from arbitrary-order attempts[].
+ * Baseline: shares pickBaselineAttempt rule with selectDefaultDiffPair.
+ * Target: highest-scoring attempt distinct from baseline (latest timestamp / larger index on ties).
+ */
+export function selectBestDiffPair(
+  attempts: DrillAttempt[]
+): DefaultDiffPair | null {
+  if (!Array.isArray(attempts) || attempts.length < 2) return null;
+
+  const byTimeAsc = indexAttemptsByTime(attempts);
+  if (byTimeAsc.length < 2) return null;
+
+  const before = pickBaselineAttempt(byTimeAsc);
+  const candidates = byTimeAsc.filter(
+    (item) => item.originalIndex !== before.originalIndex
+  );
+  if (candidates.length === 0) return null;
+
+  let after = candidates[0];
+  for (let i = 1; i < candidates.length; i++) {
+    const cur = candidates[i];
+    if (cur.score > after.score || cur.score === after.score) {
+      // Because candidates is already sorted earliest -> latest, >= prefers latest on ties.
+      after = cur;
+    }
+  }
 
   return {
     beforeIndex: before.originalIndex,

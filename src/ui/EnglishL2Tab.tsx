@@ -679,6 +679,58 @@ export const EnglishL2Tab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                           )}
                         </div>
                       ))}
+
+                      {!cueData.zhHintsAligned &&
+                        cueData.standaloneZhHooks &&
+                        (cueData.standaloneZhHooks.coreConclusion ||
+                          cueData.standaloneZhHooks.actionHooks.length > 0) && (
+                          <div
+                            className="cd-l2-standalone-hooks"
+                            data-testid="l2-standalone-zh-hooks"
+                          >
+                            <div className="cd-l2-standalone-head">
+                              <span className="cd-l2-standalone-title">
+                                中文思路与实战抓手
+                              </span>
+                              <span className="cd-muted-xs cd-mono cd-tabular">
+                                {(cueData.standaloneZhHooks.coreConclusion
+                                  ? 1
+                                  : 0) +
+                                  cueData.standaloneZhHooks.actionHooks
+                                    .length}{" "}
+                                条 · 独立对照，英文共{" "}
+                                {cueData.bilingualLines.length}{" "}
+                                句，避免按序错配
+                              </span>
+                            </div>
+                            {cueData.standaloneZhHooks.coreConclusion && (
+                              <div className="cd-l2-standalone-core">
+                                <span className="cd-l2-zh-tag">核心结论</span>
+                                <span>
+                                  {cueData.standaloneZhHooks.coreConclusion}
+                                </span>
+                              </div>
+                            )}
+                            {cueData.standaloneZhHooks.actionHooks.length >
+                              0 && (
+                              <ol className="cd-l2-standalone-list">
+                                {cueData.standaloneZhHooks.actionHooks.map(
+                                  (hook, idx) => (
+                                    <li
+                                      key={idx}
+                                      className="cd-l2-standalone-item"
+                                    >
+                                      <span className="cd-mono cd-tabular cd-l2-standalone-num">
+                                        {idx + 1}.
+                                      </span>
+                                      <span>{hook}</span>
+                                    </li>
+                                  )
+                                )}
+                              </ol>
+                            )}
+                          </div>
+                        )}
                     </div>
                   </SmoothCollapse>
                 </div>

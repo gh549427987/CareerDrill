@@ -24,15 +24,15 @@
     "heartbeatCron": "ed4a7a83-a883-453c-b410-3f3ed5b49136/task-139"
   },
   "silentOvernight": true,
-  "currentStage": "stage-5",
+  "currentStage": "stage-6",
   "stages": [
     { "id": "stage-0", "slug": "001-preview-sandbox-and-harness", "status": "done", "commit": "1e01029", "deployed": false, "qaVerdict": "PASS", "unitTests": 29, "e2e": "PASS" },
     { "id": "stage-1", "slug": "002-spoken-guides-and-project-ammo", "status": "done", "commit": "2f2c58f", "deployed": true, "qaVerdict": "PASS", "unitTests": 59, "e2e": "PASS" },
     { "id": "stage-2", "slug": "003-oral-scaffold-pressure-followup-diff", "status": "done", "commit": "294014a", "deployed": true, "qaVerdict": "PASS", "unitTests": 72, "e2e": "PASS" },
     { "id": "stage-3", "slug": "004-foreign-l2-english-coach", "status": "done", "commit": "0e32a29", "deployed": true, "qaVerdict": "PASS", "unitTests": 94, "e2e": "PASS" },
-    { "id": "stage-4", "slug": "005-jhua-ui-ux-signature-upgrade", "status": "done", "commit": "pending-commit", "deployed": true, "qaVerdict": "PASS", "unitTests": 147, "e2e": "PASS" },
-    { "id": "stage-5", "slug": "006-candidate-deep-calibration-and-polish", "status": "in_progress", "commit": null, "deployed": false, "qaVerdict": null },
-    { "id": "stage-6", "slug": "007-daily-sprint-and-mock-remediation", "status": "pending", "commit": null, "deployed": false, "qaVerdict": null }
+    { "id": "stage-4", "slug": "005-jhua-ui-ux-signature-upgrade", "status": "done", "commit": "595e955", "deployed": true, "qaVerdict": "PASS", "unitTests": 147, "e2e": "PASS" },
+    { "id": "stage-5", "slug": "006-candidate-deep-calibration-and-polish", "status": "done", "commit": "pending-commit", "deployed": true, "qaVerdict": "PASS", "unitTests": 156, "e2e": "PASS" },
+    { "id": "stage-6", "slug": "007-daily-sprint-and-mock-remediation", "status": "in_progress", "commit": null, "deployed": false, "qaVerdict": null }
   ],
   "history": []
 }
