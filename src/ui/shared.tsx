@@ -23,11 +23,13 @@ import {
   normalizePersona
 } from "../engine";
 import type { DrillController } from "../state";
-import type {
-  Mastery,
-  QuestionProgress,
-  SlotEvalRound,
-  SoftPointScope
+import {
+  normalizeUiThemePreset,
+  type Mastery,
+  type QuestionProgress,
+  type SlotEvalRound,
+  type SoftPointScope,
+  type UiThemePreset
 } from "../types";
 import { FollowUpCompleteCard } from "./FollowUpChainBar";
 import { OralScaffoldBar } from "./OralScaffoldBar";
@@ -40,12 +42,96 @@ export function useController(ctrl: DrillController): number {
   return ctrl.version;
 }
 
+export interface ThemeSnapshot {
+  isDark: boolean;
+  preset: UiThemePreset;
+  tokenSignature: string;
+}
+
+function readThemeSnapshot(hostEl?: Element | null): ThemeSnapshot {
+  if (typeof document === "undefined") {
+    return { isDark: false, preset: "porcelain", tokenSignature: "ssr" };
+  }
+  const host =
+    hostEl ??
+    (typeof document.querySelector === "function"
+      ? document.querySelector(".cd-app")
+      : null);
+  const isDark =
+    document.body.classList.contains("theme-dark") ||
+    document.documentElement.classList.contains("dark") ||
+    document.documentElement.classList.contains("theme-dark") ||
+    Boolean(host?.classList.contains("dark")) ||
+    Boolean(host?.classList.contains("theme-dark"));
+  const preset = normalizeUiThemePreset(
+    host?.getAttribute("data-theme") ??
+      document.documentElement.getAttribute("data-theme") ??
+      document.body.getAttribute("data-theme")
+  );
+  let tokenSignature = `${preset}:${isDark ? "dark" : "light"}`;
+  if (typeof getComputedStyle === "function" && host) {
+    const cs = getComputedStyle(host);
+    tokenSignature += `|${cs.getPropertyValue("--background").trim()}|${cs
+      .getPropertyValue("--primary")
+      .trim()}|${cs.getPropertyValue("--card").trim()}|${cs
+      .getPropertyValue("--border")
+      .trim()}`;
+  }
+  return { isDark, preset, tokenSignature };
+}
+
+export function useThemeSnapshot(
+  hostRef?: React.RefObject<HTMLElement | null>
+): ThemeSnapshot {
+  const [snap, setSnap] = useState<ThemeSnapshot>(() =>
+    readThemeSnapshot(hostRef?.current)
+  );
+
+  useEffect(() => {
+    const sync = () => {
+      const next = readThemeSnapshot(hostRef?.current);
+      setSnap((prev) =>
+        prev.isDark === next.isDark &&
+        prev.preset === next.preset &&
+        prev.tokenSignature === next.tokenSignature
+          ? prev
+          : next
+      );
+    };
+
+    const obs = new MutationObserver(() => {
+      sync();
+    });
+    const opts: MutationObserverInit = {
+      attributes: true,
+      attributeFilter: ["class", "data-theme"]
+    };
+    obs.observe(document.body, opts);
+    obs.observe(document.documentElement, opts);
+    const hostEl = hostRef?.current ?? document.querySelector(".cd-app");
+    if (hostEl && hostEl !== document.body && hostEl !== document.documentElement) {
+      obs.observe(hostEl, opts);
+    }
+    sync();
+    return () => obs.disconnect();
+  }, [hostRef]);
+
+  return snap;
+}
+
 export function useIsDark(): boolean {
-  const read = () => document.body.classList.contains("theme-dark");
+  const read = () =>
+    document.body.classList.contains("theme-dark") ||
+    document.documentElement.classList.contains("dark");
   const [dark, setDark] = useState<boolean>(read);
   useEffect(() => {
     const obs = new MutationObserver(() => setDark(read()));
-    obs.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    const opts: MutationObserverInit = {
+      attributes: true,
+      attributeFilter: ["class", "data-theme"]
+    };
+    obs.observe(document.body, opts);
+    obs.observe(document.documentElement, opts);
     return () => obs.disconnect();
   }, []);
   return dark;
@@ -94,6 +180,7 @@ export const StopwatchPill: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => 
       <button
         type="button"
         className="cd-sw-btn"
+        aria-label={ctrl.stopwatchRunning ? "暂停计时" : "开始计时"}
         title={ctrl.stopwatchRunning ? "暂停计时" : "开始计时"}
         onClick={() => ctrl.toggleStopwatch()}
       >
@@ -102,6 +189,7 @@ export const StopwatchPill: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => 
       <button
         type="button"
         className="cd-sw-btn"
+        aria-label="重置计时"
         title="重置计时"
         onClick={() => ctrl.resetStopwatch()}
       >

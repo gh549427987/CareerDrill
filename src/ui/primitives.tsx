@@ -12,22 +12,21 @@ export interface ButtonProps
   size?: "sm" | "md" | "icon";
 }
 
-export const Button: React.FC<ButtonProps> = ({
-  variant = "default",
-  size = "md",
-  className,
-  ...props
-}) => (
-  <button
-    className={cn(
-      "cd-btn",
-      `cd-btn--${variant}`,
-      `cd-btn--${size}`,
-      className
-    )}
-    {...props}
-  />
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ variant = "default", size = "md", className, ...props }, ref) => (
+    <button
+      ref={ref}
+      className={cn(
+        "cd-btn",
+        `cd-btn--${variant}`,
+        `cd-btn--${size}`,
+        className
+      )}
+      {...props}
+    />
+  )
 );
+Button.displayName = "Button";
 
 /* Card */
 export const Card: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({

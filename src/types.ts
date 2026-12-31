@@ -10,6 +10,20 @@ export type InterviewerPersona =
   | "bar-raiser";
 export type PacingTargetSec = 60 | 90 | 120;
 export type DrillLanguageMode = "zh" | "en-l2";
+export type UiThemePreset = "porcelain" | "sage" | "azure";
+
+export const UI_THEME_PRESETS: readonly UiThemePreset[] = [
+  "porcelain",
+  "sage",
+  "azure"
+];
+
+export function normalizeUiThemePreset(raw: unknown): UiThemePreset {
+  if (raw === "porcelain" || raw === "sage" || raw === "azure") {
+    return raw;
+  }
+  return "porcelain";
+}
 
 export interface FollowUpHistoryDigestItem {
   round: number;
@@ -430,6 +444,7 @@ export interface CareerDrillSettings {
   interviewerPersona: InterviewerPersona;
   defaultTargetDurationSec: PacingTargetSec;
   defaultLanguageMode?: DrillLanguageMode;
+  uiThemePreset?: UiThemePreset;
 }
 
 export const DEFAULT_SETTINGS: CareerDrillSettings = {
@@ -458,5 +473,6 @@ export const DEFAULT_SETTINGS: CareerDrillSettings = {
   autoWriteDailyLog: true,
   interviewerPersona: "friendly-lead",
   defaultTargetDurationSec: 60,
-  defaultLanguageMode: "zh"
+  defaultLanguageMode: "zh",
+  uiThemePreset: "porcelain"
 };

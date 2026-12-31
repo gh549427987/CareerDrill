@@ -13,8 +13,11 @@ import CareerDrillPlugin from "../src/main";
 import { WorkspaceApp } from "../src/ui/WorkspaceApp";
 import {
   DEFAULT_SETTINGS,
+  normalizeUiThemePreset,
   type CareerDrillSettings,
-  type ProgressStore
+  type EngineMode,
+  type ProgressStore,
+  type UiThemePreset
 } from "../src/types";
 import {
   PREVIEW_DATA_FOLDER,
@@ -65,6 +68,10 @@ interface PreviewControlHandle {
   invokeSpawnCheck: () => { threw: boolean; message: string };
   jumpToQuestion: (questionId: string) => void;
   setTheme: (theme: "light" | "dark") => void;
+  setThemePreset: (preset: UiThemePreset) => void;
+  getThemePreset: () => UiThemePreset;
+  setEngineMode: (mode: EngineMode) => void;
+  getEngineMode: () => EngineMode;
   getPersona: () => string;
   getSlotRoundInfo: (questionId: string) => {
     evalCount: number;
@@ -96,6 +103,15 @@ function countTotalAttempts(progress: ProgressStore): number {
 function applyBodyTheme(isDark: boolean): void {
   document.body.classList.remove("theme-light", "theme-dark");
   document.body.classList.add(isDark ? "theme-dark" : "theme-light");
+  document.documentElement.classList.toggle("dark", isDark);
+  document.documentElement.classList.toggle("theme-dark", isDark);
+  document.documentElement.classList.toggle("theme-light", !isDark);
+}
+
+function applyThemePresetAttr(preset: UiThemePreset): void {
+  const safe = normalizeUiThemePreset(preset);
+  document.documentElement.setAttribute("data-theme", safe);
+  document.body.setAttribute("data-theme", safe);
 }
 
 const adapter = new FileSystemAdapter(createInitialVaultFiles());
@@ -182,10 +198,18 @@ const PreviewShell: React.FC = () => {
     };
 
     const unsubMock = subscribeMockMode((m) => setMockModeState(m));
-    const unsubCtrl = plugin.controller.subscribe(syncStats);
+    const unsubCtrl = plugin.controller.subscribe(() => {
+      syncStats();
+      applyThemePresetAttr(
+        normalizeUiThemePreset(plugin.settings.uiThemePreset)
+      );
+    });
 
     initPlugin()
       .then(() => {
+        applyThemePresetAttr(
+          normalizeUiThemePreset(plugin.settings.uiThemePreset)
+        );
         syncStats();
         setReady(true);
       })
@@ -237,6 +261,17 @@ const PreviewShell: React.FC = () => {
         applyBodyTheme(nextDark);
         setIsDark(nextDark);
       },
+      setThemePreset: (preset: UiThemePreset) => {
+        const safe = normalizeUiThemePreset(preset);
+        applyThemePresetAttr(safe);
+        void plugin.controller.setThemePreset(safe);
+      },
+      getThemePreset: () =>
+        normalizeUiThemePreset(plugin.settings.uiThemePreset),
+      setEngineMode: (mode: EngineMode) => {
+        void plugin.controller.setEngineModeExplicit(mode);
+      },
+      getEngineMode: () => plugin.settings.engineMode,
       getPersona: () => plugin.settings.interviewerPersona,
       getSlotRoundInfo: (questionId: string) => {
         const slot = plugin.controller.sessionSlots.find(

@@ -9,7 +9,14 @@ import {
 import { normalizeLanguageMode } from "./englishL2Coach";
 import type CareerDrillPlugin from "./main";
 import { PACING_TARGETS, normalizeTargetDuration } from "./oralScaffold";
-import { DEFAULT_SETTINGS, type AgyEffort, type ApiFormat, type EngineMode } from "./types";
+import {
+  DEFAULT_SETTINGS,
+  normalizeUiThemePreset,
+  type AgyEffort,
+  type ApiFormat,
+  type EngineMode,
+  type UiThemePreset
+} from "./types";
 
 export class CareerDrillSettingTab extends PluginSettingTab {
   plugin: CareerDrillPlugin;
@@ -299,6 +306,38 @@ export class CareerDrillSettingTab extends PluginSettingTab {
       btn.setAttribute("aria-pressed", activeLang === item.id ? "true" : "false");
       btn.addEventListener("click", async () => {
         await this.plugin.controller.setDefaultLanguageMode(item.id);
+        this.display();
+      });
+    }
+
+    const themeSetting = new Setting(containerEl)
+      .setName("界面主题预设")
+      .setDesc(
+        "与工作台顶栏切换器同步（均完整支持 Light / Dark 双模）：瓷白默认、暖纸适合长口语阅读、晴空适合仪表盘与模拟面试。"
+      );
+    const themeGroup = themeSetting.controlEl.createDiv({
+      cls: "cd-setting-pill-group"
+    });
+    themeGroup.setAttribute("role", "radiogroup");
+    themeGroup.setAttribute("aria-label", "界面主题预设");
+    const activeTheme = normalizeUiThemePreset(
+      this.plugin.settings.uiThemePreset
+    );
+    const themeOptions: Array<{ id: UiThemePreset; label: string }> = [
+      { id: "porcelain", label: "瓷白 Porcelain" },
+      { id: "sage", label: "暖纸 Sage Paper" },
+      { id: "azure", label: "晴空 Azure Lab" }
+    ];
+    for (const opt of themeOptions) {
+      const btn = themeGroup.createEl("button", {
+        text: opt.label,
+        cls: `cd-setting-pill ${activeTheme === opt.id ? "is-active" : ""}`
+      });
+      btn.type = "button";
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", activeTheme === opt.id ? "true" : "false");
+      btn.addEventListener("click", async () => {
+        await this.plugin.controller.setThemePreset(opt.id);
         this.display();
       });
     }

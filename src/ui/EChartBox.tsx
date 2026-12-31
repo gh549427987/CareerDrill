@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import * as echarts from "echarts/core";
 import {
   BarChart,
@@ -33,9 +33,16 @@ export const EChartBox: React.FC<{
   option: EChartsCoreOption;
   height?: number;
   className?: string;
-}> = ({ option, height = 260, className }) => {
+  onThemeChange?: () => void;
+}> = ({ option, height = 260, className, onThemeChange }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
+  const onThemeChangeRef = useRef(onThemeChange);
+  const [themeVersion, setThemeVersion] = useState(0);
+
+  useEffect(() => {
+    onThemeChangeRef.current = onThemeChange;
+  }, [onThemeChange]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -50,7 +57,26 @@ export const EChartBox: React.FC<{
     });
     ro.observe(el);
 
+    const themeObs = new MutationObserver(() => {
+      setThemeVersion((v) => v + 1);
+      onThemeChangeRef.current?.();
+    });
+    const obsOpts: MutationObserverInit = {
+      attributes: true,
+      attributeFilter: ["class", "data-theme"]
+    };
+    const observed = new Set<Element>();
+    const watch = (node: Element | null) => {
+      if (!node || observed.has(node)) return;
+      observed.add(node);
+      themeObs.observe(node, obsOpts);
+    };
+    watch(document.body);
+    watch(document.documentElement);
+    watch(el.closest("[data-theme]"));
+
     return () => {
+      themeObs.disconnect();
       ro.disconnect();
       chart.dispose();
       chartRef.current = null;
@@ -60,8 +86,11 @@ export const EChartBox: React.FC<{
   useEffect(() => {
     if (chartRef.current && !chartRef.current.isDisposed()) {
       chartRef.current.setOption(option, { notMerge: true });
+      if (themeVersion > 0) {
+        chartRef.current.resize();
+      }
     }
-  }, [option]);
+  }, [option, themeVersion]);
 
   return (
     <div

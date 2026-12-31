@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Notice } from "obsidian";
 import {
   AlertTriangle,
@@ -101,15 +101,26 @@ export const BlindHintCollapse: React.FC<{
   questionId: string;
   guide: SpokenGuideEntry | null;
   l2BufferLines: L2BufferLine[];
-}> = ({ questionId, guide, l2BufferLines }) => {
+  toggleSignal?: number;
+}> = ({ questionId, guide, l2BufferLines, toggleSignal = 0 }) => {
   const [hintOpen, setHintOpen] = useState(false);
   const [bufferOpen, setBufferOpen] = useState(false);
+  const prevToggleSignalRef = useRef(toggleSignal);
 
   // Always reset to collapsed when switching questions (anti-spoiler!)
   useEffect(() => {
     setHintOpen(false);
     setBufferOpen(false);
   }, [questionId]);
+
+  useEffect(() => {
+    if (toggleSignal !== prevToggleSignalRef.current) {
+      prevToggleSignalRef.current = toggleSignal;
+      if (toggleSignal > 0) {
+        setHintOpen((v) => !v);
+      }
+    }
+  }, [toggleSignal]);
 
   const hasNonSpoilerHint = Boolean(
     guide && (guide.oneLiner || guide.pitfallGuard || guide.suggestedDuration)

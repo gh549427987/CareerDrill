@@ -31,27 +31,30 @@ import {
   saveMockReportMarkdown,
   syncDashboardMarkdown
 } from "./store";
-import type {
-  DiagnosticRescueEntry,
-  DrillLanguageMode,
-  DrillQuestion,
-  FollowUpHistoryDigestItem,
-  FollowUpPromptContext,
-  GradingTask,
-  InterviewerPersona,
-  Mastery,
-  MockInterviewReport,
-  MockSessionState,
-  MockTemplateId,
-  PacingTargetSec,
-  PendingFact,
-  PickMode,
-  RankedProjectAmmo,
-  SessionSlot,
-  SlotEvalRound,
-  SoftPointRule,
-  SoftPointScope,
-  SpokenGuideEntry
+import {
+  normalizeUiThemePreset,
+  type DiagnosticRescueEntry,
+  type DrillLanguageMode,
+  type DrillQuestion,
+  type EngineMode,
+  type FollowUpHistoryDigestItem,
+  type FollowUpPromptContext,
+  type GradingTask,
+  type InterviewerPersona,
+  type Mastery,
+  type MockInterviewReport,
+  type MockSessionState,
+  type MockTemplateId,
+  type PacingTargetSec,
+  type PendingFact,
+  type PickMode,
+  type RankedProjectAmmo,
+  type SessionSlot,
+  type SlotEvalRound,
+  type SoftPointRule,
+  type SoftPointScope,
+  type SpokenGuideEntry,
+  type UiThemePreset
 } from "./types";
 import { buildWeeklyReport } from "./weeklyReport";
 
@@ -91,6 +94,8 @@ export class DrillController {
   activeSlotIndex = 0;
   tasks: GradingTask[] = [];
   dockCollapsed = false;
+  unreadTaskNoticeCount = 0;
+  coachOrbOpen = false;
 
   stopwatchSec = 0;
   stopwatchRunning = false;
@@ -306,6 +311,44 @@ export class DrillController {
 
   toggleDockCollapsed(): void {
     this.dockCollapsed = !this.dockCollapsed;
+    this.notify();
+  }
+
+  setDockCollapsed(collapsed: boolean): void {
+    if (this.dockCollapsed === collapsed) return;
+    this.dockCollapsed = collapsed;
+    this.notify();
+  }
+
+  markTaskNoticesRead(): void {
+    if (this.unreadTaskNoticeCount === 0) return;
+    this.unreadTaskNoticeCount = 0;
+    this.notify();
+  }
+
+  setCoachOrbOpen(open: boolean): void {
+    this.coachOrbOpen = open;
+    if (open && this.unreadTaskNoticeCount > 0) {
+      this.unreadTaskNoticeCount = 0;
+    }
+    this.notify();
+  }
+
+  async setThemePreset(preset: UiThemePreset): Promise<void> {
+    const safe = normalizeUiThemePreset(preset);
+    if (this.plugin.settings.uiThemePreset === safe) return;
+    this.plugin.settings.uiThemePreset = safe;
+    await this.plugin.saveSettings();
+    this.notify();
+  }
+
+  async setEngineModeExplicit(mode: EngineMode): Promise<void> {
+    const safe: EngineMode = mode === "llm-api" ? "llm-api" : "agy-cli";
+    this.plugin.settings.engineMode = safe;
+    await this.plugin.saveSettings();
+    new Notice(
+      `已手动切换评分引擎：${safe === "agy-cli" ? "AGY CLI" : "LLM API"}`
+    );
     this.notify();
   }
 
@@ -1247,11 +1290,17 @@ export class DrillController {
       new Notice(
         `✅ ${question.id} 批改完成：${res.evalResult.score}/10`
       );
+      if (!this.coachOrbOpen) {
+        this.unreadTaskNoticeCount += 1;
+      }
     } catch (e) {
       const msg = (e as Error).message;
       task.status = "error";
       task.finishedAt = Date.now();
       task.error = msg;
+      if (!this.coachOrbOpen) {
+        this.unreadTaskNoticeCount += 1;
+      }
       const targetSlot = isMockTask
         ? this.mockSession?.id === task.mockSessionId
           ? this.findMockSlot(task.questionId)

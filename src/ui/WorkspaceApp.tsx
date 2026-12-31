@@ -19,6 +19,7 @@ import {
   GitCompare,
   Globe,
   History,
+  Keyboard,
   Languages,
   Lightbulb,
   Loader2,
@@ -40,6 +41,7 @@ import {
   buildRadarOption,
   buildTrendOption,
   collectRecentTrendPoints,
+  readChartThemeTokens,
   type ModuleStatRow
 } from "../chartOptions";
 import {
@@ -48,9 +50,18 @@ import {
   flattenDrillHistory
 } from "../history";
 import { buildQuestionMocItems } from "../moc";
+import { ALT_TAB_ORDER, resolveShortcutAction } from "../shortcuts";
 import { formatLocalDate, getMastery } from "../sm2";
 import type { DrillController } from "../state";
-import type { DrillAttempt, Mastery, PickMode } from "../types";
+import {
+  normalizeUiThemePreset,
+  type DrillAttempt,
+  type Mastery,
+  type PickMode,
+  type UiThemePreset
+} from "../types";
+import { AiCoachOrb } from "./AiCoachOrb";
+import { appendL2PhraseSafe } from "./aiCoachHelpers";
 import { AnswerDiffPanel } from "./AnswerDiffPanel";
 import { AttemptDetailView } from "./AttemptDetailView";
 import { EChartBox } from "./EChartBox";
@@ -60,6 +71,7 @@ import { MockInterviewTab } from "./MockInterviewTab";
 import { OralFrameworkDrawer } from "./OralFrameworkDrawer";
 import { OralScaffoldBar } from "./OralScaffoldBar";
 import { ProjectAmmoPanel } from "./ProjectAmmoPanel";
+import { ShortcutCheatDialog } from "./ShortcutCheatDialog";
 import {
   BlindHintCollapse,
   PostAnswerGuidePanel,
@@ -82,7 +94,7 @@ import {
   MasteryBadge,
   StopwatchPill,
   useController,
-  useIsDark
+  useThemeSnapshot
 } from "./shared";
 import { TaskQueueDock } from "./TaskQueueDock";
 
@@ -95,6 +107,26 @@ type MainTab =
   | "analytics"
   | "inbox";
 
+const MAIN_TAB_LABELS: Record<MainTab, string> = {
+  studio: "刷题工作台",
+  english: "外企英语",
+  mock: "模拟面试",
+  history: "作答记录",
+  bank: "题库总览",
+  analytics: "数据仪表盘",
+  inbox: "经验与校准"
+};
+
+const THEME_PRESET_OPTIONS: ReadonlyArray<{
+  id: UiThemePreset;
+  label: string;
+  title: string;
+}> = [
+  { id: "porcelain", label: "瓷白", title: "Porcelain 极简瓷白（默认）" },
+  { id: "sage", label: "暖纸", title: "Sage Paper 林间暖纸（适合长阅读）" },
+  { id: "azure", label: "晴空", title: "Azure Lab 晴空实验室（适合仪表盘与模考）" }
+];
+
 const INBOX_FACT_CATEGORIES = [
   "工作经历细节",
   "项目排障案例",
@@ -104,8 +136,21 @@ const INBOX_FACT_CATEGORIES = [
 
 export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   useController(ctrl);
-  const isDark = useIsDark();
+  const appRef = useRef<HTMLDivElement | null>(null);
+  const orbButtonRef = useRef<HTMLButtonElement | null>(null);
+  const shortcutBtnRef = useRef<HTMLButtonElement | null>(null);
+  const themePreset = normalizeUiThemePreset(ctrl.plugin.settings.uiThemePreset);
+  const themeSnap = useThemeSnapshot(appRef);
+  const isDark = themeSnap.isDark;
+  const chartTokens = useMemo(
+    () => readChartThemeTokens(appRef.current, themePreset, isDark),
+    [themePreset, isDark, themeSnap.tokenSignature]
+  );
   const [tab, setTab] = useState<MainTab>("studio");
+  const [coachOrbOpen, setCoachOrbOpen] = useState(false);
+  const [shortcutDialogOpen, setShortcutDialogOpen] = useState(false);
+  const [dockOpen, setDockOpen] = useState(false);
+  const [hintToggleSignal, setHintToggleSignal] = useState(0);
   const [search, setSearch] = useState("");
   const [masteryFilter, setMasteryFilter] = useState<"ALL" | Mastery>("ALL");
   const [bankSection, setBankSection] = useState("ALL");
@@ -467,6 +512,170 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
       : null;
 
   const hasNextIdle = ctrl.getNextIdleSlotIndex() !== -1;
+
+  const toggleCoachOrb = useCallback(() => {
+    setCoachOrbOpen((prev) => {
+      const next = !prev;
+      ctrl.setCoachOrbOpen(next);
+      return next;
+    });
+  }, [ctrl]);
+
+  const closeCoachOrb = useCallback(() => {
+    setCoachOrbOpen(false);
+    ctrl.setCoachOrbOpen(false);
+    window.setTimeout(() => {
+      orbButtonRef.current?.focus();
+    }, 0);
+  }, [ctrl]);
+
+  // Global keyboard shortcuts (focus-safe for editable targets)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
+      const targetNode = e.target as Node | null;
+      const appEl = appRef.current;
+      // Scope shortcuts safely inside .cd-app when running inside multi-pane Obsidian
+      if (
+        appEl &&
+        targetNode &&
+        targetNode !== document.body &&
+        targetNode !== document.documentElement &&
+        !appEl.contains(targetNode)
+      ) {
+        return;
+      }
+
+      const action = resolveShortcutAction(
+        {
+          key: e.key,
+          ctrlKey: e.ctrlKey,
+          metaKey: e.metaKey,
+          altKey: e.altKey,
+          shiftKey: e.shiftKey,
+          isComposing: e.isComposing,
+          target: e.target
+        },
+        {
+          availableTabs: ALT_TAB_ORDER,
+          shortcutDialogOpen,
+          diffDialogOpen: diffTarget !== null,
+          coachOrbOpen
+        }
+      );
+      if (!action) return;
+
+      if (action.type === "close-top-layer") {
+        e.preventDefault();
+        if (action.layer === "shortcuts") {
+          setShortcutDialogOpen(false);
+        } else if (action.layer === "diff") {
+          setDiffTarget(null);
+        } else if (action.layer === "coach-orb") {
+          closeCoachOrb();
+        }
+        return;
+      }
+
+      if (action.type === "toggle-coach-orb") {
+        e.preventDefault();
+        toggleCoachOrb();
+        return;
+      }
+
+      if (action.type === "toggle-shortcuts") {
+        e.preventDefault();
+        setShortcutDialogOpen((v) => !v);
+        return;
+      }
+
+      if (action.type === "switch-tab") {
+        e.preventDefault();
+        setTab(action.tab);
+        return;
+      }
+
+      if (action.type === "next-question") {
+        e.preventDefault();
+        if (tab === "studio") {
+          ctrl.drawNext();
+        } else {
+          setTab("studio");
+          ctrl.drawNext();
+        }
+        return;
+      }
+
+      if (action.type === "toggle-blind-hint") {
+        e.preventDefault();
+        if (tab === "studio") {
+          setHintToggleSignal((n) => n + 1);
+        } else if (!coachOrbOpen) {
+          toggleCoachOrb();
+        }
+        return;
+      }
+
+      if (action.type === "submit-active") {
+        if (e.defaultPrevented) return;
+        if (tab === "studio" && q && slot) {
+          const isPending =
+            slot.status === "queued" || slot.status === "grading";
+          if (!isPending && slot.draft.trim()) {
+            e.preventDefault();
+            ctrl.submitSlot(q.id, false, hasNextIdle);
+          }
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    ctrl,
+    tab,
+    q,
+    slot,
+    hasNextIdle,
+    shortcutDialogOpen,
+    diffTarget,
+    coachOrbOpen,
+    toggleCoachOrb,
+    closeCoachOrb
+  ]);
+
+  const handleInsertL2Phrase = useCallback(
+    (phrase: string): { ok: boolean; message: string } => {
+      if (!q) {
+        return { ok: false, message: "当前未选定题目" };
+      }
+      if (tab === "english") {
+        const current = ctrl.l2DraftsByQid[q.id] ?? "";
+        const res = appendL2PhraseSafe(current, phrase);
+        if (!res.applied) {
+          return {
+            ok: false,
+            message: res.reason === "duplicate" ? "草稿已包含此句" : "无法插入空短句"
+          };
+        }
+        ctrl.setL2UndoDraft(q.id, res.prevDraft);
+        ctrl.setL2Draft(q.id, res.nextDraft);
+        return { ok: true, message: "已插入 L2 草稿" };
+      }
+      const currentDraft = slot?.draft ?? "";
+      const res = appendL2PhraseSafe(currentDraft, phrase);
+      if (!res.applied) {
+        return {
+          ok: false,
+          message: res.reason === "duplicate" ? "草稿已包含此句" : "无法插入空短句"
+        };
+      }
+      ctrl.setSlotDraft(q.id, res.nextDraft);
+      return { ok: true, message: "已追加到作答框" };
+    },
+    [ctrl, q, slot, tab]
+  );
+
   const isInitialPending =
     slot !== null &&
     slot.evalRounds.length === 0 &&
@@ -520,7 +729,11 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const isAgy = ctrl.plugin.settings.engineMode === "agy-cli";
 
   return (
-    <div className="cd-app cd-workspace-shell">
+    <div
+      ref={appRef}
+      className="cd-app cd-workspace-shell"
+      data-theme={themePreset}
+    >
       {/* Top SaaS Navbar */}
       <header className="cd-navbar">
         <div className="cd-navbar-left">
@@ -560,6 +773,29 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
         />
 
         <div className="cd-navbar-right">
+          <div
+            className="cd-theme-pills"
+            role="radiogroup"
+            aria-label="切换界面主题预设"
+          >
+            {THEME_PRESET_OPTIONS.map((opt) => {
+              const active = themePreset === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  data-theme-option={opt.id}
+                  title={opt.title}
+                  className={`cd-theme-pill ${active ? "is-active" : ""}`}
+                  onClick={() => void ctrl.setThemePreset(opt.id)}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
           <Button
             variant="outline"
             size="sm"
@@ -569,6 +805,16 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
           >
             {isAgy ? <Zap size={13} /> : <Globe size={13} />}
             {isAgy ? "AGY CLI" : "LLM API"}
+          </Button>
+          <Button
+            ref={shortcutBtnRef}
+            variant="ghost"
+            size="icon"
+            aria-label="快捷键速查 (?)"
+            title="快捷键速查 (?)"
+            onClick={() => setShortcutDialogOpen((v) => !v)}
+          >
+            <Keyboard size={15} />
           </Button>
           <Button
             variant="ghost"
@@ -594,7 +840,10 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
       {/* Body wrapper keeps ALL floating controls strictly inside this tab */}
       <div className="cd-workspace-body">
         {/* Scrollable Main Content */}
-        <div className="cd-workspace-scroll" ref={scrollRef}>
+        <div
+          className={`cd-workspace-scroll ${dockOpen ? "has-dock-open" : ""}`}
+          ref={scrollRef}
+        >
           <main
             className={`cd-main ${
               tab === "studio" && mocItems.length > 0 ? "cd-main--with-moc" : ""
@@ -859,6 +1108,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                       questionId={q.id}
                       guide={qGuide}
                       l2BufferLines={ctrl.plugin.spokenGuideBundle.l2BufferLines}
+                      toggleSignal={hintToggleSignal}
                     />
 
                     {slot.showAnchor && q.anchor && (
@@ -976,7 +1226,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                         }
                       }}
                     />
-                    <div className="cd-row-between cd-wrap">
+                    <div className="cd-row-between cd-wrap cd-composer-actions">
                       <Button
                         variant="ghost"
                         size="sm"
@@ -996,6 +1246,9 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                           </Button>
                         )}
                         <Button
+                          className={
+                            isInitialPending ? "jhua-btn-glow-running" : undefined
+                          }
                           disabled={isInitialPending}
                           onClick={() =>
                             ctrl.submitSlot(q.id, false, hasNextIdle)
@@ -1189,21 +1442,31 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                   <div className="cd-row-gap-xs cd-wrap">
                     {(
                       [
-                        ["ALL", `全部 (${allHistory.length})`],
-                        ["red", "🔴 错题 (0-5)"],
-                        ["yellow", "🟡 卡壳 (6-7)"],
-                        ["green", "🟢 掌握 (8-10)"]
-                      ] as Array<["ALL" | "green" | "yellow" | "red", string]>
-                    ).map(([id, label]) => (
+                        { id: "ALL", label: `全部 (${allHistory.length})`, dot: null },
+                        { id: "red", label: "错题 (0-5)", dot: "is-red" },
+                        { id: "yellow", label: "卡壳 (6-7)", dot: "is-yellow" },
+                        { id: "green", label: "掌握 (8-10)", dot: "is-green" }
+                      ] as Array<{
+                        id: "ALL" | "green" | "yellow" | "red";
+                        label: string;
+                        dot: string | null;
+                      }>
+                    ).map((item) => (
                       <button
-                        key={id}
+                        key={item.id}
                         type="button"
                         className={`cd-filter-pill ${
-                          historyVerdict === id ? "is-active" : ""
+                          historyVerdict === item.id ? "is-active" : ""
                         }`}
-                        onClick={() => setHistoryVerdict(id)}
+                        onClick={() => setHistoryVerdict(item.id)}
                       >
-                        {label}
+                        {item.dot && (
+                          <span
+                            aria-hidden="true"
+                            className={`cd-status-dot ${item.dot}`}
+                          />
+                        )}
+                        <span>{item.label}</span>
                       </button>
                     ))}
                     <button
@@ -1581,7 +1844,8 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                           red: stats.red,
                           unseen: stats.unseen
                         },
-                        isDark
+                        isDark,
+                        chartTokens
                       )}
                     />
                   </CardContent>
@@ -1595,7 +1859,11 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                   <CardContent>
                     <EChartBox
                       height={250}
-                      option={buildRadarOption(stats.moduleRows, isDark)}
+                      option={buildRadarOption(
+                        stats.moduleRows,
+                        isDark,
+                        chartTokens
+                      )}
                     />
                   </CardContent>
                 </Card>
@@ -1610,7 +1878,8 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                       height={250}
                       option={buildTrendOption(
                         collectRecentTrendPoints(ctrl.plugin.progressStore, 15),
-                        isDark
+                        isDark,
+                        chartTokens
                       )}
                     />
                   </CardContent>
@@ -1626,7 +1895,8 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                       height={250}
                       option={buildModuleStackedBarOption(
                         stats.moduleRows,
-                        isDark
+                        isDark,
+                        chartTokens
                       )}
                     />
                   </CardContent>
@@ -1963,6 +2233,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
             <button
               type="button"
               className="cd-moc-btn cd-moc-edge"
+              aria-label="回到顶部"
               title="回到顶部"
               onClick={scrollToTop}
             >
@@ -2000,6 +2271,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
             <button
               type="button"
               className="cd-moc-btn cd-moc-edge"
+              aria-label="直达底部"
               title="直达底部"
               onClick={scrollToBottom}
             >
@@ -2008,9 +2280,10 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
           </nav>
         )}
 
-        {/* Bottom-Right Floating Task Queue Card (scoped to this tab!) */}
+        {/* Bottom-Left Floating Task Queue Card (scoped to this tab, fixes QA0-01!) */}
         <TaskQueueDock
           ctrl={ctrl}
+          onDockOpenChange={setDockOpen}
           onJumpToQuestion={(qid) => {
             ctrl.jumpToQuestionId(qid);
             setTab("studio");
@@ -2019,6 +2292,32 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
             const targetTab = ctrl.jumpToTask(task);
             setTab(targetTab);
           }}
+        />
+
+        {/* Bottom-Right Floating AI Coach Orb */}
+        <AiCoachOrb
+          ctrl={ctrl}
+          open={coachOrbOpen}
+          onToggle={toggleCoachOrb}
+          onClose={closeCoachOrb}
+          orbButtonRef={orbButtonRef}
+          activeTabLabel={MAIN_TAB_LABELS[tab]}
+          activeQuestion={q}
+          activeMastery={qMastery}
+          activeLanguageMode={
+            tab === "english"
+              ? "en-l2"
+              : ctrl.plugin.settings.defaultLanguageMode ?? "zh"
+          }
+          onInsertL2Phrase={handleInsertL2Phrase}
+          onOpenSettings={() => ctrl.openSettings()}
+        />
+
+        {/* Keyboard Shortcut Cheat Dialog (?) */}
+        <ShortcutCheatDialog
+          open={shortcutDialogOpen}
+          onClose={() => setShortcutDialogOpen(false)}
+          restoreFocusRef={shortcutBtnRef}
         />
 
         {/* Red-to-Green Attempt Evolution Diff Dialog (Studio & History entry) */}

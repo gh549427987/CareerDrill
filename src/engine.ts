@@ -581,6 +581,137 @@ export async function evaluateWithLlmApi(
   };
 }
 
+export interface EngineHealthStatus {
+  mode: "agy-cli" | "llm-api";
+  healthy: boolean;
+  badgeLabel: "可用" | "不可用" | "待配置";
+  reason: string;
+  fixHint?: string;
+  canSwitchTo: "agy-cli" | "llm-api";
+  switchLabel: string;
+}
+
+export interface InspectEngineHealthOptions {
+  isPreviewSandbox?: boolean;
+  detectAgy?: () => string | null;
+  fileExists?: (filePath: string) => boolean;
+}
+
+/**
+ * Explicit engine health inspector (ZERO silent fallback).
+ * Always surfaces concrete failure reasons and manual switch target.
+ */
+export function inspectEngineHealth(
+  settings: CareerDrillSettings,
+  options?: InspectEngineHealthOptions
+): EngineHealthStatus {
+  const mode = settings.engineMode === "llm-api" ? "llm-api" : "agy-cli";
+  if (mode === "agy-cli") {
+    const isPreview =
+      options?.isPreviewSandbox ??
+      (typeof window !== "undefined" &&
+        Boolean(
+          (window as unknown as { __CAREER_DRILL_PREVIEW__?: unknown })
+            .__CAREER_DRILL_PREVIEW__
+        ));
+    if (isPreview) {
+      return {
+        mode: "agy-cli",
+        healthy: false,
+        badgeLabel: "不可用",
+        reason: "预览沙盒禁调本地 agy.exe（严禁静默降级）。",
+        fixHint: "请在桌面端 Obsidian 中使用 AGY CLI，或手动切换至 LLM API 进行模拟评分。",
+        canSwitchTo: "llm-api",
+        switchLabel: "手动切换到 LLM API"
+      };
+    }
+
+    const exists =
+      options?.fileExists ??
+      ((p: string) => {
+        try {
+          return fs.existsSync(p);
+        } catch {
+          return false;
+        }
+      });
+    const detect = options?.detectAgy ?? detectAgyCliPath;
+    const configured = String(settings.agyCliPath ?? "").trim();
+    if (configured) {
+      if (exists(configured)) {
+        return {
+          mode: "agy-cli",
+          healthy: true,
+          badgeLabel: "可用",
+          reason: `已配置可执行文件：${configured}`,
+          canSwitchTo: "llm-api",
+          switchLabel: "手动切换到 LLM API"
+        };
+      }
+      return {
+        mode: "agy-cli",
+        healthy: false,
+        badgeLabel: "不可用",
+        reason: `配置的 AGY CLI 路径不存在：${configured}（严禁静默降级）。`,
+        fixHint: "请前往插件设置检查 AGY CLI 路径，或手动切换到 LLM API。",
+        canSwitchTo: "llm-api",
+        switchLabel: "手动切换到 LLM API"
+      };
+    }
+
+    const detected = detect();
+    if (detected) {
+      return {
+        mode: "agy-cli",
+        healthy: true,
+        badgeLabel: "可用",
+        reason: `已自动检测到：${detected}`,
+        canSwitchTo: "llm-api",
+        switchLabel: "手动切换到 LLM API"
+      };
+    }
+    return {
+      mode: "agy-cli",
+      healthy: false,
+      badgeLabel: "不可用",
+      reason: "未检测到本机 agy CLI 可执行文件（严禁静默降级）。",
+      fixHint: "请前往插件设置填写 agy.exe 绝对路径，或手动切换到 LLM API。",
+      canSwitchTo: "llm-api",
+      switchLabel: "手动切换到 LLM API"
+    };
+  }
+
+  // llm-api explicit validation
+  const missing: string[] = [];
+  const baseUrl = String(settings.apiBaseUrl ?? "").trim();
+  const model = String(settings.apiModel ?? "").trim();
+  const apiKey = String(settings.apiKey ?? "").trim();
+  if (!baseUrl) missing.push("API Base URL");
+  if (!model) missing.push("模型名");
+  if (!apiKey) missing.push("API Key");
+
+  if (missing.length > 0) {
+    return {
+      mode: "llm-api",
+      healthy: false,
+      badgeLabel: "待配置",
+      reason: `LLM API 缺少必要配置：${missing.join("、")}（严禁静默降级）。`,
+      fixHint: "请前往插件设置补齐 LLM API 参数，或手动切换回 AGY CLI。",
+      canSwitchTo: "agy-cli",
+      switchLabel: "手动切换到 AGY CLI"
+    };
+  }
+
+  return {
+    mode: "llm-api",
+    healthy: true,
+    badgeLabel: "可用",
+    reason: `当前模型：${model}`,
+    canSwitchTo: "agy-cli",
+    switchLabel: "手动切换到 AGY CLI"
+  };
+}
+
 export async function runEvaluation(
   settings: CareerDrillSettings,
   question: DrillQuestion,

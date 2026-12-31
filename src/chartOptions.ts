@@ -1,5 +1,209 @@
 import type { EChartsCoreOption } from "echarts/core";
-import type { ProgressStore } from "./types";
+import {
+  normalizeUiThemePreset,
+  type ProgressStore,
+  type UiThemePreset
+} from "./types";
+
+export interface ChartThemeTokens {
+  isDark: boolean;
+  foreground: string;
+  mutedForeground: string;
+  border: string;
+  card: string;
+  primary: string;
+  secondary: string;
+  success: string;
+  warning: string;
+  destructive: string;
+}
+
+/**
+ * Exact fallback tokens synced verbatim with jhua-ui-ux/references/themes-and-tokens.css
+ * and Spec 005 FR-001 table (used in Node unit tests or when CSS vars are empty).
+ */
+export const FALLBACK_CHART_TOKENS: Record<
+  UiThemePreset,
+  { light: ChartThemeTokens; dark: ChartThemeTokens }
+> = {
+  porcelain: {
+    light: {
+      isDark: false,
+      foreground: "#0f172a",
+      mutedForeground: "#64748b",
+      border: "#e2e8f0",
+      card: "#ffffff",
+      primary: "#2563eb",
+      secondary: "#f1f5f9",
+      success: "#16a34a",
+      warning: "#d97706",
+      destructive: "#dc2626"
+    },
+    dark: {
+      isDark: true,
+      foreground: "#f1f5f9",
+      mutedForeground: "#94a3b8",
+      border: "#25334d",
+      card: "#111a2e",
+      primary: "#3b82f6",
+      secondary: "#1e293b",
+      success: "#22c55e",
+      warning: "#f59e0b",
+      destructive: "#ef4444"
+    }
+  },
+  sage: {
+    light: {
+      isDark: false,
+      foreground: "#1c241d",
+      mutedForeground: "#626b60",
+      border: "#dfe2d8",
+      card: "#ffffff",
+      primary: "#0f766e",
+      secondary: "#ecefe7",
+      success: "#15803d",
+      warning: "#b45309",
+      destructive: "#c2410c"
+    },
+    dark: {
+      isDark: true,
+      foreground: "#edf2ec",
+      mutedForeground: "#96a395",
+      border: "#2c382e",
+      card: "#1a221c",
+      primary: "#2dd4bf",
+      secondary: "#222c24",
+      success: "#4ade80",
+      warning: "#fbbf24",
+      destructive: "#fb923c"
+    }
+  },
+  azure: {
+    light: {
+      isDark: false,
+      foreground: "#0c192c",
+      mutedForeground: "#5b7290",
+      border: "#d5e2f2",
+      card: "#ffffff",
+      primary: "#1d4ed8",
+      secondary: "#e8f0fb",
+      success: "#0d9488",
+      warning: "#d97706",
+      destructive: "#e11d48"
+    },
+    dark: {
+      isDark: true,
+      foreground: "#e8f1ff",
+      mutedForeground: "#8ea6c8",
+      border: "#223b63",
+      card: "#0e1d36",
+      primary: "#60a5fa",
+      secondary: "#16294a",
+      success: "#2dd4bf",
+      warning: "#fbbf24",
+      destructive: "#fb7185"
+    }
+  }
+};
+
+function detectDarkMode(el?: Element | null, fallback?: boolean): boolean {
+  if (typeof fallback === "boolean") return fallback;
+  if (typeof document === "undefined") return false;
+  const host = el && typeof el.closest === "function" ? el.closest(".cd-app") : null;
+  if (host?.classList.contains("theme-dark") || host?.classList.contains("dark")) {
+    return true;
+  }
+  return (
+    document.body?.classList.contains("theme-dark") ||
+    document.documentElement?.classList.contains("dark") ||
+    document.documentElement?.classList.contains("theme-dark") ||
+    false
+  );
+}
+
+/**
+ * Dynamically reads active theme tokens from CSS variables on `el` (or documentElement).
+ * Safely falls back to exact FR-001 preset tokens in headless Node environments.
+ */
+export function readChartThemeTokens(
+  el?: Element | null,
+  presetOverride?: UiThemePreset,
+  isDarkOverride?: boolean
+): ChartThemeTokens {
+  const isDark = detectDarkMode(el, isDarkOverride);
+  const rawPreset =
+    presetOverride ??
+    (el && typeof el.getAttribute === "function"
+      ? el.getAttribute("data-theme")
+      : null) ??
+    (typeof document !== "undefined"
+      ? document.documentElement?.getAttribute("data-theme") ||
+        document.body?.getAttribute("data-theme")
+      : null);
+  const preset = normalizeUiThemePreset(rawPreset);
+  const base = FALLBACK_CHART_TOKENS[preset][isDark ? "dark" : "light"];
+
+  if (typeof getComputedStyle !== "function") {
+    return { ...base };
+  }
+  const target =
+    el ??
+    (typeof document !== "undefined"
+      ? document.querySelector(".cd-app") ?? document.documentElement
+      : null);
+  if (!target) return { ...base };
+
+  const styles = getComputedStyle(target);
+  const pick = (name: string, fallback: string): string => {
+    const val = styles.getPropertyValue(name)?.trim();
+    return val && isValidCssColor(val) ? val : fallback;
+  };
+
+  return {
+    isDark,
+    foreground: pick("--foreground", base.foreground),
+    mutedForeground: pick("--muted-foreground", base.mutedForeground),
+    border: pick("--border", base.border),
+    card: pick("--card", base.card),
+    primary: pick("--primary", base.primary),
+    secondary: pick("--secondary", base.secondary),
+    success: pick("--success", base.success),
+    warning: pick("--warning", base.warning),
+    destructive: pick("--destructive", base.destructive)
+  };
+}
+
+function isValidCssColor(raw: string): boolean {
+  const v = raw.trim();
+  if (!v || /NaN|undefined|javascript:/i.test(v)) return false;
+  if (/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v)) return true;
+  if (/^rgba?\(\s*\d{1,3}(?:\.\d+)?\s*,\s*\d{1,3}(?:\.\d+)?\s*,\s*\d{1,3}(?:\.\d+)?(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/i.test(v)) {
+    return true;
+  }
+  if (/^hsla?\(\s*\d{1,3}(?:\.\d+)?(?:deg)?\s*,\s*\d{1,3}(?:\.\d+)?%\s*,\s*\d{1,3}(?:\.\d+)?%(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/i.test(v)) {
+    return true;
+  }
+  return false;
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.trim().replace(/^#/, "");
+  if (!/^(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(clean)) return hex;
+  const full =
+    clean.length === 3
+      ? clean
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : clean;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) {
+    return hex;
+  }
+  return `rgba(${r},${g},${b},${alpha})`;
+}
 
 export interface ModuleStatRow {
   label: string;
@@ -24,17 +228,19 @@ export interface ActivityDay {
   level: 0 | 1 | 2 | 3;
 }
 
-function palette(isDark: boolean) {
+function palette(isDark: boolean, tokens?: ChartThemeTokens) {
+  const t = tokens ?? readChartThemeTokens(null, "porcelain", isDark);
   return {
-    text: isDark ? "#fafafa" : "#09090b",
-    muted: isDark ? "#a1a1aa" : "#71717a",
-    border: isDark ? "#27272a" : "#e4e4e7",
-    surface: isDark ? "#18181b" : "#ffffff",
-    unseen: isDark ? "#27272a" : "#e4e4e7",
-    accent: isDark ? "#818cf8" : "#4f46e5",
-    green: "#10b981",
-    amber: "#f59e0b",
-    red: "#ef4444"
+    isDark: t.isDark,
+    text: t.foreground,
+    muted: t.mutedForeground,
+    border: t.border,
+    surface: t.card,
+    unseen: t.isDark ? t.border : t.secondary,
+    accent: t.primary,
+    green: t.success,
+    amber: t.warning,
+    red: t.destructive
   };
 }
 
@@ -48,9 +254,10 @@ function shortModuleName(name: string): string {
 
 export function buildDonutOption(
   counts: { green: number; yellow: number; red: number; unseen: number },
-  isDark: boolean
+  isDark: boolean,
+  tokens?: ChartThemeTokens
 ): EChartsCoreOption {
-  const p = palette(isDark);
+  const p = palette(isDark, tokens);
   const total = counts.green + counts.yellow + counts.red + counts.unseen;
   const pct = total > 0 ? Math.round((counts.green / total) * 100) : 0;
 
@@ -110,9 +317,10 @@ export function buildDonutOption(
 
 export function buildRadarOption(
   rows: ModuleStatRow[],
-  isDark: boolean
+  isDark: boolean,
+  tokens?: ChartThemeTokens
 ): EChartsCoreOption {
-  const p = palette(isDark);
+  const p = palette(isDark, tokens);
   const indicators =
     rows.length > 0
       ? rows.map((r) => ({ name: shortModuleName(r.label), max: 10 }))
@@ -145,9 +353,9 @@ export function buildRadarOption(
       splitLine: { lineStyle: { color: p.border } },
       splitArea: {
         areaStyle: {
-          color: isDark
-            ? ["rgba(255,255,255,0.015)", "rgba(255,255,255,0.035)"]
-            : ["rgba(0,0,0,0.01)", "rgba(0,0,0,0.03)"]
+          color: p.isDark
+            ? ["rgba(255,255,255,0.02)", "rgba(255,255,255,0.045)"]
+            : ["rgba(15,23,42,0.012)", "rgba(15,23,42,0.03)"]
         }
       },
       axisLine: { lineStyle: { color: p.border } }
@@ -160,7 +368,7 @@ export function buildRadarOption(
         symbolSize: 6,
         lineStyle: { color: p.accent, width: 2 },
         itemStyle: { color: p.accent },
-        areaStyle: { color: isDark ? "rgba(129,140,248,0.22)" : "rgba(79,70,229,0.16)" },
+        areaStyle: { color: hexToRgba(p.accent, p.isDark ? 0.24 : 0.16) },
         data: [{ value: values, name: "最近均分 (/10)" }]
       }
     ]
@@ -169,9 +377,10 @@ export function buildRadarOption(
 
 export function buildTrendOption(
   points: TrendPoint[],
-  isDark: boolean
+  isDark: boolean,
+  tokens?: ChartThemeTokens
 ): EChartsCoreOption {
-  const p = palette(isDark);
+  const p = palette(isDark, tokens);
   const labels = points.map((pt, i) => `${pt.label}#${i + 1}`);
   const data = points.map((pt) => ({
     value: pt.score,
@@ -234,8 +443,8 @@ export function buildTrendOption(
             x2: 0,
             y2: 1,
             colorStops: [
-              { offset: 0, color: isDark ? "rgba(129,140,248,0.28)" : "rgba(79,70,229,0.20)" },
-              { offset: 1, color: "rgba(79,70,229,0.01)" }
+              { offset: 0, color: hexToRgba(p.accent, p.isDark ? 0.28 : 0.2) },
+              { offset: 1, color: hexToRgba(p.accent, 0.01) }
             ]
           }
         },
@@ -254,9 +463,10 @@ export function buildTrendOption(
 
 export function buildModuleStackedBarOption(
   rows: ModuleStatRow[],
-  isDark: boolean
+  isDark: boolean,
+  tokens?: ChartThemeTokens
 ): EChartsCoreOption {
-  const p = palette(isDark);
+  const p = palette(isDark, tokens);
   const rev = [...rows].reverse();
   const names = rev.map((r) => shortModuleName(r.label));
 

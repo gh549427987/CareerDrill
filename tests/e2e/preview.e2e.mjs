@@ -795,7 +795,7 @@ async function main() {
     const dockBox = await page.locator(".cd-dock").boundingBox();
     assert.ok(dockBox && dockBox.height <= 300, `Expected capped dock height <= 300, got ${dockBox?.height}`);
     // Collapse dock -> becomes pill
-    await page.getByRole("button", { name: "收起后台批改队列" }).click();
+    await page.getByRole("button", { name: "收起任务队列" }).click();
     await page.waitForTimeout(150);
     assert.ok((await page.locator(".cd-dock-pill").count()) === 1, "Expected collapsed dock pill");
     await page.evaluate(() => {
@@ -979,6 +979,331 @@ async function main() {
     await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.setTheme("light"));
     console.log("[e2e] Stage 3 GJ-04 (120w WPM, en-l2 round-trip & 4-matrix overflow) passed.");
 
+    // =========================================================================
+    // Stage 4 Golden Journeys (005-jhua-ui-ux-signature-upgrade)
+    // =========================================================================
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.setMockMode("normal");
+      window.__CAREER_DRILL_PREVIEW__.setMockDelayMs(1800);
+      window.__CAREER_DRILL_PREVIEW__.setTheme("light");
+      window.__CAREER_DRILL_PREVIEW__.setThemePreset("porcelain");
+      window.__CAREER_DRILL_PREVIEW__.setEngineMode("llm-api");
+    });
+    await page.getByRole("tab", { name: /刷题工作台/ }).click();
+    await page.waitForTimeout(200);
+
+    // Stage 4 GJ-01: 3 Themes x 2 Modes exact CSS token verification & persistence
+    const EXPECTED_TOKENS = {
+      porcelain: {
+        light: { "--background": "#ffffff", "--primary": "#2563eb", "--card": "#ffffff", "--border": "#e2e8f0" },
+        dark: { "--background": "#0b1120", "--primary": "#3b82f6", "--card": "#111a2e", "--border": "#25334d" }
+      },
+      sage: {
+        light: { "--background": "#faf9f5", "--primary": "#0f766e", "--card": "#ffffff", "--border": "#dfe2d8" },
+        dark: { "--background": "#121713", "--primary": "#2dd4bf", "--card": "#1a221c", "--border": "#2c382e" }
+      },
+      azure: {
+        light: { "--background": "#f8fbff", "--primary": "#1d4ed8", "--card": "#ffffff", "--border": "#d5e2f2" },
+        dark: { "--background": "#07101f", "--primary": "#60a5fa", "--card": "#0e1d36", "--border": "#223b63" }
+      }
+    };
+
+    for (const preset of ["porcelain", "sage", "azure"]) {
+      await page.locator(`button[data-theme-option="${preset}"]`).click();
+      for (const mode of ["light", "dark"]) {
+        await page.evaluate((m) => window.__CAREER_DRILL_PREVIEW__.setTheme(m), mode);
+        await page.waitForTimeout(160);
+        const snap = await page.evaluate(() => {
+          const app = document.querySelector(".cd-app");
+          const cs = getComputedStyle(app);
+          return {
+            dataTheme: app.getAttribute("data-theme"),
+            docDataTheme: document.documentElement.getAttribute("data-theme"),
+            presetState: window.__CAREER_DRILL_PREVIEW__.getThemePreset(),
+            tokens: {
+              "--background": cs.getPropertyValue("--background").trim().toLowerCase(),
+              "--primary": cs.getPropertyValue("--primary").trim().toLowerCase(),
+              "--card": cs.getPropertyValue("--card").trim().toLowerCase(),
+              "--border": cs.getPropertyValue("--border").trim().toLowerCase()
+            }
+          };
+        });
+        assert.equal(snap.dataTheme, preset);
+        assert.equal(snap.docDataTheme, preset);
+        assert.equal(snap.presetState, preset);
+        for (const [k, expectedVal] of Object.entries(EXPECTED_TOKENS[preset][mode])) {
+          assert.equal(snap.tokens[k], expectedVal, `Token mismatch for ${preset}/${mode} ${k}`);
+        }
+      }
+    }
+    console.log("[e2e] Stage 4 GJ-01 (3 themes x 2 modes exact CSS tokens) passed.");
+
+    // Stage 4 GJ-02: ECharts live re-theming across porcelain/light -> sage/dark -> azure/light
+    await page.getByRole("tab", { name: /数据仪表盘/ }).click();
+    await page.waitForTimeout(300);
+    const chartDigests = [];
+    for (const [preset, mode] of [
+      ["porcelain", "light"],
+      ["sage", "dark"],
+      ["azure", "light"]
+    ]) {
+      await page.evaluate(
+        ([p, m]) => {
+          window.__CAREER_DRILL_PREVIEW__.setThemePreset(p);
+          window.__CAREER_DRILL_PREVIEW__.setTheme(m);
+        },
+        [preset, mode]
+      );
+      await page.waitForTimeout(320);
+      const info = await page.evaluate(() => {
+        const canvases = Array.from(document.querySelectorAll("canvas"));
+        return canvases.map((c) => {
+          const r = c.getBoundingClientRect();
+          const dataUrl = c.toDataURL();
+          return { w: r.width, h: r.height, sig: `${dataUrl.length}:${dataUrl.slice(-80)}` };
+        });
+      });
+      assert.ok(info.length >= 4, `Expected >=4 ECharts canvases, got ${info.length}`);
+      for (const c of info) {
+        assert.ok(c.w > 0 && c.h > 0, `Canvas has zero size under ${preset}/${mode}`);
+      }
+      chartDigests.push(info.map((c) => c.sig).join("|"));
+    }
+    assert.notEqual(chartDigests[0], chartDigests[1], "Expected ECharts to re-theme porcelain/light -> sage/dark");
+    assert.notEqual(chartDigests[1], chartDigests[2], "Expected ECharts to re-theme sage/dark -> azure/light");
+    console.log("[e2e] Stage 4 GJ-02 (ECharts live re-theming) passed.");
+
+    // Stage 4 GJ-03: Bottom-left TaskQueueDock TTL pause-on-hover & resume + manual close
+    await page.getByRole("tab", { name: /刷题工作台/ }).click();
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.setThemePreset("porcelain");
+      window.__CAREER_DRILL_PREVIEW__.setTheme("light");
+      window.__CAREER_DRILL_PREVIEW__.setMockMode("normal");
+      window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-005");
+    });
+    await page.waitForTimeout(180);
+    await page.locator(".cd-textarea--lg").first().fill("验证左下角任务队列自动收起与悬停暂停。");
+    await submitCurrentAnswer(page);
+    await page.locator('[data-testid="dock-ttl-bar"]').waitFor({ timeout: 8000 });
+    const dockEl = page.locator(".cd-dock");
+    await dockEl.hover();
+    await page.waitForTimeout(150);
+    assert.equal(await dockEl.getAttribute("data-ttl-paused"), "true", "TTL MUST pause on hover");
+    const pausedText1 = await page.getByTestId("dock-ttl-bar").innerText();
+    assert.ok(pausedText1.includes("已暂停自动收起"), `Expected pause hint, got: ${pausedText1}`);
+    await page.waitForTimeout(1600);
+    const pausedText2 = await page.getByTestId("dock-ttl-bar").innerText();
+    assert.equal(pausedText2, pausedText1, "Remaining countdown must stay frozen while hovered");
+    // Move mouse away -> resumes
+    await page.mouse.move(720, 300);
+    await page.waitForTimeout(150);
+    assert.equal(await dockEl.getAttribute("data-ttl-paused"), "false", "TTL should resume on mouseleave");
+    // Manual close via × button
+    await page.getByRole("button", { name: "收起任务队列" }).click();
+    await page.locator(".cd-dock-pill").waitFor({ timeout: 3000 });
+    console.log("[e2e] Stage 4 GJ-03 (TaskQueueDock TTL hover-pause & manual close) passed.");
+
+    // Stage 4 GJ-04: AiCoachOrb Ctrl+K, non-spoiler hint, L2 phrase insert, explicit non-silent CLI error
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-001"));
+    await page.waitForTimeout(160);
+    await page.keyboard.press("Control+k");
+    await page.locator("#cd-ai-coach-panel").waitFor({ timeout: 3000 });
+    const coachText = await page.locator("#cd-ai-coach-panel").innerText();
+    assert.ok(coachText.includes("Q-001"), "Expected active question chip Q-001 in AiCoachOrb");
+    assert.ok(coachText.includes("刷题工作台"), "Expected active tab label in AiCoachOrb");
+    // Expand non-spoiler hint
+    await page.getByRole("button", { name: /不剧透破题提示/ }).click();
+    await page.waitForTimeout(260);
+    const hintText = await page.getByTestId("coach-hint-box").innerText();
+    assert.ok(hintText.length > 0, "Expected non-empty non-spoiler hint");
+    // Insert L2 survival phrase non-destructively
+    await page.locator("textarea.cd-textarea--lg").first().fill("先说核心结论：");
+    await page.getByRole("button", { name: "插入第 1 条缓冲句到草稿" }).click();
+    await page.waitForTimeout(150);
+    const mergedDraft = await page.locator("textarea.cd-textarea--lg").first().inputValue();
+    assert.ok(mergedDraft.startsWith("先说核心结论："), "Original Chinese draft must be preserved");
+    assert.ok(mergedDraft.includes("spoken English"), "Expected L2 buffer sentence appended");
+
+    // Switch explicitly to agy-cli in sandbox -> MUST show explicit error, ZERO silent fallback!
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.setEngineMode("agy-cli"));
+    await page.waitForTimeout(200);
+    const healthText = await page.getByTestId("coach-engine-health").innerText();
+    assert.ok(
+      healthText.includes("预览沙盒禁调本地 agy.exe"),
+      `Expected explicit sandbox CLI error, got: ${healthText}`
+    );
+    assert.ok(
+      healthText.includes("严禁静默降级"),
+      `Expected explicit zero-silent-fallback notice, got: ${healthText}`
+    );
+    assert.equal(
+      await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.getEngineMode()),
+      "agy-cli",
+      "Engine mode MUST NOT silently revert to llm-api"
+    );
+    const orbHasError = await page.locator(".jhua-fab-orb.has-error").count();
+    assert.equal(orbHasError, 1, "Expected red error halo on orb when agy-cli unavailable");
+    // User manually switches back to llm-api
+    await page.getByRole("button", { name: "手动切换到 LLM API" }).click();
+    await page.waitForTimeout(160);
+    assert.equal(
+      await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.getEngineMode()),
+      "llm-api"
+    );
+    // Esc closes coach orb and restores focus to orb button
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator("#cd-ai-coach-panel").count(), 0);
+    console.log("[e2e] Stage 4 GJ-04 (AiCoachOrb, non-spoiler hint, L2 insert, zero silent fallback) passed.");
+
+    // Stage 4 GJ-05: ShortcutCheatDialog (?) focus safety + Alt+1..7 + Alt+H
+    const studioTextarea = page.locator("textarea.cd-textarea--lg").first();
+    await studioTextarea.click();
+    await studioTextarea.type("Why? Really?");
+    await page.waitForTimeout(120);
+    assert.equal(
+      await page.locator(".cd-shortcut-dialog").count(),
+      0,
+      "Bare '?' inside textarea MUST NOT open ShortcutCheatDialog"
+    );
+    await studioTextarea.blur();
+    await page.locator(".cd-logo-title").click();
+    await page.keyboard.press("Shift+?");
+    await page.locator(".cd-shortcut-dialog").waitFor({ timeout: 3000 });
+    assert.equal(
+      await page.locator(".cd-shortcut-dialog").getAttribute("role"),
+      "dialog"
+    );
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator(".cd-shortcut-dialog").count(), 0);
+    await page.keyboard.press("Alt+2");
+    await page.waitForTimeout(150);
+    assert.ok((await page.getByTestId("english-l2-tab").count()) === 1, "Alt+2 should switch to EnglishL2Tab");
+    await page.keyboard.press("Alt+1");
+    await page.waitForTimeout(150);
+    console.log("[e2e] Stage 4 GJ-05 (ShortcutCheatDialog focus safety & Alt+1..7) passed.");
+
+    // Stage 4 12-Combination QA0-01 Matrix: 3 themes x 2 modes x 2 viewports
+    // Dock EXPANDED + slow running task + AiCoachOrb visible + scrolled to bottom
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.setMockDelayMs(6000);
+      window.__CAREER_DRILL_PREVIEW__.setMockMode("slow");
+      window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-006");
+    });
+    await page.waitForTimeout(150);
+    await page.locator("textarea.cd-textarea--lg").first().fill("12 组合矩阵几何非重叠测试。");
+    await submitCurrentAnswer(page);
+    await page.locator(".cd-dock").waitFor({ timeout: 4000 });
+
+    const allPresets = ["porcelain", "sage", "azure"];
+    for (const vp of [
+      { width: 1440, height: 900 },
+      { width: 1024, height: 768 }
+    ]) {
+      await page.setViewportSize(vp);
+      for (const preset of allPresets) {
+        for (const mode of ["light", "dark"]) {
+          await page.evaluate(
+            ([p, m]) => {
+              window.__CAREER_DRILL_PREVIEW__.setThemePreset(p);
+              window.__CAREER_DRILL_PREVIEW__.setTheme(m);
+              const sc = document.querySelector(".cd-workspace-scroll");
+              if (sc) sc.scrollTop = sc.scrollHeight;
+            },
+            [preset, mode]
+          );
+          await page.waitForTimeout(140);
+
+          const geom = await page.evaluate(() => {
+            function overlapArea(a, b) {
+              const x = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+              const y = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+              return x * y;
+            }
+            const dock = document.querySelector(".cd-dock");
+            const orb = document.querySelector(".jhua-fab-orb");
+            const sc = document.querySelector(".cd-workspace-scroll");
+            const btns = Array.from(document.querySelectorAll("button"));
+            const stayBtn = btns.find((b) => b.textContent?.includes("仅提交留在本题"));
+            const nextBtn = btns.find((b) =>
+              /提交并下一题|提交本题评分|后台批改中/.test(b.textContent || "")
+            );
+            const dR = dock ? dock.getBoundingClientRect() : null;
+            const oR = orb ? orb.getBoundingClientRect() : null;
+            const sR = stayBtn ? stayBtn.getBoundingClientRect() : null;
+            const nR = nextBtn ? nextBtn.getBoundingClientRect() : null;
+            return {
+              hasDock: Boolean(dR),
+              hasOrb: Boolean(oR),
+              dockLeft: dR?.left ?? -1,
+              orbRightGap: oR ? window.innerWidth - oR.right : -1,
+              orbW: oR ? Math.round(oR.width) : 0,
+              orbH: oR ? Math.round(oR.height) : 0,
+              dockVsOrb: dR && oR ? overlapArea(dR, oR) : 0,
+              dockVsStay: dR && sR ? overlapArea(dR, sR) : 0,
+              dockVsNext: dR && nR ? overlapArea(dR, nR) : 0,
+              orbVsStay: oR && sR ? overlapArea(oR, sR) : 0,
+              orbVsNext: oR && nR ? overlapArea(oR, nR) : 0,
+              docScrollW: document.documentElement.scrollWidth,
+              winW: window.innerWidth,
+              scScrollW: sc?.scrollWidth ?? 0,
+              scClientW: sc?.clientWidth ?? 0,
+              nestedBtns: document.querySelectorAll("button button").length,
+              nakedSelects: document.querySelectorAll("select").length
+            };
+          });
+
+          const tag = `${vp.width}x${vp.height} ${preset}/${mode}`;
+          assert.equal(geom.hasDock, true, `Dock must be open in ${tag}`);
+          assert.equal(geom.hasOrb, true, `Orb must be visible in ${tag}`);
+          assert.ok(geom.dockLeft <= 32, `Dock not bottom-left in ${tag}: left=${geom.dockLeft}`);
+          assert.ok(geom.orbRightGap <= 32, `Orb not bottom-right in ${tag}: gap=${geom.orbRightGap}`);
+          assert.equal(geom.orbW, 48, `Orb width != 48 in ${tag}`);
+          assert.equal(geom.orbH, 48, `Orb height != 48 in ${tag}`);
+          assert.equal(geom.dockVsOrb, 0, `dock overlaps orb in ${tag}: ${geom.dockVsOrb}`);
+          assert.equal(geom.dockVsStay, 0, `QA0-01 dock overlaps stay btn in ${tag}: ${geom.dockVsStay}`);
+          assert.equal(geom.dockVsNext, 0, `QA0-01 dock overlaps next btn in ${tag}: ${geom.dockVsNext}`);
+          assert.equal(geom.orbVsStay, 0, `orb overlaps stay btn in ${tag}: ${geom.orbVsStay}`);
+          assert.equal(geom.orbVsNext, 0, `orb overlaps next btn in ${tag}: ${geom.orbVsNext}`);
+          assert.ok(geom.docScrollW <= geom.winW + 1, `Horizontal overflow in ${tag}: ${geom.docScrollW} > ${geom.winW}`);
+          assert.ok(geom.scScrollW <= geom.scClientW + 1, `Scroll container overflow in ${tag}: ${geom.scScrollW} > ${geom.scClientW}`);
+          assert.equal(geom.nestedBtns, 0, `Found nested <button> in ${tag}`);
+          assert.equal(geom.nakedSelects, 0, `Found naked <select> in ${tag}`);
+        }
+      }
+    }
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.setMockMode("normal");
+      window.__CAREER_DRILL_PREVIEW__.setMockDelayMs(1800);
+      window.__CAREER_DRILL_PREVIEW__.setThemePreset("porcelain");
+      window.__CAREER_DRILL_PREVIEW__.setTheme("light");
+    });
+    console.log("[e2e] Stage 4 12-combination QA0-01 overlapArea===0 matrix PASSED!");
+
+    // Stage 4 Reduced-motion emulation check
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.waitForTimeout(100);
+    const reducedOk = await page.evaluate(() => {
+      const orb = document.querySelector(".jhua-fab-orb");
+      if (!orb) return false;
+      const td = getComputedStyle(orb).transitionDuration;
+      return td.split(",").every((s) => parseFloat(s) <= 0.001);
+    });
+    assert.equal(reducedOk, true, "Expected reduced motion transitionDuration <= 0.01ms");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    console.log("[e2e] Stage 4 prefers-reduced-motion check passed.");
+
+    // Stage 4 Check MockInterviewTab also has 0 nested buttons
+    await page.getByRole("tab", { name: /模拟面试/ }).click();
+    await page.waitForTimeout(150);
+    assert.equal(
+      await page.locator("button button").count(),
+      0,
+      "Expected 0 nested <button> in MockInterviewTab"
+    );
+
     // Stage 1 DDT-13: Strict read-only immutability on FixtureVault spoken guides & project reviews
     const roAfter = await page.evaluate(() => {
       const files = window.__CAREER_DRILL_PREVIEW__.getVaultSnapshot().files;
@@ -1022,7 +1347,7 @@ async function main() {
       `Unexpected pageerror messages: ${JSON.stringify(pageErrors)}`
     );
 
-    console.log("[e2e] ALL Stage 0 + Stage 1 + Stage 2 + Stage 3 checks PASSED (0 console.error, 0 pageerror, 0 external requests).");
+    console.log("[e2e] ALL Stage 0 + Stage 1 + Stage 2 + Stage 3 + Stage 4 checks PASSED (0 console.error, 0 pageerror, 0 external requests).");
   } finally {
     if (browser) {
       await browser.close().catch(() => {});

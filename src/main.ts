@@ -38,6 +38,7 @@ import {
   type DrillQuestion,
   type FactInboxStore,
   type MockReportStore,
+  normalizeUiThemePreset,
   type ProgressStore,
   type ProjectAmmoBundle,
   type RubricOverrideStore,
@@ -284,6 +285,9 @@ export default class CareerDrillPlugin extends Plugin {
     );
     this.settings.defaultLanguageMode = normalizeLanguageMode(
       this.settings.defaultLanguageMode
+    );
+    this.settings.uiThemePreset = normalizeUiThemePreset(
+      this.settings.uiThemePreset
     );
   }
 

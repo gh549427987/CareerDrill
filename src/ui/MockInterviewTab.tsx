@@ -693,10 +693,10 @@ export const MockInterviewTab: React.FC<{ ctrl: DrillController }> = ({
                   <Badge variant={tpl.mode === "red-pressure" ? "red" : "default"}>
                     {tpl.subtitle}
                   </Badge>
-                  <span className="cd-muted-xs">
+                  <span className="cd-muted-xs cd-mono cd-tabular">
                     {tpl.mode === "red-pressure"
                       ? `当前红题 ${pool.matched}`
-                      : `题池 ${pool.matched} · 🔴${pool.redCount} 🟡${pool.yellowCount} ⬜${pool.unseenCount}`}
+                      : `题池 ${pool.matched} · 错${pool.redCount} 边${pool.yellowCount} 未${pool.unseenCount}`}
                   </span>
                 </div>
                 <div className="cd-mock-tpl-title">{tpl.name}</div>
@@ -742,26 +742,27 @@ export const MockInterviewTab: React.FC<{ ctrl: DrillController }> = ({
 
               return (
                 <div key={rep.id} className="cd-mock-hist-item">
-                  <button
-                    type="button"
-                    className="cd-mock-hist-btn"
-                    onClick={toggle}
-                  >
-                    <div className="cd-mock-hist-main">
+                  <div className="cd-mock-hist-btn">
+                    <button
+                      type="button"
+                      className="cd-mock-hist-main cd-history-toggle-main"
+                      aria-expanded={isExpanded}
+                      onClick={toggle}
+                    >
                       <div className="cd-row-gap-xs cd-wrap">
                         <MockVerdictBadge
                           verdict={rep.verdict}
                           label={rep.verdictLabel}
                         />
-                        <Badge variant="outline">
+                        <Badge variant="outline" className="cd-mono cd-tabular">
                           {rep.gradedCount > 0 ? `${rep.avgScore}/10` : "—"}
                         </Badge>
                         {rep.weaknesses.length > 0 && (
-                          <Badge variant="red">
+                          <Badge variant="red" className="cd-mono cd-tabular">
                             短板 {rep.weaknesses.length}
                           </Badge>
                         )}
-                        <span className="cd-muted-xs">
+                        <span className="cd-muted-xs cd-mono cd-tabular">
                           <Clock size={11} />{" "}
                           {rep.finishedAt.slice(0, 16).replace("T", " ")} · 用时{" "}
                           {formatDurationMmSs(rep.durationUsedSec)}
@@ -770,21 +771,22 @@ export const MockInterviewTab: React.FC<{ ctrl: DrillController }> = ({
                       <div className="cd-mock-hist-title">
                         {rep.templateName}
                       </div>
-                    </div>
+                    </button>
 
-                    <div
-                      className="cd-history-head-actions"
-                      onClick={(e) => e.stopPropagation()}
-                    >
+                    <div className="cd-history-head-actions">
                       <Button
+                        type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => ctrl.openMockReportMarkdown(rep)}
                       >
                         <FileText size={13} /> 打开 MD
                       </Button>
-                      <span
+                      <button
+                        type="button"
                         className="cd-history-chevron"
+                        aria-label={isExpanded ? "收起报告" : "展开完整报告"}
+                        aria-expanded={isExpanded}
                         onClick={toggle}
                         title={isExpanded ? "收起报告" : "展开完整报告"}
                       >
@@ -793,9 +795,9 @@ export const MockInterviewTab: React.FC<{ ctrl: DrillController }> = ({
                         ) : (
                           <ChevronDown size={15} />
                         )}
-                      </span>
+                      </button>
                     </div>
-                  </button>
+                  </div>
 
                   {isExpanded && (
                     <div className="cd-mock-hist-body">
