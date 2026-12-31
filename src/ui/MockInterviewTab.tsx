@@ -1,18 +1,21 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
   Clock,
+  Copy,
   Eye,
   EyeOff,
   FileText,
   Flag,
+  Flame,
   Loader2,
   Pause,
   Play,
@@ -22,8 +25,10 @@ import {
   Trash2,
   X
 } from "lucide-react";
+import { copyTextSafely } from "../dailySprint";
 import {
   formatDurationMmSs,
+  formatMockReportMarkdown,
   getMockTemplatePoolSummary,
   MOCK_TEMPLATES
 } from "../mockInterview";
@@ -55,8 +60,88 @@ const MockReportDetailPanel: React.FC<{
   ctrl: DrillController;
   onRetry?: () => void;
   onBack?: () => void;
+  onJumpToStudio?: () => void;
   highlighted?: boolean;
-}> = ({ report, ctrl, onRetry, onBack, highlighted = false }) => {
+}> = ({
+  report,
+  ctrl,
+  onRetry,
+  onBack,
+  onJumpToStudio,
+  highlighted = false
+}) => {
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "error">(
+    "idle"
+  );
+  const [copyErrorMsg, setCopyErrorMsg] = useState("");
+  const [remediationError, setRemediationError] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const sortedWeaknesses = useMemo(
+    () =>
+      [...report.weaknesses].sort(
+        (a, b) => a.score - b.score || a.questionId.localeCompare(b.questionId)
+      ),
+    [report.weaknesses]
+  );
+
+  const handleCopyMarkdown = async () => {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+    const md = formatMockReportMarkdown(report);
+    const res = await copyTextSafely(md);
+    if (res.ok) {
+      setCopyState("copied");
+      setCopyErrorMsg("");
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopyState("idle");
+        copyTimerRef.current = null;
+      }, 2500);
+    } else {
+      setCopyState("error");
+      setCopyErrorMsg(
+        "复制失败，请点击「打开 Markdown 报告」手动复制"
+      );
+    }
+  };
+
+  const handleRemediateSingle = (questionId: string) => {
+    const ok = ctrl.jumpToQuestionId(questionId);
+    if (!ok) {
+      setRemediationError(
+        `当前题库中未找到 ${questionId}，无法带入精练台定向复刷`
+      );
+      return;
+    }
+    setRemediationError(null);
+    onJumpToStudio?.();
+  };
+
+  const handleRemediateBatch = () => {
+    if (sortedWeaknesses.length === 0) return;
+    const loaded = ctrl.loadQuestionsForRemediation(
+      sortedWeaknesses.map((w) => w.questionId),
+      "模考短板复刷"
+    );
+    if (loaded === 0) {
+      setRemediationError("当前题库中未找到对应短板题目，无法带入精练台");
+      return;
+    }
+    setRemediationError(null);
+    onJumpToStudio?.();
+  };
+
   const finishTime = report.finishedAt.slice(0, 16).replace("T", " ");
   return (
     <Card
@@ -71,14 +156,19 @@ const MockReportDetailPanel: React.FC<{
               verdict={report.verdict}
               label={report.verdictLabel}
             />
-            <Badge variant="default">
+            <Badge variant="default" className="cd-mono cd-tabular">
               {report.gradedCount > 0 ? `均分 ${report.avgScore}/10` : "暂无评分"}
             </Badge>
-            <Badge variant="outline">
+            <Badge variant="outline" className="cd-mono cd-tabular">
               用时 {formatDurationMmSs(report.durationUsedSec)} /{" "}
               {formatDurationMmSs(report.durationPlannedSec)}
             </Badge>
             {report.earlySubmit && <Badge variant="secondary">提前交卷</Badge>}
+            {sortedWeaknesses.length === 0 && (
+              <Badge variant="green" data-testid="mock-no-weakness-badge">
+                无高危短板
+              </Badge>
+            )}
           </div>
           <div className="cd-row-gap-xs cd-wrap">
             {onBack && (
@@ -91,6 +181,31 @@ const MockReportDetailPanel: React.FC<{
                 <RotateCcw size={13} /> 再考一场
               </Button>
             )}
+            {sortedWeaknesses.length > 0 && (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                aria-label={`复刷全部 ${sortedWeaknesses.length} 道高危短板题`}
+                onClick={handleRemediateBatch}
+              >
+                <Flame size={13} />
+                复刷全部短板 ({sortedWeaknesses.length})
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleCopyMarkdown()}
+            >
+              {copyState === "copied" ? (
+                <Check size={13} />
+              ) : (
+                <Copy size={13} />
+              )}
+              {copyState === "copied" ? "已复制 Markdown" : "复制复盘 Markdown"}
+            </Button>
             <Button
               size="sm"
               onClick={() => ctrl.openMockReportMarkdown(report)}
@@ -99,6 +214,25 @@ const MockReportDetailPanel: React.FC<{
             </Button>
           </div>
         </div>
+        {copyState === "copied" && (
+          <div
+            className="cd-copy-feedback is-ok"
+            role="status"
+            aria-live="polite"
+          >
+            <CheckCircle2 size={13} /> 已复制 Markdown 到剪贴板，可直接粘贴到复盘笔记
+          </div>
+        )}
+        {copyState === "error" && (
+          <div className="cd-copy-feedback is-error" role="alert">
+            <AlertCircle size={13} /> {copyErrorMsg}
+          </div>
+        )}
+        {remediationError && (
+          <div className="cd-copy-feedback is-error" role="alert">
+            <AlertCircle size={13} /> {remediationError}
+          </div>
+        )}
         <div>
           <CardTitle>{report.templateName}</CardTitle>
           <CardDescription>
@@ -212,15 +346,30 @@ const MockReportDetailPanel: React.FC<{
             <div className="cd-callout-title">
               <AlertTriangle size={14} /> 高危短板（≤5 分）
             </div>
-            {report.weaknesses.length === 0 ? (
+            {sortedWeaknesses.length === 0 ? (
               <div className="cd-muted-xs">本场无 ≤5 分高危短板！</div>
             ) : (
               <div className="cd-stack-xs">
-                {report.weaknesses.map((w) => (
+                {sortedWeaknesses.map((w) => (
                   <div key={w.questionId} className="cd-mock-weak-item">
-                    <div className="cd-row-gap-xs cd-wrap">
-                      <Badge variant="red">{w.score}/10</Badge>
-                      <span className="cd-mono cd-bold">{w.questionId}</span>
+                    <div className="cd-row-between cd-wrap cd-gap-xs">
+                      <div className="cd-row-gap-xs cd-wrap">
+                        <Badge variant="red" className="cd-mono cd-tabular">
+                          {w.score}/10
+                        </Badge>
+                        <span className="cd-mono cd-tabular cd-bold">
+                          {w.questionId}
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-label={`将 ${w.questionId} 带入精练台定向复刷`}
+                        onClick={() => handleRemediateSingle(w.questionId)}
+                      >
+                        <Flame size={12} /> 带入精练台定向复刷
+                      </Button>
                     </div>
                     <div className="cd-mock-detail-q">{w.question}</div>
                     {w.missingPoints.length > 0 && (
@@ -253,9 +402,10 @@ const MockReportDetailPanel: React.FC<{
   );
 };
 
-export const MockInterviewTab: React.FC<{ ctrl: DrillController }> = ({
-  ctrl
-}) => {
+export const MockInterviewTab: React.FC<{
+  ctrl: DrillController;
+  onJumpToStudio?: () => void;
+}> = ({ ctrl, onJumpToStudio }) => {
   useController(ctrl);
   const [expandedReportIds, setExpandedReportIds] = useState<
     Record<string, boolean>
@@ -671,6 +821,7 @@ export const MockInterviewTab: React.FC<{ ctrl: DrillController }> = ({
           highlighted
           onBack={() => ctrl.clearActiveMockReport()}
           onRetry={() => ctrl.startMockSession(activeReport.templateId)}
+          onJumpToStudio={onJumpToStudio}
         />
       )}
 
@@ -801,7 +952,11 @@ export const MockInterviewTab: React.FC<{ ctrl: DrillController }> = ({
 
                   {isExpanded && (
                     <div className="cd-mock-hist-body">
-                      <MockReportDetailPanel report={rep} ctrl={ctrl} />
+                      <MockReportDetailPanel
+                        report={rep}
+                        ctrl={ctrl}
+                        onJumpToStudio={onJumpToStudio}
+                      />
                     </div>
                   )}
                 </div>

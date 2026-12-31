@@ -1,6 +1,13 @@
 import { Notice } from "obsidian";
 import * as path from "path";
 import {
+  buildDailySprintPack,
+  computeDailySprintProgress,
+  isTimestampOnLocalDate,
+  type DailySprintPack,
+  type DailySprintProgress
+} from "./dailySprint";
+import {
   INTERVIEWER_PERSONAS,
   MAX_ROUNDS_PER_SLOT,
   normalizePersona,
@@ -103,6 +110,14 @@ export class DrillController {
   // Ephemeral L2 coach drafts persisted across main tab switches
   l2DraftsByQid: Record<string, string> = {};
   l2UndoByQid: Record<string, string | null> = {};
+
+  // Daily Sprint Pack pinned per local date so turning a red item green never
+  // swaps it out underneath the candidate mid-session.
+  private pinnedDailySprint: {
+    date: string;
+    bankSig: string;
+    pack: DailySprintPack;
+  } | null = null;
 
   // Mock Interview state (kept separate from Studio session, sharing the async grading queue)
   mockSession: MockSessionState | null = null;
@@ -501,6 +516,170 @@ export class DrillController {
     }
     this.notify();
     return true;
+  }
+
+  invalidateDailySprintPack(): void {
+    this.pinnedDailySprint = null;
+  }
+
+  getDailySprintPack(today?: string): DailySprintPack {
+    const targetDate =
+      typeof today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(today)
+        ? today
+        : formatLocalDate(new Date());
+    const qs = this.plugin.questions;
+    const bankSig = `${qs.length}:${qs[0]?.id ?? ""}:${qs[qs.length - 1]?.id ?? ""}:${this.plugin.projectAmmoBundle.cards.length}`;
+
+    if (
+      !this.pinnedDailySprint ||
+      this.pinnedDailySprint.date !== targetDate ||
+      this.pinnedDailySprint.bankSig !== bankSig
+    ) {
+      const fresh = buildDailySprintPack({
+        questions: qs,
+        progressMap: this.plugin.progressStore.items,
+        ammoCards: this.plugin.projectAmmoBundle.cards,
+        guidesById: this.plugin.spokenGuideBundle.guidesById,
+        today: targetDate
+      });
+      this.pinnedDailySprint = { date: targetDate, bankSig, pack: fresh };
+    }
+
+    const base = this.pinnedDailySprint.pack;
+    return {
+      ...base,
+      items: base.items.map((item) => ({
+        ...item,
+        mastery: this.getMastery(item.question.id)
+      }))
+    };
+  }
+
+  private collectSessionCompletedIds(today: string): Set<string> {
+    const set = new Set<string>();
+    const scanSlots = (slots: SessionSlot[]) => {
+      for (const s of slots) {
+        if (
+          s.evalRounds.some((r) =>
+            isTimestampOnLocalDate(r.timestamp, today)
+          )
+        ) {
+          set.add(s.question.id);
+        }
+      }
+    };
+    scanSlots(this.sessionSlots);
+    if (this.mockSession) scanSlots(this.mockSession.slots);
+    return set;
+  }
+
+  getDailySprintProgress(
+    pack?: DailySprintPack,
+    today?: string
+  ): DailySprintProgress {
+    const targetPack = pack ?? this.getDailySprintPack(today);
+    const targetDate = today ?? targetPack.date;
+    const sessionCompleted = this.collectSessionCompletedIds(targetDate);
+    return computeDailySprintProgress(
+      targetPack,
+      this.plugin.progressStore.items,
+      sessionCompleted,
+      targetDate
+    );
+  }
+
+  private resolveUniqueQuestionsByIds(questionIds: string[]): DrillQuestion[] {
+    const resolved: DrillQuestion[] = [];
+    const seen = new Set<string>();
+    for (const rawId of questionIds ?? []) {
+      const id = String(rawId ?? "").trim();
+      if (!id || seen.has(id)) continue;
+      const found =
+        this.questionCache.get(id) ??
+        this.plugin.questions.find((q) => q.id === id);
+      if (found) {
+        seen.add(id);
+        resolved.push(found);
+      }
+    }
+    return resolved;
+  }
+
+  startDailySprintSession(packOrIds?: DailySprintPack | string[]): number {
+    let pack: DailySprintPack | null = null;
+    let questions: DrillQuestion[];
+
+    if (Array.isArray(packOrIds)) {
+      questions = this.resolveUniqueQuestionsByIds(packOrIds);
+    } else {
+      pack = packOrIds ?? this.getDailySprintPack();
+      questions = pack.items.map((item) => item.question);
+    }
+
+    if (questions.length === 0) {
+      new Notice("当前题库为空或未找到目标题目，无法开启今日冲刺包");
+      return 0;
+    }
+
+    questions.forEach((q) => this.questionCache.set(q.id, q));
+    this.sessionSlots = questions.map(makeSlot);
+
+    const today = pack?.date ?? formatLocalDate(new Date());
+    const progress = pack
+      ? this.getDailySprintProgress(pack, today)
+      : computeDailySprintProgress(
+          {
+            date: today,
+            targetCount: questions.length,
+            items: questions.map((question) => ({
+              question,
+              slotKind: "backfill",
+              slotLabel: "今日冲刺",
+              mastery: this.getMastery(question.id),
+              isFallback: false
+            })),
+            fallbackNotes: []
+          },
+          this.plugin.progressStore.items,
+          this.collectSessionCompletedIds(today),
+          today
+        );
+
+    const completedSet = new Set(progress.completedIds);
+    const firstUndoneIdx = questions.findIndex((q) => !completedSet.has(q.id));
+    this.activeSlotIndex = firstUndoneIdx !== -1 ? firstUndoneIdx : 0;
+    this.sessionLabel = `今日冲刺（${progress.doneCount}/${progress.totalCount}）`;
+    this.stopStopwatch();
+    this.stopwatchSec = 0;
+
+    new Notice(
+      `已开启今日 15 分钟冲刺包（${questions.length} 题），已定位第 ${
+        this.activeSlotIndex + 1
+      } 题`
+    );
+    this.notify();
+    return questions.length;
+  }
+
+  loadQuestionsForRemediation(
+    questionIds: string[],
+    label = "模考短板复刷"
+  ): number {
+    const resolved = this.resolveUniqueQuestionsByIds(questionIds);
+    if (resolved.length === 0) {
+      new Notice("当前题库中未找到对应短板题目，无法载入精练台");
+      return 0;
+    }
+
+    resolved.forEach((q) => this.questionCache.set(q.id, q));
+    this.sessionSlots = resolved.map(makeSlot);
+    this.activeSlotIndex = 0;
+    this.sessionLabel = `${label}（${resolved.length} 题）`;
+    this.stopStopwatch();
+    this.stopwatchSec = 0;
+    new Notice(`已将 ${resolved.length} 道短板题带入精练台，从最低分题开始复刷`);
+    this.notify();
+    return resolved.length;
   }
 
   startMockSession(templateId: MockTemplateId): boolean {
@@ -984,6 +1163,7 @@ export class DrillController {
 
   async reloadData(): Promise<void> {
     await this.plugin.reloadAllData();
+    this.invalidateDailySprintPack();
     this.ensureInitialQuestion();
     new Notice(`已加载 ${this.plugin.questions.length} 道高频题`);
     this.notify();

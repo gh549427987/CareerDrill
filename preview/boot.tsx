@@ -155,6 +155,7 @@ async function resetSandboxVault(): Promise<void> {
   plugin.controller.activeMockReport = null;
   plugin.controller.l2DraftsByQid = {};
   plugin.controller.l2UndoByQid = {};
+  plugin.controller.invalidateDailySprintPack();
   await plugin.saveData({ ...PREVIEW_DEFAULT_SETTINGS });
   await plugin.loadSettings();
   await plugin.reloadAllData();

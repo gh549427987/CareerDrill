@@ -166,6 +166,8 @@ export const CustomSelect: React.FC<{
       <button
         type="button"
         className={cn("cd-select-trigger", open && "is-open")}
+        aria-expanded={open}
+        aria-haspopup="listbox"
         onClick={() => setOpen((o) => !o)}
       >
         <span className="cd-select-label">{active?.label ?? placeholder}</span>

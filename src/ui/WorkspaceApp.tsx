@@ -64,6 +64,10 @@ import { AiCoachOrb } from "./AiCoachOrb";
 import { appendL2PhraseSafe } from "./aiCoachHelpers";
 import { AnswerDiffPanel } from "./AnswerDiffPanel";
 import { AttemptDetailView } from "./AttemptDetailView";
+import {
+  DailySprintAnalyticsBanner,
+  DailySprintCard
+} from "./DailySprintCard";
 import { EChartBox } from "./EChartBox";
 import { EnglishL2Tab } from "./EnglishL2Tab";
 import { FollowUpChainBar } from "./FollowUpChainBar";
@@ -903,6 +907,9 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                 onClose={() => setShowFrameworkDrawer(false)}
               />
 
+              {/* 1c. Daily 15-Minute Sprint Pack Compact Card */}
+              <DailySprintCard ctrl={ctrl} />
+
               {/* 2. Session Stepper Bar (5 Questions per Quiz) */}
               {ctrl.sessionSlots.length > 0 && (
                 <div ref={stepperRef} className="cd-moc-anchor">
@@ -1375,7 +1382,17 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
 
           {tab === "english" && <EnglishL2Tab ctrl={ctrl} />}
 
-          {tab === "mock" && <MockInterviewTab ctrl={ctrl} />}
+          {tab === "mock" && (
+            <MockInterviewTab
+              ctrl={ctrl}
+              onJumpToStudio={() => {
+                setTab("studio");
+                window.requestAnimationFrame(() => {
+                  scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+                });
+              }}
+            />
+          )}
 
           {tab === "history" && (
             <div className="cd-stack-md">
@@ -1775,6 +1792,15 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
 
           {tab === "analytics" && (
             <div className="cd-stack-md">
+              <DailySprintAnalyticsBanner
+                ctrl={ctrl}
+                onGoStudio={() => {
+                  setTab("studio");
+                  window.requestAnimationFrame(() => {
+                    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+                  });
+                }}
+              />
               <div className="cd-kpi-grid">
                 <Card>
                   <CardContent className="cd-kpi">

@@ -19,6 +19,12 @@ import {
 import type { DrillAttempt } from "../types";
 import { Badge, Button, Card, CardContent, CustomSelect } from "./primitives";
 
+function formatAttemptScoreValue(raw: unknown): string {
+  if (raw === null || raw === undefined || raw === "") return "—";
+  const num = Number(raw);
+  return Number.isFinite(num) ? String(num) : "—";
+}
+
 function formatAttemptOption(attempt: DrillAttempt, idx: number): string {
   const ts = String(attempt.timestamp ?? "");
   const shortDate = ts.length >= 16 ? ts.slice(5, 16).replace("T", " ") : `#${idx + 1}`;
@@ -29,7 +35,7 @@ function formatAttemptOption(attempt: DrillAttempt, idx: number): string {
       ? "黄"
       : "红";
   const roundTag = attempt.isFollowUp ? " · 追问" : "";
-  return `#${idx + 1} · ${attempt.score}/10 (${v})${roundTag} · ${shortDate}`;
+  return `#${idx + 1} · ${formatAttemptScoreValue(attempt.score)}/10 (${v})${roundTag} · ${shortDate}`;
 }
 
 export interface AnswerDiffPanelProps {
@@ -108,6 +114,13 @@ export const AnswerDiffPanel: React.FC<AnswerDiffPanelProps> = ({
     value: String(idx),
     label: formatAttemptOption(att, idx)
   }));
+
+  const bestMatchesDefault = Boolean(
+    bestPair &&
+      defaultPair &&
+      bestPair.beforeIndex === defaultPair.beforeIndex &&
+      bestPair.afterIndex === defaultPair.afterIndex
+  );
 
   const deltaClass =
     diff && diff.scoreDelta > 0
@@ -221,6 +234,7 @@ export const AnswerDiffPanel: React.FC<AnswerDiffPanelProps> = ({
                     }}
                   >
                     <TrendingUp size={13} /> 红题基线 vs 历史最高
+                    {bestMatchesDefault ? "（与最新相同）" : ""}
                   </Button>
                 </div>
               </div>
@@ -230,7 +244,8 @@ export const AnswerDiffPanel: React.FC<AnswerDiffPanelProps> = ({
                 <div className="cd-diff-kpi">
                   <span className="cd-muted-xs">分数变化</span>
                   <div className="cd-diff-kpi-val cd-mono cd-tabular">
-                    {diff.before.score} → {diff.after.score}
+                    {formatAttemptScoreValue(diff.before.score)} →{" "}
+                    {formatAttemptScoreValue(diff.after.score)}
                     <span className={`cd-diff-delta ${deltaClass}`}>
                       （{formatScoreDelta(diff.scoreDelta)}）
                     </span>
@@ -429,7 +444,7 @@ export const AnswerDiffPanel: React.FC<AnswerDiffPanelProps> = ({
                         <div className="cd-section-label">
                           基线作答（#{diff.beforeIndex + 1} ·{" "}
                           <span className="cd-mono cd-tabular">
-                            {diff.before.score}/10
+                            {formatAttemptScoreValue(diff.before.score)}/10
                           </span>
                           ）
                         </div>
@@ -461,7 +476,7 @@ export const AnswerDiffPanel: React.FC<AnswerDiffPanelProps> = ({
                         <div className="cd-section-label">
                           对比作答（#{diff.afterIndex + 1} ·{" "}
                           <span className="cd-mono cd-tabular">
-                            {diff.after.score}/10
+                            {formatAttemptScoreValue(diff.after.score)}/10
                           </span>
                           ）
                         </div>

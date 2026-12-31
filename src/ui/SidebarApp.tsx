@@ -1,9 +1,11 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertCircle,
   BookOpen,
   Eye,
   EyeOff,
   FileText,
+  Flame,
   Globe,
   LifeBuoy,
   Loader2,
@@ -202,6 +204,14 @@ export const SidebarApp: React.FC<{
     ctrl.stopwatchSec,
     qGuide?.suggestedDuration
   );
+  const sprintProgress = useMemo(() => {
+    const pack = ctrl.getDailySprintPack();
+    return ctrl.getDailySprintProgress(pack);
+  }, [
+    ctrl.plugin.questions.length,
+    ctrl.plugin.projectAmmoBundle.cards.length,
+    ctrl.version
+  ]);
 
   const handleOpenWorkspace = () => {
     if (onOpenWorkspace) {
@@ -275,6 +285,20 @@ export const SidebarApp: React.FC<{
         >
           <FileText size={13} /> 今日日志
         </Button>
+        {sprintProgress.totalCount > 0 && (
+          <button
+            type="button"
+            className={`cd-sb-sprint-badge cd-mono cd-tabular ${
+              sprintProgress.isAllDone ? "is-done" : ""
+            }`}
+            aria-label={`今日冲刺 ${sprintProgress.doneCount}/${sprintProgress.totalCount}，点击前往大屏工作台`}
+            title="前往大屏工作台查看今日 15 分钟冲刺包"
+            onClick={handleOpenWorkspace}
+          >
+            <Flame size={11} />
+            今日冲刺 {sprintProgress.doneCount}/{sprintProgress.totalCount}
+          </button>
+        )}
       </div>
 
       {slot && q ? (
@@ -358,6 +382,13 @@ export const SidebarApp: React.FC<{
               <span>后台批改中，可先切下一题</span>
             </div>
           )}
+          {slot.status === "error" && slot.errorMessage && (
+            <div className="cd-callout cd-callout--red" role="alert">
+              <div className="cd-callout-title">
+                <AlertCircle size={14} /> 上次批改失败：{slot.errorMessage}
+              </div>
+            </div>
+          )}
           <textarea
             className="cd-textarea"
             aria-label="右侧精练快栏作答输入框"
@@ -367,7 +398,9 @@ export const SidebarApp: React.FC<{
             onKeyDown={(e) => {
               if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
                 e.preventDefault();
-                ctrl.submitSlot(q.id, false, true);
+                if (!isPending) {
+                  ctrl.submitSlot(q.id, false, true);
+                }
               }
             }}
           />
@@ -377,6 +410,7 @@ export const SidebarApp: React.FC<{
               variant="outline"
               size="sm"
               className="cd-flex-1"
+              disabled={isPending}
               aria-label="仅提交本题留在此页"
               title="提交本题并留在当前题查看拍板"
               onClick={() => ctrl.submitSlot(q.id, false, false)}
@@ -386,12 +420,15 @@ export const SidebarApp: React.FC<{
             <Button
               type="button"
               size="sm"
-              className="cd-flex-1"
+              className={`cd-flex-1 ${
+                isPending ? "jhua-btn-glow-running" : ""
+              }`}
+              disabled={isPending}
               aria-label="提交并切下一题"
               title="提交本题并自动跳到下一道未答题"
               onClick={() => ctrl.submitSlot(q.id, false, true)}
             >
-              <Send size={12} /> 提交并下一题
+              <Send size={12} /> {isPending ? "批改中…" : "提交并下一题"}
             </Button>
           </div>
 

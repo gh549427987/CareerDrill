@@ -1578,6 +1578,199 @@ async function main() {
     }
     console.log("[e2e] Stage 1 DDT-13 (Vault read-only immutability) passed.");
 
+    // =========================================================================
+    // Stage 6 Golden Journeys (007-daily-sprint-and-mock-remediation)
+    // =========================================================================
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.setTheme("light");
+      window.__CAREER_DRILL_PREVIEW__.setMockMode("normal");
+      return window.__CAREER_DRILL_PREVIEW__.resetVault();
+    });
+    await page.waitForTimeout(220);
+
+    // Stage 6 GJ-01: Daily Sprint Card deterministic 4 unique questions + tabular-nums + reload stability
+    await page.getByRole("tab", { name: /刷题工作台/ }).click();
+    await page.getByTestId("daily-sprint-card").waitFor({ timeout: 4000 });
+    const sprintCard = page.getByTestId("daily-sprint-card");
+    const sprintCounterText = await page.getByTestId("daily-sprint-counter").innerText();
+    assert.ok(
+      /\d+\s*\/\s*4/.test(sprintCounterText),
+      `Expected X / 4 counter, got: ${sprintCounterText}`
+    );
+    const getPillIds = async () =>
+      page.evaluate(() =>
+        Array.from(document.querySelectorAll(".cd-sprint-pill .cd-mono.cd-bold")).map(
+          (el) => el.textContent?.trim() || ""
+        )
+      );
+    const firstOrder = await getPillIds();
+    assert.equal(firstOrder.length, 4, `Expected 4 sprint items, got ${JSON.stringify(firstOrder)}`);
+    assert.equal(new Set(firstOrder).size, 4, `Sprint items must be unique: ${JSON.stringify(firstOrder)}`);
+    assert.ok(
+      firstOrder.some((id) => /^Q-(08[6-9]|09\d|100)$/.test(id)),
+      `Expected at least one L2 English question (Q-086..Q-100), got ${JSON.stringify(firstOrder)}`
+    );
+    const sprintCardText = await sprintCard.innerText();
+    assert.ok(
+      !sprintCardText.includes("运营数据中台"),
+      "doNotCite card MUST NOT appear in Daily Sprint card"
+    );
+
+    // Reload page -> same-day determinism
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByTestId("daily-sprint-card").waitFor({ timeout: 10000 });
+    const secondOrder = await getPillIds();
+    assert.deepEqual(secondOrder, firstOrder, "Same-day sprint pack order must be 100% deterministic across reload");
+    console.log("[e2e] Stage 6 GJ-01 (Daily Sprint deterministic 4-item pack & zero doNotCite) passed.");
+
+    // Stage 6 GJ-02: One-click start sprint -> submit 1 -> counter advances -> Analytics banner jumps back
+    const beforeCounterMatch = (await page.getByTestId("daily-sprint-counter").innerText()).match(/(\d+)\s*\/\s*4/);
+    const beforeDone = Number(beforeCounterMatch?.[1] ?? 0);
+    await page.getByRole("button", { name: /一键开练今日冲刺|继续今日冲刺/ }).click();
+    await page.waitForTimeout(180);
+    // Submit current slot
+    await page.locator("textarea.cd-textarea--lg").first().fill(
+      "【核心结论】等价类、边界值、状态迁移和弱网幂等分层测试，真机双机验证。"
+    );
+    await submitCurrentAnswer(page);
+    await page.waitForTimeout(450);
+    const afterCounterText = await page.getByTestId("daily-sprint-counter").innerText();
+    const afterCounterMatch = afterCounterText.match(/(\d+)\s*\/\s*4/);
+    const afterDone = Number(afterCounterMatch?.[1] ?? 0);
+    assert.ok(
+      afterDone >= Math.min(4, beforeDone + 1),
+      `Expected sprint done count to increment (${beforeDone} -> ${afterDone}), text=${afterCounterText}`
+    );
+
+    // Check Analytics compact banner
+    await page.getByRole("tab", { name: /数据仪表盘/ }).click();
+    const analyticsBanner = page.getByTestId("daily-sprint-analytics-banner");
+    await analyticsBanner.waitFor({ timeout: 4000 });
+    const bannerText = await analyticsBanner.innerText();
+    assert.ok(
+      bannerText.includes(`已完成 ${afterDone}/4`),
+      `Expected "已完成 ${afterDone}/4" in Analytics banner, got: ${bannerText}`
+    );
+    await analyticsBanner.getByRole("button", { name: /去刷今日冲刺|回工作台复盘/ }).click();
+    await page.getByTestId("daily-sprint-card").waitFor({ timeout: 4000 });
+
+    // Verify F-02 CustomSelect aria-expanded & aria-haspopup="listbox"
+    const selectTrigger = page.locator(".cd-select-trigger").first();
+    assert.equal(await selectTrigger.getAttribute("aria-haspopup"), "listbox");
+    assert.equal(await selectTrigger.getAttribute("aria-expanded"), "false");
+    await selectTrigger.click();
+    assert.equal(await selectTrigger.getAttribute("aria-expanded"), "true");
+    await page.keyboard.press("Escape");
+    assert.equal(await selectTrigger.getAttribute("aria-expanded"), "false");
+
+    // Verify F-01 Sidebar mini badge & error-safe UI
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.setViewMode("sidebar"));
+    await page.getByTestId("sidebar-app").waitFor({ timeout: 3000 });
+    const sbSprintBadge = page.locator(".cd-sb-sprint-badge");
+    await sbSprintBadge.waitFor({ timeout: 3000 });
+    assert.ok(
+      (await sbSprintBadge.innerText()).includes(`今日冲刺 ${afterDone}/4`),
+      "Expected Sidebar read-only sprint mini badge"
+    );
+    await sbSprintBadge.click();
+    await page.getByTestId("daily-sprint-card").waitFor({ timeout: 4000 });
+    console.log("[e2e] Stage 6 GJ-02 (one-click sprint, live counter, Analytics banner, F-01/F-02 polish) passed.");
+
+    // Stage 6 GJ-03 & GJ-04: Mock interview -> 2 weak items -> single & batch remediation back to Studio
+    await page.getByRole("tab", { name: /模拟面试/ }).click();
+    await page.waitForTimeout(200);
+    await page.locator(".cd-mock-start-btn").first().click();
+    await page.waitForTimeout(220);
+
+    // Answer 2 questions briefly so deterministic Mock grades them <= 5 (high-risk weaknesses)
+    await page.locator("textarea.cd-textarea--lg").first().fill("随便点点。");
+    await page.getByRole("button", { name: /提交并下一题/ }).click();
+    await page.waitForTimeout(220);
+    await page.locator("textarea.cd-textarea--lg").first().fill("不太清楚。");
+    await page.getByRole("button", { name: /仅提交留在本题|提交并下一题/ }).first().click();
+    await page.waitForTimeout(220);
+    await page.getByRole("button", { name: /提前交卷/ }).click();
+    await page.locator(".cd-mock-report-detail").first().waitFor({ timeout: 8000 });
+
+    const weakItems = page.locator(".cd-mock-weak-item");
+    const weakCount = await weakItems.count();
+    assert.ok(weakCount >= 2, `Expected >= 2 mock weakness items, got ${weakCount}`);
+
+    // GJ-05a: Clipboard resolve path
+    await page.evaluate(() => {
+      window.__CLIPBOARD_LAST__ = null;
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: async (text) => {
+            window.__CLIPBOARD_LAST__ = text;
+          }
+        }
+      });
+    });
+    await page.getByRole("button", { name: "复制复盘 Markdown" }).click();
+    await page.locator('.cd-copy-feedback.is-ok[role="status"]').waitFor({ timeout: 3000 });
+    const copiedMd = await page.evaluate(() => window.__CLIPBOARD_LAST__);
+    assert.ok(
+      typeof copiedMd === "string" && copiedMd.startsWith("---\n") && copiedMd.includes("各题得分明细"),
+      "Expected valid YAML frontmatter Markdown copied to clipboard"
+    );
+
+    // GJ-05b: Clipboard reject + execCommand unavailable path
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: async () => {
+            throw new Error("clipboard blocked");
+          }
+        }
+      });
+      document.execCommand = () => false;
+    });
+    await page.getByRole("button", { name: /已复制 Markdown|复制复盘 Markdown/ }).click();
+    await page.locator('.cd-copy-feedback.is-error[role="alert"]').waitFor({ timeout: 3000 });
+    console.log("[e2e] Stage 6 GJ-05 (copy review Markdown resolve & reject inline feedback) passed.");
+
+    // GJ-03: Single weakness remediation -> jumps to Studio with matching question & guide/ammo
+    const firstWeakQid = (await weakItems.nth(0).locator(".cd-mono.cd-bold").innerText()).trim();
+    await weakItems.nth(0).getByRole("button", { name: /带入精练台定向复刷/ }).click();
+    await page.getByTestId("daily-sprint-card").waitFor({ timeout: 4000 });
+    const activeBadgeText = await page.locator(".cd-question-card").first().innerText();
+    assert.ok(activeBadgeText.includes(firstWeakQid), `Expected Studio jumped to ${firstWeakQid}, got ${activeBadgeText.slice(0, 120)}`);
+
+    // GJ-04: Batch remediation from report summary -> loads all weaknesses sorted lowest score first
+    await page.getByRole("tab", { name: /模拟面试/ }).click();
+    await page.getByRole("button", { name: new RegExp(`复刷全部 ${weakCount} 道高危短板题`) }).click();
+    await page.getByTestId("daily-sprint-card").waitFor({ timeout: 4000 });
+    const batchCount = await page.locator(".cd-step-pill").count();
+    assert.equal(batchCount, weakCount, `Expected ${weakCount} remediation slots loaded in Studio`);
+    console.log("[e2e] Stage 6 GJ-03 & GJ-04 (single & batch mock weakness remediation) passed.");
+
+    // Stage 6 overflow matrix on Studio / Analytics / Mock report across Light/Dark x 1440x900 & 1024x768
+    for (const tabName of [/刷题工作台/, /数据仪表盘/, /模拟面试/]) {
+      await page.getByRole("tab", { name: tabName }).click();
+      for (const vp of viewports) {
+        await page.setViewportSize(vp);
+        for (const theme of ["light", "dark"]) {
+          await page.evaluate((t) => window.__CAREER_DRILL_PREVIEW__.setTheme(t), theme);
+          await page.waitForTimeout(140);
+          const ov = await page.evaluate(() => ({
+            sw: document.documentElement.scrollWidth,
+            iw: window.innerWidth
+          }));
+          assert.ok(
+            ov.sw <= ov.iw + 1,
+            `Stage 6 overflow on ${tabName} at ${vp.width}x${vp.height} ${theme}: ${ov.sw} > ${ov.iw}`
+          );
+        }
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.setTheme("light"));
+    console.log("[e2e] Stage 6 overflow matrix (Light/Dark x 1440x900 & 1024x768) passed.");
+
     // Final global invariants
     assert.deepEqual(dialogs, [], `Unexpected native dialogs: ${JSON.stringify(dialogs)}`);
     assert.deepEqual(
@@ -1596,7 +1789,7 @@ async function main() {
       `Unexpected pageerror messages: ${JSON.stringify(pageErrors)}`
     );
 
-    console.log("[e2e] ALL Stage 0 + Stage 1 + Stage 2 + Stage 3 + Stage 4 checks PASSED (0 console.error, 0 pageerror, 0 external requests).");
+    console.log("[e2e] ALL Stage 0–6 checks PASSED (0 console.error, 0 pageerror, 0 external requests).");
   } finally {
     if (browser) {
       await browser.close().catch(() => {});
