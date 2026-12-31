@@ -34,7 +34,7 @@
     { "id": "stage-5", "slug": "006-candidate-deep-calibration-and-polish", "status": "done", "commit": "82d64a7", "deployed": true, "qaVerdict": "PASS", "unitTests": 156, "e2e": "PASS" },
     { "id": "stage-6", "slug": "007-daily-sprint-and-mock-remediation", "status": "done", "commit": "113fddc", "deployed": true, "qaVerdict": "PASS", "unitTests": 188, "e2e": "PASS" },
     { "id": "stage-7", "slug": "008-jd-targeted-prep-and-a11y-closure", "status": "done", "commit": "beaf70b", "deployed": true, "qaVerdict": "PASS", "unitTests": 214, "e2e": "PASS" },
-    { "id": "stage-8", "slug": "009-real-vault-contract-and-v4-release-candidate", "status": "done", "commit": "pending-commit", "deployed": true, "qaVerdict": "PASS", "unitTests": 224, "e2e": "PASS" }
+    { "id": "stage-8", "slug": "009-real-vault-contract-and-v4-release-candidate", "status": "done", "commit": "e9857cd", "deployed": true, "qaVerdict": "PASS", "unitTests": 224, "e2e": "PASS" }
   ],
   "history": []
 }
