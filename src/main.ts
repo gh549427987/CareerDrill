@@ -8,6 +8,8 @@ import {
   normalizePath
 } from "obsidian";
 import * as path from "path";
+import { normalizePersona } from "./engine";
+import { normalizeTargetDuration } from "./oralScaffold";
 import { parseQuestionBank } from "./parser";
 import {
   createEmptyProjectAmmoBundle,
@@ -273,6 +275,12 @@ export default class CareerDrillPlugin extends Plugin {
         ...DEFAULT_SETTINGS.projectReviewFolders
       ];
     }
+    this.settings.interviewerPersona = normalizePersona(
+      this.settings.interviewerPersona
+    );
+    this.settings.defaultTargetDurationSec = normalizeTargetDuration(
+      this.settings.defaultTargetDurationSec
+    );
   }
 
   async saveSettings(): Promise<void> {

@@ -622,6 +622,188 @@ async function main() {
     }
     console.log("[e2e] Stage 1 GJ-04 (Bank pills/badges & Light/Dark overflow matrix) passed.");
 
+    // Stage 1 carry-over check: Q-053 englishHook copy button exists when expanded
+    await page.getByRole("tab", { name: /刷题工作台/ }).click();
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-053"));
+    await page.waitForTimeout(180);
+    // Ensure green/absent rescue diagnostic doesn't render RedRescueBanner
+    assert.equal(await page.locator(".cd-rescue-banner").count(), 0, "No rescue banner on green/non-red question");
+    // Friction tooltip on 查看得分锚点
+    const anchorBtn = page.getByRole("button", { name: /查看得分锚点/ });
+    if ((await anchorBtn.count()) > 0) {
+      const anchorTitle = await anchorBtn.first().getAttribute("title");
+      assert.ok(anchorTitle && anchorTitle.includes("盲答"), "Expected blind-answer friction tooltip on 查看得分锚点");
+    }
+
+    // Stage 2 GJ-01: Pacing trainer + non-destructive scaffold + undo + self-check pills
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.resetVault());
+    await page.waitForTimeout(200);
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-001"));
+    await page.waitForTimeout(220);
+
+    const mainTextarea = page.locator(".cd-textarea--lg").first();
+    const initialDraft = "测试输入十个字看看呀";
+    await mainTextarea.fill(initialDraft);
+    await page.waitForTimeout(120);
+    const barTextShort = await page.getByTestId("oral-scaffold-bar").innerText();
+    assert.ok(barTextShort.includes("偏短 · 易像抢答"), `Expected short pacing label, got: ${barTextShort}`);
+
+    // Click insert scaffold on non-empty draft -> inline SmoothCollapse strip (NO confirm dialog!)
+    await page.getByRole("button", { name: "插入三段骨架" }).click();
+    await page.waitForTimeout(250);
+    await page.getByRole("button", { name: "追加到开头" }).click();
+    await page.waitForTimeout(150);
+    const afterPrepend = await mainTextarea.inputValue();
+    assert.ok(afterPrepend.startsWith("【核心结论】"), "Expected scaffold prepended");
+    assert.ok(afterPrepend.endsWith(initialDraft), "Expected original 10 chars preserved verbatim");
+
+    // Undo restores exact original 10 chars
+    await page.getByRole("button", { name: "撤销" }).click();
+    await page.waitForTimeout(120);
+    assert.equal(await mainTextarea.inputValue(), initialDraft, "Undo must restore exact original draft");
+
+    // Risk word triggers warning pill, deleting clears it
+    await mainTextarea.fill("这个 bug 是开发那边没做好，我在 Creed 项目验了 37/38 条。");
+    await page.waitForTimeout(120);
+    assert.ok(
+      (await page.getByTestId("oral-scaffold-bar").innerText()).includes("检测到风险词"),
+      "Expected risk word warning on blame phrase"
+    );
+    await mainTextarea.fill("【核心结论】先按等价类、边界值、状态迁移分层。我在 Creed 项目验了 37/38 条。");
+    await page.waitForTimeout(120);
+    const barTextClean = await page.getByTestId("oral-scaffold-bar").innerText();
+    assert.ok(barTextClean.includes("无甩锅/无自贬"), "Risk pill should recover once blame words removed");
+
+    // Target duration toggle to 90s recomputes
+    await page.getByRole("button", { name: "90s", exact: true }).click();
+    await page.waitForTimeout(120);
+    assert.ok(
+      (await page.getByTestId("oral-scaffold-bar").innerText()).includes("目标 90s"),
+      "Expected pacing target readout updated to 90s"
+    );
+    console.log("[e2e] Stage 2 GJ-01 (pacing + non-destructive scaffold + undo + self-checks) passed.");
+
+    // Stage 2 GJ-02: 3 persona selector + 3-round follow-up chain hard cap
+    await page.locator('button[data-persona="bar-raiser"]').click();
+    await page.waitForTimeout(120);
+    const savedPersona = await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.getPersona());
+    assert.equal(savedPersona, "bar-raiser", "Persona selection must persist");
+    assert.equal(await page.locator("select").count(), 0, "Zero naked <select> after Stage 2 controls");
+
+    // Submit Round 1 with high-scoring answer (Red -> Green for Q-001!)
+    await mainTextarea.fill(
+      "【核心结论】先按等价类、边界值、状态迁移和弱网安全分层覆盖。我在 Creed 项目中用双 PICO 真机验证了 37/38 条核心路径，诚实边界是冷启数据待核实。"
+    );
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.setMockMode("normal"));
+    await submitCurrentAnswer(page);
+    await page.getByRole("button", { name: "提交追问（后台批改）" }).waitFor({ timeout: 5000 });
+    assert.ok(
+      (await page.getByTestId("followup-chain-bar").innerText()).includes("Round 1 / 3"),
+      "Expected Round 1 / 3 stepper state"
+    );
+
+    // Submit Round 2
+    await page.locator(".cd-textarea--sm").first().fill("弱网下我用幂等键和 409/429 限流验证状态迁移。");
+    await page.getByRole("button", { name: "提交追问（后台批改）" }).click();
+    await page.waitForTimeout(350);
+    assert.ok(
+      (await page.getByTestId("followup-chain-bar").innerText()).includes("Round 2 / 3"),
+      "Expected Round 2 / 3 stepper state"
+    );
+
+    // Submit Round 3 (hits multiple deterministic Mock signals -> green 8-10)
+    await page
+      .locator(".cd-textarea--sm")
+      .first()
+      .fill("高并发和弱网下用等价类、边界值、状态迁移、幂等键与 409/429 安全限流回查库验证，诚实边界是未做全量压测。");
+    await page.getByRole("button", { name: "提交追问（后台批改）" }).click();
+    await page.getByTestId("followup-complete-card").waitFor({ timeout: 5000 });
+    assert.ok(
+      (await page.getByTestId("followup-complete-card").innerText()).includes("已完成本轮 3/3 追问链"),
+      "Expected 3/3 completion card"
+    );
+    assert.equal(
+      await page.getByRole("button", { name: "提交追问（后台批改）" }).count(),
+      0,
+      "Follow-up submit button must be gone after Round 3"
+    );
+
+    // Direct controller submit attempt for Round 4 MUST be rejected
+    const capCheck = await page.evaluate(() =>
+      window.__CAREER_DRILL_PREVIEW__.tryDirectFollowUpSubmit("Q-001")
+    );
+    assert.equal(capCheck.tasksAfter, capCheck.tasksBefore, "Direct Round 4 submit MUST be rejected");
+    console.log("[e2e] Stage 2 GJ-02 (bar-raiser persona + 3-round hard cap) passed.");
+
+    // Stage 2 GJ-03: Red-to-Green Diff Panel from BOTH Studio & History Tab
+    await page.getByTestId("followup-complete-card").getByRole("button", { name: /查看红转绿对比/ }).click();
+    await page.getByTestId("answer-diff-panel").waitFor({ timeout: 3000 });
+    const diffText = await page.getByTestId("answer-diff-panel").innerText();
+    assert.ok(diffText.includes("红 → 绿"), `Expected 红 → 绿 transition in diff panel, got: ${diffText.slice(0, 300)}`);
+    assert.ok(diffText.includes("已清雷区"), "Expected cleared red flag section");
+    assert.ok(diffText.includes("已补漏点"), "Expected resolved missing points section");
+    // Check split toggle works and no overflow at 1024x768 + dark/light
+    await page.getByRole("button", { name: /左右对照/ }).click();
+    await page.waitForTimeout(120);
+    for (const vp of viewports) {
+      await page.setViewportSize(vp);
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate((t) => window.__CAREER_DRILL_PREVIEW__.setTheme(t), theme);
+        await page.waitForTimeout(120);
+        const ovDiff = await page.evaluate(() => ({
+          sw: document.documentElement.scrollWidth,
+          iw: window.innerWidth
+        }));
+        assert.ok(ovDiff.sw <= ovDiff.iw + 1, `Diff overflow at ${vp.width}x${vp.height} ${theme}`);
+      }
+    }
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
+    assert.equal(await page.getByTestId("answer-diff-panel").count(), 0, "Esc should close diff panel");
+
+    // Open same diff panel from History Tab
+    await page.getByRole("tab", { name: /作答记录/ }).click();
+    await page.waitForTimeout(200);
+    const compareBtns = page.getByRole("button", { name: "对比演进" });
+    assert.ok((await compareBtns.count()) >= 1, "Expected 对比演进 button in History tab");
+    await compareBtns.first().click();
+    await page.getByTestId("answer-diff-panel").waitFor({ timeout: 3000 });
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
+    console.log("[e2e] Stage 2 GJ-03 (Red->Green diff from Studio & History + Esc + overflow) passed.");
+
+    // Stage 2 GJ-04: .cd-dock relief under slow multi-task queue at 1440x900
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.setTheme("light"));
+    await page.getByRole("tab", { name: /刷题工作台/ }).click();
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.setMockDelayMs(2500);
+      window.__CAREER_DRILL_PREVIEW__.setMockMode("slow");
+      window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-002");
+    });
+    await page.waitForTimeout(180);
+    await page.locator(".cd-textarea--lg").first().fill("慢速队列任务一测试文本。");
+    await submitCurrentAnswer(page);
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-003"));
+    await page.waitForTimeout(120);
+    await page.locator(".cd-textarea--lg").first().fill("慢速队列任务二测试文本。");
+    await submitCurrentAnswer(page);
+    await page.waitForTimeout(250);
+
+    const dockList = page.locator(".cd-dock-list.is-capped");
+    assert.ok((await dockList.count()) >= 1, "Expected capped dock list when >=2 tasks active");
+    const dockBox = await page.locator(".cd-dock").boundingBox();
+    assert.ok(dockBox && dockBox.height <= 300, `Expected capped dock height <= 300, got ${dockBox?.height}`);
+    // Collapse dock -> becomes pill
+    await page.getByRole("button", { name: "收起后台批改队列" }).click();
+    await page.waitForTimeout(150);
+    assert.ok((await page.locator(".cd-dock-pill").count()) === 1, "Expected collapsed dock pill");
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.setMockMode("normal");
+      window.__CAREER_DRILL_PREVIEW__.setMockDelayMs(1800);
+    });
+    console.log("[e2e] Stage 2 GJ-04 (.cd-dock relief & collapse pill) passed.");
+
     // Stage 1 DDT-13: Strict read-only immutability on FixtureVault spoken guides & project reviews
     const roAfter = await page.evaluate(() => {
       const files = window.__CAREER_DRILL_PREVIEW__.getVaultSnapshot().files;
@@ -665,7 +847,7 @@ async function main() {
       `Unexpected pageerror messages: ${JSON.stringify(pageErrors)}`
     );
 
-    console.log("[e2e] ALL Stage 0 + Stage 1 checks PASSED (0 console.error, 0 pageerror, 0 external requests).");
+    console.log("[e2e] ALL Stage 0 + Stage 1 + Stage 2 checks PASSED (0 console.error, 0 pageerror, 0 external requests).");
   } finally {
     if (browser) {
       await browser.close().catch(() => {});

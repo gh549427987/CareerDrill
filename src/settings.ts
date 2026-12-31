@@ -1,7 +1,13 @@
 import { App, Notice, PluginSettingTab, Setting } from "obsidian";
 import * as path from "path";
-import { detectAgyCliPath, runEvaluation } from "./engine";
+import {
+  INTERVIEWER_PERSONA_LIST,
+  detectAgyCliPath,
+  normalizePersona,
+  runEvaluation
+} from "./engine";
 import type CareerDrillPlugin from "./main";
+import { PACING_TARGETS, normalizeTargetDuration } from "./oralScaffold";
 import { DEFAULT_SETTINGS, type AgyEffort, type ApiFormat, type EngineMode } from "./types";
 
 export class CareerDrillSettingTab extends PluginSettingTab {
@@ -213,6 +219,59 @@ export class CareerDrillSettingTab extends PluginSettingTab {
             }
           })
       );
+
+    containerEl.createEl("h3", { text: "🎙️ 口述脚手架与面试官人格" });
+
+    const personaSetting = new Setting(containerEl)
+      .setName("默认面试官人格")
+      .setDesc(
+        "影响追问风格与反馈语气；个人评分校准清单（仅了解·不扣分）始终为最高优先级。"
+      );
+    const personaGroup = personaSetting.controlEl.createDiv({
+      cls: "cd-setting-pill-group"
+    });
+    personaGroup.setAttribute("role", "group");
+    personaGroup.setAttribute("aria-label", "默认面试官人格");
+    const activePersona = normalizePersona(this.plugin.settings.interviewerPersona);
+    for (const meta of INTERVIEWER_PERSONA_LIST) {
+      const btn = personaGroup.createEl("button", {
+        text: meta.label,
+        cls: `cd-setting-pill ${activePersona === meta.id ? "is-active" : ""}`
+      });
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", activePersona === meta.id ? "true" : "false");
+      btn.title = meta.description;
+      btn.addEventListener("click", async () => {
+        await this.plugin.controller.setInterviewerPersona(meta.id);
+        this.display();
+      });
+    }
+
+    const targetSetting = new Setting(containerEl)
+      .setName("默认口述目标时长")
+      .setDesc("用于刷题工作台实时语速节奏进度条（60s / 90s / 120s）。");
+    const targetGroup = targetSetting.controlEl.createDiv({
+      cls: "cd-setting-pill-group"
+    });
+    targetGroup.setAttribute("role", "group");
+    targetGroup.setAttribute("aria-label", "默认口述目标时长");
+    const activeTarget = normalizeTargetDuration(
+      this.plugin.settings.defaultTargetDurationSec
+    );
+    for (const sec of PACING_TARGETS) {
+      const btn = targetGroup.createEl("button", {
+        text: `${sec}s`,
+        cls: `cd-setting-pill cd-mono cd-tabular ${
+          activeTarget === sec ? "is-active" : ""
+        }`
+      });
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", activeTarget === sec ? "true" : "false");
+      btn.addEventListener("click", async () => {
+        await this.plugin.controller.setDefaultTargetDuration(sec);
+        this.display();
+      });
+    }
 
     containerEl.createEl("h3", { text: "📁 题库与数据路径（Vault 相对路径）" });
 

@@ -64,6 +64,16 @@ interface PreviewControlHandle {
   invokeSpawnCheck: () => { threw: boolean; message: string };
   jumpToQuestion: (questionId: string) => void;
   setTheme: (theme: "light" | "dark") => void;
+  getPersona: () => string;
+  getSlotRoundInfo: (questionId: string) => {
+    evalCount: number;
+    taskCount: number;
+    reserved: number;
+  } | null;
+  tryDirectFollowUpSubmit: (questionId: string) => {
+    tasksBefore: number;
+    tasksAfter: number;
+  };
 }
 
 declare global {
@@ -221,6 +231,31 @@ const PreviewShell: React.FC = () => {
         const nextDark = theme === "dark";
         applyBodyTheme(nextDark);
         setIsDark(nextDark);
+      },
+      getPersona: () => plugin.settings.interviewerPersona,
+      getSlotRoundInfo: (questionId: string) => {
+        const slot = plugin.controller.sessionSlots.find(
+          (s) => s.question.id === questionId
+        );
+        if (!slot) return null;
+        const taskCount = plugin.controller.tasks.filter(
+          (t) => t.questionId === questionId
+        ).length;
+        return {
+          evalCount: slot.evalRounds.length,
+          taskCount,
+          reserved: plugin.controller.getSlotReservedRoundCount(slot, "studio")
+        };
+      },
+      tryDirectFollowUpSubmit: (questionId: string) => {
+        const slot = plugin.controller.sessionSlots.find(
+          (s) => s.question.id === questionId
+        );
+        if (slot) slot.followUpDraft = "尝试发起第 4 轮追问";
+        const tasksBefore = plugin.controller.tasks.length;
+        plugin.controller.submitSlot(questionId, true, false);
+        const tasksAfter = plugin.controller.tasks.length;
+        return { tasksBefore, tasksAfter };
       }
     };
 

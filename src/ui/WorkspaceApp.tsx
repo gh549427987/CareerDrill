@@ -16,6 +16,7 @@ import {
   EyeOff,
   FileText,
   Flame,
+  GitCompare,
   Globe,
   History,
   Lightbulb,
@@ -48,11 +49,14 @@ import {
 import { buildQuestionMocItems } from "../moc";
 import { formatLocalDate, getMastery } from "../sm2";
 import type { DrillController } from "../state";
-import type { Mastery, PickMode } from "../types";
+import type { DrillAttempt, Mastery, PickMode } from "../types";
+import { AnswerDiffPanel } from "./AnswerDiffPanel";
 import { AttemptDetailView } from "./AttemptDetailView";
 import { EChartBox } from "./EChartBox";
+import { FollowUpChainBar } from "./FollowUpChainBar";
 import { MockInterviewTab } from "./MockInterviewTab";
 import { OralFrameworkDrawer } from "./OralFrameworkDrawer";
+import { OralScaffoldBar } from "./OralScaffoldBar";
 import { ProjectAmmoPanel } from "./ProjectAmmoPanel";
 import {
   BlindHintCollapse,
@@ -101,6 +105,11 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const [showFrameworkDrawer, setShowFrameworkDrawer] = useState(false);
   const [showFloatingSwitcher, setShowFloatingSwitcher] = useState(false);
   const [activeMocId, setActiveMocId] = useState("anchor-question");
+  const [diffTarget, setDiffTarget] = useState<{
+    questionId: string;
+    questionText: string;
+    attempts: DrillAttempt[];
+  } | null>(null);
 
   // History Review Tab state
   const [historySearch, setHistorySearch] = useState("");
@@ -240,6 +249,52 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   );
   const isPostSubmit = Boolean(slot && slot.evalRounds.length > 0);
   const hasHistory = Boolean(qProg && qProg.history.length > 0);
+  const qMergedAttempts = useMemo<DrillAttempt[]>(() => {
+    if (!q) return [];
+    const base = qProg?.history ? [...qProg.history] : [];
+    const seen = new Set(
+      base.map((a) => `${a.timestamp}::${String(a.userAnswer ?? "").trim()}`)
+    );
+    if (slot) {
+      for (const r of slot.evalRounds) {
+        const key = `${r.timestamp}::${String(r.userAnswer ?? "").trim()}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        base.push({
+          timestamp: r.timestamp,
+          engine: r.engineLabel,
+          userAnswer: r.userAnswer,
+          score: r.evalResult.score,
+          verdict: r.evalResult.verdict,
+          durationSec: r.durationSec,
+          isFollowUp: r.isFollowUp,
+          followUpQuestion: r.isFollowUp ? r.promptQuestion : undefined,
+          summary: r.evalResult.summary,
+          hitPoints: r.evalResult.hit_points,
+          missingPoints: r.evalResult.missing_points,
+          bonusReminders: r.evalResult.bonus_reminders,
+          redFlags: r.evalResult.red_flags,
+          corrections: r.evalResult.corrections,
+          idealZh: r.evalResult.ideal_answer_zh,
+          idealEn: r.evalResult.ideal_answer_en,
+          nonBlind: r.nonBlind,
+          persona: r.persona,
+          followUpRound: r.round
+        });
+      }
+    }
+    return base;
+  }, [q?.id, qProg?.history.length, slot?.evalRounds.length, ctrl.version]);
+  const openDiffForQuestion = useCallback(
+    (questionId: string, questionText: string, attemptsList: DrillAttempt[]) => {
+      setDiffTarget({
+        questionId,
+        questionText,
+        attempts: attemptsList
+      });
+    },
+    []
+  );
   const mocItems = useMemo(
     () => buildQuestionMocItems(slot, hasHistory),
     [slot, slot?.evalRounds.length, slot?.question.id, hasHistory]
@@ -416,6 +471,13 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
     () => flattenDrillHistory(ctrl.plugin.progressStore, questions),
     [ctrl.plugin.progressStore, questions, ctrl.version]
   );
+  const attemptCountsByQ = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const rec of allHistory) {
+      map[rec.questionId] = (map[rec.questionId] ?? 0) + 1;
+    }
+    return map;
+  }, [allHistory]);
   const historyDates = useMemo(
     () => extractHistoryDates(allHistory),
     [allHistory]
@@ -724,12 +786,14 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                     <CardDescription>{q.section}</CardDescription>
                   </CardHeader>
                   <CardContent className="cd-stack-md">
-                    {qDiagnostic && (
-                      <RedRescueBanner
-                        diagnostic={qDiagnostic}
-                        hasRubricOverride={qSoftRules.length > 0}
-                      />
-                    )}
+                    {qDiagnostic &&
+                      qDiagnostic.status !== "green" &&
+                      ctrl.hasRescueAlert(q.id) && (
+                        <RedRescueBanner
+                          diagnostic={qDiagnostic}
+                          hasRubricOverride={qSoftRules.length > 0}
+                        />
+                      )}
 
                     <div className="cd-row-gap-sm cd-wrap">
                       {q.detailLink && (
@@ -745,10 +809,25 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                         <Button
                           variant="outline"
                           size="sm"
+                          title="含参考要点，建议先盲答后再查看（防剧透）"
                           onClick={() => ctrl.toggleAnchor(q.id)}
                         >
                           {slot.showAnchor ? <EyeOff size={14} /> : <Eye size={14} />}
                           {slot.showAnchor ? "隐藏得分锚点" : "查看得分锚点"}
+                          {!slot.showAnchor && (
+                            <span className="cd-anchor-friction">（盲答后看）</span>
+                          )}
+                        </Button>
+                      )}
+                      {qMergedAttempts.length >= 2 && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            openDiffForQuestion(q.id, q.question, qMergedAttempts)
+                          }
+                        >
+                          <GitCompare size={14} /> 对比历史演进
                         </Button>
                       )}
                       {qSoftRules.length > 0 && (
@@ -785,11 +864,13 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                         <div className="cd-callout-title">
                           本题生效的「仅了解·不扣分」校准规则
                         </div>
-                        {qDiagnostic && (
-                          <div className="cd-rescue-override-warn">
-                            真面试仍可能扣分，建议仍覆盖该要点。
-                          </div>
-                        )}
+                        {qDiagnostic &&
+                          qDiagnostic.status !== "green" &&
+                          ctrl.hasRescueAlert(q.id) && (
+                            <div className="cd-rescue-override-warn">
+                              真面试仍可能扣分，建议仍覆盖该要点。
+                            </div>
+                          )}
                         <div className="cd-bonus-list">
                           {qSoftRules.map((r) => (
                             <div key={r.id} className="cd-bonus-item">
@@ -828,13 +909,19 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
               {slot && q && (
                 <div data-moc-id="anchor-composer" className="cd-moc-anchor">
                   <Card>
-                  <CardHeader>
+                  <CardHeader className="cd-stack-sm">
                     <div className="cd-row-between cd-wrap">
                       <CardTitle>我的作答</CardTitle>
-                      <span className="cd-muted-xs">
+                      <span className="cd-muted-xs cd-mono cd-tabular">
                         {slot.draft.trim().length} 字 · 提交即入后台队列，无需等待
                       </span>
                     </div>
+                    <FollowUpChainBar
+                      persona={ctrl.plugin.settings.interviewerPersona}
+                      onSelectPersona={(p) => void ctrl.setInterviewerPersona(p)}
+                      evalRounds={slot.evalRounds}
+                      isPending={isInitialPending || isFollowUpPending}
+                    />
                   </CardHeader>
                   <CardContent className="cd-stack-sm">
                     {isInitialPending && (
@@ -852,6 +939,19 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                         </div>
                       </div>
                     )}
+                    <OralScaffoldBar
+                      questionId={q.id}
+                      questionText={q.question}
+                      draft={slot.draft}
+                      onChangeDraft={(next) => ctrl.setSlotDraft(q.id, next)}
+                      defaultTargetSec={
+                        ctrl.plugin.settings.defaultTargetDurationSec
+                      }
+                      onPersistTargetSec={(sec) =>
+                        void ctrl.setDefaultTargetDuration(sec)
+                      }
+                      round={1}
+                    />
                     <textarea
                       className="cd-textarea cd-textarea--lg"
                       placeholder="写下要点或口述转写……&#10;按 Ctrl+Enter 将本题送入后台队列并自动进入下一题！"
@@ -877,18 +977,22 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                         {hasNextIdle && (
                           <Button
                             variant="outline"
+                            disabled={isInitialPending}
                             onClick={() => ctrl.submitSlot(q.id, false, false)}
                           >
                             仅提交留在本题
                           </Button>
                         )}
                         <Button
+                          disabled={isInitialPending}
                           onClick={() =>
                             ctrl.submitSlot(q.id, false, hasNextIdle)
                           }
                         >
                           <Send size={14} />
-                          {hasNextIdle
+                          {isInitialPending
+                            ? "后台批改中…"
+                            : hasNextIdle
                             ? "提交并下一题（Ctrl+Enter）"
                             : "提交本题评分（Ctrl+Enter）"}
                         </Button>
@@ -917,6 +1021,15 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                       isLatestRound={idx === slot.evalRounds.length - 1}
                       isFollowUpPending={isFollowUpPending}
                       progress={qProg}
+                      totalRoundsCompleted={slot.evalRounds.length}
+                      canCompareDiff={qMergedAttempts.length >= 2}
+                      onOpenDiff={() =>
+                        openDiffForQuestion(q.id, q.question, qMergedAttempts)
+                      }
+                      onRetryQuestion={() => {
+                        ctrl.resetSlotChain(q.id);
+                        scrollToAnchor("anchor-composer");
+                      }}
                     />
                   </div>
                 ))}
@@ -1117,12 +1230,13 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
 
                     return (
                       <Card key={rec.uid} className="cd-history-card">
-                        <button
-                          type="button"
-                          className="cd-history-head-btn"
-                          onClick={toggle}
-                        >
-                          <div className="cd-history-head-main">
+                        <div className="cd-history-head-btn">
+                          <button
+                            type="button"
+                            className="cd-history-head-main cd-history-toggle-main"
+                            aria-expanded={isExpanded}
+                            onClick={toggle}
+                          >
                             <div className="cd-row-gap-xs cd-wrap">
                               <MasteryBadge
                                 mastery={rec.attempt.verdict}
@@ -1155,13 +1269,27 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                                 {rec.attempt.userAnswer || "（空作答）"}
                               </div>
                             )}
-                          </div>
+                          </button>
 
-                          <div
-                            className="cd-history-head-actions"
-                            onClick={(e) => e.stopPropagation()}
-                          >
+                          <div className="cd-history-head-actions">
+                            {(attemptCountsByQ[rec.questionId] ?? 0) >= 2 && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                  openDiffForQuestion(
+                                    rec.questionId,
+                                    rec.questionText,
+                                    items[rec.questionId]?.history ?? []
+                                  )
+                                }
+                              >
+                                <GitCompare size={13} /> 对比演进
+                              </Button>
+                            )}
                             <Button
+                              type="button"
                               variant="outline"
                               size="sm"
                               onClick={() => {
@@ -1172,14 +1300,18 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                               重练此题
                             </Button>
                             <Button
+                              type="button"
                               variant="ghost"
                               size="sm"
                               onClick={() => ctrl.openLogByDate(rec.date)}
                             >
                               <FileText size={13} /> 日志
                             </Button>
-                            <span
+                            <button
+                              type="button"
                               className="cd-history-chevron"
+                              aria-label={isExpanded ? "收起详情" : "展开详情"}
+                              aria-expanded={isExpanded}
                               onClick={toggle}
                               title={isExpanded ? "收起详情" : "展开详情"}
                             >
@@ -1188,9 +1320,9 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                               ) : (
                                 <ChevronDown size={15} />
                               )}
-                            </span>
+                            </button>
                           </div>
-                        </button>
+                        </div>
 
                         {isExpanded && (
                           <div className="cd-history-body">
@@ -1873,6 +2005,15 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
             const targetTab = ctrl.jumpToTask(task);
             setTab(targetTab);
           }}
+        />
+
+        {/* Red-to-Green Attempt Evolution Diff Dialog (Studio & History entry) */}
+        <AnswerDiffPanel
+          open={diffTarget !== null}
+          questionId={diffTarget?.questionId ?? ""}
+          questionText={diffTarget?.questionText ?? ""}
+          attempts={diffTarget?.attempts ?? []}
+          onClose={() => setDiffTarget(null)}
         />
       </div>
     </div>

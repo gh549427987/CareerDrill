@@ -9,8 +9,67 @@ import type {
   DrillQuestion,
   EvalResponseMeta,
   EvalResult,
+  FollowUpPromptContext,
+  InterviewerPersona,
   SoftPointRule
 } from "./types";
+
+export const MAX_ROUNDS_PER_SLOT = 3;
+
+export interface InterviewerPersonaMeta {
+  id: InterviewerPersona;
+  label: string;
+  shortLabel: string;
+  description: string;
+  promptDirective: string;
+}
+
+export const INTERVIEWER_PERSONAS: Record<
+  InterviewerPersona,
+  InterviewerPersonaMeta
+> = {
+  "friendly-lead": {
+    id: "friendly-lead",
+    label: "温和引导 · Tech Lead",
+    shortLabel: "温和引导",
+    description: "务实友善，先肯定亮点，再给 1 个引导性落地追问。",
+    promptDirective:
+      "当前扮演「温和引导 · Tech Lead」：语气务实友善，先肯定候选人回答中的亮点，再围绕实际落地细节给出 1 个引导性追问（帮候选人把话说完整）。不要因小口误打断；但若存在明显概念硬伤，仍必须如实扣分并指出。"
+  },
+  "deep-architect": {
+    id: "deep-architect",
+    label: "深挖底层 · 架构师",
+    shortLabel: "深挖底层",
+    description: "冷静直接，沿组件与指标追问 1–2 层原理、边界与权衡。",
+    promptDirective:
+      "当前扮演「深挖底层 · 架构师」：语气冷静直接，沿着候选人提到的组件/指标往下追问 1–2 层工程原理、并发/边界、取舍与根因验证方法。聚焦真实工程机制，严禁强迫背诵冷门教科书学术名词。"
+  },
+  "bar-raiser": {
+    id: "bar-raiser",
+    label: "高压质疑 · Bar Raiser",
+    shortLabel: "高压质疑",
+    description: "犀利挑剔，抓逻辑漏洞、无依据数字与个人贡献边界。",
+    promptDirective:
+      "当前扮演「高压质疑 · Bar Raiser」：语气犀利挑剔但客观公允，直接抓逻辑漏洞、无依据数字、甩锅表述或过度包装，追问反例、失败场景与个人真实贡献边界。绝不人身攻击，绝不编造评分标准。"
+  }
+};
+
+export const INTERVIEWER_PERSONA_LIST: readonly InterviewerPersonaMeta[] = [
+  INTERVIEWER_PERSONAS["friendly-lead"],
+  INTERVIEWER_PERSONAS["deep-architect"],
+  INTERVIEWER_PERSONAS["bar-raiser"]
+];
+
+export function normalizePersona(value: unknown): InterviewerPersona {
+  if (
+    value === "friendly-lead" ||
+    value === "deep-architect" ||
+    value === "bar-raiser"
+  ) {
+    return value;
+  }
+  return "friendly-lead";
+}
 
 export const SYSTEM_RUBRIC_PROMPT = [
   "你是务实、懂一线的资深面试官兼表达教练（服务于一位拥有约 7 年经验的测试开发工程师，目标：广佛外企优先 × Track B XR/智能硬件 + Track D AI Agent 评测与安全）。",
@@ -29,9 +88,13 @@ export const SYSTEM_RUBRIC_PROMPT = [
 export function buildDrillPrompt(
   question: DrillQuestion,
   userAnswer: string,
-  followUpContext?: { prevQuestion: string; prevSummary: string },
-  softRules: SoftPointRule[] = []
+  followUpContext?: FollowUpPromptContext,
+  softRules: SoftPointRule[] = [],
+  persona?: InterviewerPersona
 ): string {
+  const safePersona = normalizePersona(persona);
+  const personaMeta = INTERVIEWER_PERSONAS[safePersona];
+
   const parts: string[] = [
     SYSTEM_RUBRIC_PROMPT,
     "",
@@ -66,13 +129,43 @@ export function buildDrillPrompt(
     });
   }
 
+  parts.push(
+    "",
+    "=== 面试官人格（仅影响追问风格与反馈语气，绝不覆盖上方不扣分清单） ===",
+    `人格: ${personaMeta.label} (${personaMeta.id})`,
+    personaMeta.promptDirective,
+    "【最高优先级提醒】无论使用何种人格（包括高压质疑 · Bar Raiser），均必须严格遵守去教科书化评分铁律以及「个人评分校准清单（仅了解 · 绝对不扣分 · 禁入 missing_points）」。"
+  );
+
   if (followUpContext) {
+    const maxRounds = followUpContext.maxRounds ?? MAX_ROUNDS_PER_SLOT;
+    const round = followUpContext.round ?? 2;
     parts.push(
       "",
-      "=== 当前处于连环追问轮 ===",
+      `=== 当前处于连环追问轮（Round ${round} / ${maxRounds}） ===`,
       `上一轮评价摘要: ${followUpContext.prevSummary}`,
       `本轮追问原题: ${followUpContext.prevQuestion}`
     );
+    if (
+      Array.isArray(followUpContext.historyDigest) &&
+      followUpContext.historyDigest.length > 0
+    ) {
+      parts.push("前序轮次精简摘要（请结合仍未闭环的真实缺口追问，勿重复问同一句）：");
+      followUpContext.historyDigest.forEach((d) => {
+        const gaps =
+          d.remainingGaps.length > 0
+            ? d.remainingGaps.join("；")
+            : "无明显遗漏";
+        parts.push(
+          `- R${d.round}（${d.score}/10）问：${d.question} | 评：${d.summary} | 待补：${gaps}`
+        );
+      });
+    }
+    if (round >= maxRounds) {
+      parts.push(
+        `本轮为第 ${maxRounds}/${maxRounds} 轮收官评价，follow_up_question 可留空字符串或给 1 条课后自查思考题。`
+      );
+    }
   }
 
   parts.push(
@@ -476,15 +569,17 @@ export async function runEvaluation(
   vaultBasePath: string,
   options?: {
     conversationId?: string;
-    followUpContext?: { prevQuestion: string; prevSummary: string };
+    followUpContext?: FollowUpPromptContext;
     softRules?: SoftPointRule[];
+    persona?: InterviewerPersona;
   }
 ): Promise<EvalResponseMeta> {
   const prompt = buildDrillPrompt(
     question,
     userAnswer,
     options?.followUpContext,
-    options?.softRules
+    options?.softRules,
+    options?.persona ?? settings.interviewerPersona
   );
   if (settings.engineMode === "llm-api") {
     return evaluateWithLlmApi(settings, prompt);

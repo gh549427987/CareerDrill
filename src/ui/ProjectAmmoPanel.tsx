@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { Notice } from "obsidian";
 import {
   AlertTriangle,
   Briefcase,
   ChevronRight,
+  Clipboard,
   FlaskConical,
   Globe,
   Layers,
@@ -24,6 +26,15 @@ const AMMO_FILTERS: Array<{ id: AmmoFilter; label: string }> = [
   { id: "TIER_S", label: "仅 S 级" },
   { id: "TIER_A", label: "仅 A 级" }
 ];
+
+async function copyHookSafely(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    new Notice("已复制英文口述钩子");
+  } catch {
+    new Notice("复制英文口述钩子失败，请手动选中复制");
+  }
+}
 
 const AmmoCardItem: React.FC<{
   card: ProjectAmmoCard;
@@ -203,8 +214,20 @@ const AmmoCardItem: React.FC<{
 
           {showEnglishHook && card.englishHook && (
             <div className="cd-guide-l2-box">
-              <div className="cd-callout-title">
-                <Globe size={13} className="cd-color-accent" /> 英文口述钩子
+              <div className="cd-row-between cd-wrap cd-gap-xs">
+                <div className="cd-callout-title">
+                  <Globe size={13} className="cd-color-accent" /> 英文口述钩子
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`复制 ${card.title} 的英文口述钩子`}
+                  title="复制英文口述钩子"
+                  onClick={() => copyHookSafely(card.englishHook)}
+                >
+                  <Clipboard size={12} /> 复制
+                </Button>
               </div>
               <blockquote className="cd-guide-l2-quote">
                 {card.englishHook}

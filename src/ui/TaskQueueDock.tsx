@@ -22,6 +22,10 @@ export const TaskQueueDock: React.FC<{
 
   const counts = ctrl.activeTaskCounts;
   const activeTotal = counts.running + counts.queued;
+  const hasRunningFollowUp = ctrl.tasks.some(
+    (t) => t.status === "running" && t.isFollowUp
+  );
+  const shouldCapHeight = ctrl.tasks.length >= 2 || hasRunningFollowUp;
   const now = Date.now();
 
   if (ctrl.dockCollapsed) {
@@ -29,6 +33,8 @@ export const TaskQueueDock: React.FC<{
       <button
         type="button"
         className={`cd-dock-pill ${activeTotal > 0 ? "is-busy" : "is-done"}`}
+        aria-expanded={false}
+        aria-label="展开后台批改队列"
         onClick={() => ctrl.toggleDockCollapsed()}
         title="展开后台批改队列"
       >
@@ -37,7 +43,7 @@ export const TaskQueueDock: React.FC<{
         ) : (
           <CheckCircle2 size={14} />
         )}
-        <span>
+        <span className="cd-mono cd-tabular">
           {activeTotal > 0
             ? `批改中 ${counts.running}${
                 counts.queued > 0 ? ` · 排队 ${counts.queued}` : ""
@@ -51,7 +57,11 @@ export const TaskQueueDock: React.FC<{
   }
 
   return (
-    <div className="cd-dock" role="region" aria-label="后台批改队列">
+    <div
+      className={`cd-dock ${shouldCapHeight ? "is-capped" : ""}`}
+      role="region"
+      aria-label="后台批改队列"
+    >
       <div className="cd-dock-header">
         <div className="cd-row-gap-xs">
           {activeTotal > 0 ? (
@@ -60,7 +70,7 @@ export const TaskQueueDock: React.FC<{
             <CheckCircle2 size={14} className="cd-color-green" />
           )}
           <span className="cd-dock-title">后台批改队列</span>
-          <Badge variant="outline">
+          <Badge variant="outline" className="cd-mono cd-tabular">
             {activeTotal > 0
               ? `处理 ${counts.running} · 排 ${counts.queued}`
               : `全完 ${counts.done}`}
@@ -71,6 +81,7 @@ export const TaskQueueDock: React.FC<{
             <Button
               variant="ghost"
               size="icon"
+              aria-label="清空已完成任务"
               title="清空已完成"
               onClick={() => ctrl.clearFinishedTasks()}
             >
@@ -80,6 +91,8 @@ export const TaskQueueDock: React.FC<{
           <Button
             variant="ghost"
             size="icon"
+            aria-expanded={true}
+            aria-label="收起后台批改队列"
             title="收起队列"
             onClick={() => ctrl.toggleDockCollapsed()}
           >
@@ -88,7 +101,20 @@ export const TaskQueueDock: React.FC<{
         </div>
       </div>
 
-      <div className="cd-dock-list">
+      {shouldCapHeight && activeTotal >= 2 && (
+        <div className="cd-dock-tip">
+          <span>多任务运行中，可点右上角收起以免遮挡</span>
+          <button
+            type="button"
+            className="cd-dock-collapse-link"
+            onClick={() => ctrl.toggleDockCollapsed()}
+          >
+            一键收起
+          </button>
+        </div>
+      )}
+
+      <div className={`cd-dock-list ${shouldCapHeight ? "is-capped" : ""}`}>
         {ctrl.tasks.map((task) => {
           const elapsedSec = task.startedAt
             ? Math.max(

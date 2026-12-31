@@ -1,12 +1,18 @@
 import { Notice } from "obsidian";
 import * as path from "path";
-import { runEvaluation } from "./engine";
+import {
+  INTERVIEWER_PERSONAS,
+  MAX_ROUNDS_PER_SLOT,
+  normalizePersona,
+  runEvaluation
+} from "./engine";
 import type CareerDrillPlugin from "./main";
 import {
   generateMockReport,
   getMockTemplate,
   pickMockQuestions
 } from "./mockInterview";
+import { normalizeTargetDuration } from "./oralScaffold";
 import { rankProjectAmmoForQuestion } from "./projectAmmoParser";
 import {
   addDays,
@@ -27,11 +33,15 @@ import {
 import type {
   DiagnosticRescueEntry,
   DrillQuestion,
+  FollowUpHistoryDigestItem,
+  FollowUpPromptContext,
   GradingTask,
+  InterviewerPersona,
   Mastery,
   MockInterviewReport,
   MockSessionState,
   MockTemplateId,
+  PacingTargetSec,
   PendingFact,
   PickMode,
   RankedProjectAmmo,
@@ -520,6 +530,106 @@ export class DrillController {
     this.notify();
   }
 
+  getSlotReservedRoundCount(
+    slot: SessionSlot,
+    source: "studio" | "mock" = "studio",
+    mockSessionId?: string
+  ): number {
+    const inFlight = this.tasks.filter((t) => {
+      if (t.status !== "queued" && t.status !== "running") return false;
+      if (t.questionId !== slot.question.id) return false;
+      const taskSource = t.source ?? "studio";
+      if (taskSource !== source) return false;
+      if (source === "mock" && mockSessionId && t.mockSessionId !== mockSessionId) {
+        return false;
+      }
+      return true;
+    }).length;
+    return slot.evalRounds.length + inFlight;
+  }
+
+  private buildFollowUpContext(
+    slot: SessionSlot,
+    nextRound: number
+  ): FollowUpPromptContext | undefined {
+    const lastRound = slot.evalRounds[slot.evalRounds.length - 1];
+    if (!lastRound) return undefined;
+    const historyDigest: FollowUpHistoryDigestItem[] = slot.evalRounds.map((r) => ({
+      round: r.round,
+      question: String(r.promptQuestion ?? "").replace(/\s+/g, " ").trim().slice(0, 100),
+      score: r.evalResult.score,
+      summary: String(r.evalResult.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 120),
+      remainingGaps: (r.evalResult.missing_points ?? [])
+        .slice(0, 3)
+        .map((g) => String(g ?? "").replace(/\s+/g, " ").trim().slice(0, 80))
+        .filter(Boolean)
+    }));
+    return {
+      prevQuestion: slot.currentFollowUpQuestion,
+      prevSummary: lastRound.evalResult.summary,
+      round: nextRound,
+      maxRounds: MAX_ROUNDS_PER_SLOT,
+      historyDigest
+    };
+  }
+
+  private hasInFlightMainTask(
+    slot: SessionSlot,
+    source: "studio" | "mock",
+    mockSessionId?: string
+  ): boolean {
+    return this.tasks.some((t) => {
+      if (t.status !== "queued" && t.status !== "running") return false;
+      if (t.isFollowUp) return false;
+      if (t.questionId !== slot.question.id) return false;
+      if ((t.source ?? "studio") !== source) return false;
+      if (source === "mock" && mockSessionId && t.mockSessionId !== mockSessionId) {
+        return false;
+      }
+      return true;
+    });
+  }
+
+  /**
+   * Resets ONLY the in-memory Studio slot chain so the candidate can start a fresh
+   * 3-round drill while preserving progressStore.items[questionId].history for Diff.
+   */
+  resetSlotChain(questionId: string): boolean {
+    const slot = this.findSlot(questionId);
+    if (!slot) return false;
+    slot.draft = "";
+    slot.followUpDraft = "";
+    slot.status = "idle";
+    slot.activeTaskId = undefined;
+    slot.evalRounds = [];
+    slot.conversationId = undefined;
+    slot.currentFollowUpQuestion = "";
+    slot.errorMessage = undefined;
+    slot.nonBlindRevealed = false;
+    this.stopStopwatch();
+    this.stopwatchSec = 0;
+    new Notice(`已重置 ${questionId} 本轮作答链，历史记录已保留用于对比演进`);
+    this.notify();
+    return true;
+  }
+
+  async setInterviewerPersona(persona: InterviewerPersona): Promise<void> {
+    const safe = normalizePersona(persona);
+    if (this.plugin.settings.interviewerPersona === safe) return;
+    this.plugin.settings.interviewerPersona = safe;
+    await this.plugin.saveSettings();
+    new Notice(`已切换面试官人格：${INTERVIEWER_PERSONAS[safe].label}`);
+    this.notify();
+  }
+
+  async setDefaultTargetDuration(sec: PacingTargetSec): Promise<void> {
+    const safe = normalizeTargetDuration(sec);
+    if (this.plugin.settings.defaultTargetDurationSec === safe) return;
+    this.plugin.settings.defaultTargetDurationSec = safe;
+    await this.plugin.saveSettings();
+    this.notify();
+  }
+
   submitMockSlot(
     questionId: string,
     isFollowUp = false,
@@ -530,20 +640,27 @@ export class DrillController {
     const slot = this.findMockSlot(questionId);
     if (!slot) return;
 
+    const reservedCount = this.getSlotReservedRoundCount(slot, "mock", session.id);
+    if (reservedCount >= MAX_ROUNDS_PER_SLOT) {
+      new Notice("本题已完成 3/3 轮作答链，可切换下一题继续模考");
+      return;
+    }
+    if (!isFollowUp && this.hasInFlightMainTask(slot, "mock", session.id)) {
+      new Notice("本题主问正在后台批改中，请勿重复提交");
+      return;
+    }
+
     const answer = (isFollowUp ? slot.followUpDraft : slot.draft).trim();
     if (!answer) {
       new Notice("请先输入你的模拟面试口述/作答内容");
       return;
     }
 
-    const lastRound = slot.evalRounds[slot.evalRounds.length - 1];
-    const followUpContext =
-      isFollowUp && lastRound
-        ? {
-            prevQuestion: slot.currentFollowUpQuestion,
-            prevSummary: lastRound.evalResult.summary
-          }
-        : undefined;
+    const nextRound = reservedCount + 1;
+    const persona = normalizePersona(this.plugin.settings.interviewerPersona);
+    const followUpContext = isFollowUp
+      ? this.buildFollowUpContext(slot, nextRound)
+      : undefined;
 
     const taskId = `MTASK-${Date.now().toString(36)}-${Math.random()
       .toString(36)
@@ -556,10 +673,11 @@ export class DrillController {
         ? slot.currentFollowUpQuestion || slot.question.question
         : slot.question.question,
       isFollowUp,
-      round: slot.evalRounds.length + 1,
+      round: nextRound,
       answer,
       conversationId: isFollowUp ? slot.conversationId : undefined,
       followUpContext,
+      persona,
       source: "mock",
       mockSessionId: session.id,
       status: "queued",
@@ -811,20 +929,29 @@ export class DrillController {
     const slot = this.findSlot(questionId);
     if (!slot) return;
 
+    const reservedCount = this.getSlotReservedRoundCount(slot, "studio");
+    if (reservedCount >= MAX_ROUNDS_PER_SLOT) {
+      new Notice(
+        "本题已完成 3/3 轮追问链，可查看对比演进、点击「重新练本题」或切换下一题"
+      );
+      return;
+    }
+    if (!isFollowUp && this.hasInFlightMainTask(slot, "studio")) {
+      new Notice("本题主问正在后台批改中，请勿重复提交");
+      return;
+    }
+
     const answer = (isFollowUp ? slot.followUpDraft : slot.draft).trim();
     if (!answer) {
       new Notice("请先输入你的口述/作答内容");
       return;
     }
 
-    const lastRound = slot.evalRounds[slot.evalRounds.length - 1];
-    const followUpContext =
-      isFollowUp && lastRound
-        ? {
-            prevQuestion: slot.currentFollowUpQuestion,
-            prevSummary: lastRound.evalResult.summary
-          }
-        : undefined;
+    const nextRound = reservedCount + 1;
+    const persona = normalizePersona(this.plugin.settings.interviewerPersona);
+    const followUpContext = isFollowUp
+      ? this.buildFollowUpContext(slot, nextRound)
+      : undefined;
 
     const taskId = `TASK-${Date.now().toString(36)}-${Math.random()
       .toString(36)
@@ -837,10 +964,11 @@ export class DrillController {
         ? slot.currentFollowUpQuestion || slot.question.question
         : slot.question.question,
       isFollowUp,
-      round: slot.evalRounds.length + 1,
+      round: nextRound,
       answer,
       conversationId: isFollowUp ? slot.conversationId : undefined,
       followUpContext,
+      persona,
       nonBlind: Boolean(slot.nonBlindRevealed),
       status: "queued",
       enqueuedAt: Date.now()
@@ -948,6 +1076,9 @@ export class DrillController {
         "drill-schema.json"
       );
       const vaultBase = this.plugin.getVaultBasePath();
+      const taskPersona = normalizePersona(
+        task.persona ?? this.plugin.settings.interviewerPersona
+      );
       const res = await runEvaluation(
         this.plugin.settings,
         question,
@@ -957,7 +1088,8 @@ export class DrillController {
         {
           conversationId: task.conversationId,
           followUpContext: task.followUpContext,
-          softRules: this.getApplicableSoftRules(task.questionId)
+          softRules: this.getApplicableSoftRules(task.questionId),
+          persona: taskPersona
         }
       );
 
@@ -971,7 +1103,8 @@ export class DrillController {
         engineLabel: res.engineLabel,
         durationSec: res.durationSec,
         timestamp: nowIso,
-        nonBlind: task.nonBlind ? true : undefined
+        nonBlind: task.nonBlind ? true : undefined,
+        persona: taskPersona
       };
 
       // Attach result to slot if still active in current Studio or Mock session
@@ -1013,7 +1146,9 @@ export class DrillController {
         corrections: res.evalResult.corrections,
         idealZh: res.evalResult.ideal_answer_zh,
         idealEn: res.evalResult.ideal_answer_en,
-        nonBlind: task.nonBlind ? true : undefined
+        nonBlind: task.nonBlind ? true : undefined,
+        persona: taskPersona,
+        followUpRound: task.round
       };
 
       // Serialize all file persistence to prevent race conditions across concurrent tasks

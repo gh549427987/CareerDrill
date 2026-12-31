@@ -4,6 +4,27 @@ export type AgyEffort = "low" | "medium" | "high";
 export type Mastery = "unseen" | "red" | "yellow" | "green";
 export type PickMode = "smart" | "sequential" | "random";
 export type SlotStatus = "idle" | "queued" | "grading" | "done" | "error";
+export type InterviewerPersona =
+  | "friendly-lead"
+  | "deep-architect"
+  | "bar-raiser";
+export type PacingTargetSec = 60 | 90 | 120;
+
+export interface FollowUpHistoryDigestItem {
+  round: number;
+  question: string;
+  score: number;
+  summary: string;
+  remainingGaps: string[];
+}
+
+export interface FollowUpPromptContext {
+  prevQuestion: string;
+  prevSummary: string;
+  round?: number;
+  maxRounds?: number;
+  historyDigest?: FollowUpHistoryDigestItem[];
+}
 
 export interface SlotEvalRound {
   round: number;
@@ -15,6 +36,7 @@ export interface SlotEvalRound {
   durationSec?: number;
   timestamp: string;
   nonBlind?: boolean;
+  persona?: InterviewerPersona;
 }
 
 export interface SessionSlot {
@@ -39,7 +61,8 @@ export interface GradingTask {
   round: number;
   answer: string;
   conversationId?: string;
-  followUpContext?: { prevQuestion: string; prevSummary: string };
+  followUpContext?: FollowUpPromptContext;
+  persona?: InterviewerPersona;
   source?: "studio" | "mock";
   mockSessionId?: string;
   nonBlind?: boolean;
@@ -236,6 +259,8 @@ export interface DrillAttempt {
   idealEn?: string;
   calibratedScore?: number;
   nonBlind?: boolean;
+  persona?: InterviewerPersona;
+  followUpRound?: number;
 }
 
 export interface QuestionProgress {
@@ -398,6 +423,8 @@ export interface CareerDrillSettings {
   projectReviewFolders: string[];
   autoSyncDashboard: boolean;
   autoWriteDailyLog: boolean;
+  interviewerPersona: InterviewerPersona;
+  defaultTargetDurationSec: PacingTargetSec;
 }
 
 export const DEFAULT_SETTINGS: CareerDrillSettings = {
@@ -423,5 +450,7 @@ export const DEFAULT_SETTINGS: CareerDrillSettings = {
     "02-Areas/04-工作领域/01-工作参考/职业OS/_staging_20261224/B-项目沉淀"
   ],
   autoSyncDashboard: true,
-  autoWriteDailyLog: true
+  autoWriteDailyLog: true,
+  interviewerPersona: "friendly-lead",
+  defaultTargetDurationSec: 60
 };

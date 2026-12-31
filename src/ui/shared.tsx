@@ -17,6 +17,11 @@ import {
   Undo2,
   XCircle
 } from "lucide-react";
+import {
+  INTERVIEWER_PERSONAS,
+  MAX_ROUNDS_PER_SLOT,
+  normalizePersona
+} from "../engine";
 import type { DrillController } from "../state";
 import type {
   Mastery,
@@ -24,6 +29,8 @@ import type {
   SlotEvalRound,
   SoftPointScope
 } from "../types";
+import { FollowUpCompleteCard } from "./FollowUpChainBar";
+import { OralScaffoldBar } from "./OralScaffoldBar";
 import { Badge, Button, Card, CardContent, Separator } from "./primitives";
 
 export function useController(ctrl: DrillController): number {
@@ -247,9 +254,14 @@ export const EvalFeedbackCard: React.FC<{
   isFollowUpPending: boolean;
   progress?: QuestionProgress;
   compact?: boolean;
+  totalRoundsCompleted?: number;
+  maxRounds?: number;
+  canCompareDiff?: boolean;
   onDraftFollowUp?: (val: string) => void;
   onSubmitFollowUp?: () => void;
   onNextQuestion?: () => void;
+  onOpenDiff?: () => void;
+  onRetryQuestion?: () => void;
 }> = ({
   ctrl,
   questionId,
@@ -260,9 +272,14 @@ export const EvalFeedbackCard: React.FC<{
   isFollowUpPending,
   progress,
   compact = false,
+  totalRoundsCompleted,
+  maxRounds = MAX_ROUNDS_PER_SLOT,
+  canCompareDiff = false,
   onDraftFollowUp,
   onSubmitFollowUp,
-  onNextQuestion
+  onNextQuestion,
+  onOpenDiff,
+  onRetryQuestion
 }) => {
   const [idealLang, setIdealLang] = useState<"zh" | "en">("zh");
   const [editingPoint, setEditingPoint] = useState<string | null>(null);
@@ -332,7 +349,14 @@ export const EvalFeedbackCard: React.FC<{
                 <Badge variant={verdictVariant}>{verdictText}</Badge>
                 {evalRound.nonBlind && <Badge variant="amber">非盲答</Badge>}
                 {evalRound.isFollowUp && (
-                  <Badge variant="default">追问轮 #{evalRound.round}</Badge>
+                  <Badge variant="default" className="cd-mono cd-tabular">
+                    追问轮 #{evalRound.round}
+                  </Badge>
+                )}
+                {evalRound.persona && (
+                  <Badge variant="secondary">
+                    {INTERVIEWER_PERSONAS[normalizePersona(evalRound.persona)].shortLabel}
+                  </Badge>
                 )}
                 {evalRound.engineLabel && (
                   <Badge variant="outline">{evalRound.engineLabel}</Badge>
@@ -728,64 +752,103 @@ export const EvalFeedbackCard: React.FC<{
         )}
 
         {/* Follow-up Round (Only shown on latest round) */}
-        {isLatestRound && ev.follow_up_question && (
-          <>
-            <Separator />
-            <div className="cd-stack-sm">
-              <div className="cd-callout-title">
-                <Flame size={14} /> 面试官连环追问
-              </div>
-              <div className="cd-followup-q">{ev.follow_up_question}</div>
-              {isFollowUpPending ? (
-                <div className="cd-queue-banner">
-                  <Loader2 size={14} className="cd-spin cd-color-accent" />
-                  <span>追问回答已进入后台批改队列，你可以先切换其他题目查看或继续作答。</span>
-                </div>
-              ) : (
-                <>
-                  <textarea
-                    className="cd-textarea cd-textarea--sm"
-                    placeholder="在这里接招追问（Ctrl+Enter 异步提交，不卡住切换）…"
-                    value={followUpDraft}
-                    onChange={(e) =>
-                      onDraftFollowUp
-                        ? onDraftFollowUp(e.target.value)
-                        : ctrl.setSlotFollowUpDraft(questionId, e.target.value)
-                    }
-                    onKeyDown={(e) => {
-                      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-                        e.preventDefault();
-                        if (onSubmitFollowUp) onSubmitFollowUp();
-                        else ctrl.submitSlot(questionId, true, false);
-                      }
-                    }}
-                  />
-                  <div className="cd-row-gap-sm">
-                    <Button
-                      size="sm"
-                      onClick={() =>
-                        onSubmitFollowUp
-                          ? onSubmitFollowUp()
-                          : ctrl.submitSlot(questionId, true, false)
-                      }
-                    >
-                      提交追问（后台批改）
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        onNextQuestion ? onNextQuestion() : ctrl.drawNext()
-                      }
-                    >
-                      切到下一题 <ArrowRight size={13} />
-                    </Button>
+        {isLatestRound &&
+          ((totalRoundsCompleted ?? evalRound.round) >= maxRounds &&
+          !isFollowUpPending ? (
+            <>
+              <Separator />
+              <FollowUpCompleteCard
+                maxRounds={maxRounds}
+                canCompareDiff={canCompareDiff}
+                onOpenDiff={() => onOpenDiff?.()}
+                onNextQuestion={() =>
+                  onNextQuestion ? onNextQuestion() : ctrl.drawNext()
+                }
+                onRetryQuestion={onRetryQuestion}
+              />
+            </>
+          ) : (
+            ev.follow_up_question && (
+              <>
+                <Separator />
+                <div className="cd-stack-sm">
+                  <div className="cd-row-between cd-wrap">
+                    <div className="cd-callout-title">
+                      <Flame size={14} /> 面试官连环追问
+                    </div>
+                    <Badge variant="outline" className="cd-mono cd-tabular">
+                      Round {Math.min(maxRounds, (totalRoundsCompleted ?? evalRound.round) + 1)} / {maxRounds}
+                    </Badge>
                   </div>
-                </>
-              )}
-            </div>
-          </>
-        )}
+                  <div className="cd-followup-q">{ev.follow_up_question}</div>
+                  {isFollowUpPending ? (
+                    <div className="cd-queue-banner">
+                      <Loader2 size={14} className="cd-spin cd-color-accent" />
+                      <span>追问回答已进入后台批改队列，你可以先切换其他题目查看或继续作答。</span>
+                    </div>
+                  ) : (
+                    <>
+                      <OralScaffoldBar
+                        questionId={questionId}
+                        questionText={ev.follow_up_question}
+                        draft={followUpDraft}
+                        onChangeDraft={(val) =>
+                          onDraftFollowUp
+                            ? onDraftFollowUp(val)
+                            : ctrl.setSlotFollowUpDraft(questionId, val)
+                        }
+                        defaultTargetSec={ctrl.plugin.settings.defaultTargetDurationSec}
+                        onPersistTargetSec={(sec) =>
+                          void ctrl.setDefaultTargetDuration(sec)
+                        }
+                        round={(totalRoundsCompleted ?? evalRound.round) + 1}
+                        compact
+                      />
+                      <textarea
+                        className="cd-textarea cd-textarea--sm"
+                        placeholder="在这里接招追问（Ctrl+Enter 异步提交，不卡住切换）…"
+                        value={followUpDraft}
+                        onChange={(e) =>
+                          onDraftFollowUp
+                            ? onDraftFollowUp(e.target.value)
+                            : ctrl.setSlotFollowUpDraft(questionId, e.target.value)
+                        }
+                        onKeyDown={(e) => {
+                          if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                            e.preventDefault();
+                            if (onSubmitFollowUp) onSubmitFollowUp();
+                            else ctrl.submitSlot(questionId, true, false);
+                          }
+                        }}
+                      />
+                      <div className="cd-row-gap-sm cd-wrap">
+                        <Button
+                          size="sm"
+                          disabled={isFollowUpPending}
+                          onClick={() =>
+                            onSubmitFollowUp
+                              ? onSubmitFollowUp()
+                              : ctrl.submitSlot(questionId, true, false)
+                          }
+                        >
+                          提交追问（后台批改）
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            onNextQuestion ? onNextQuestion() : ctrl.drawNext()
+                          }
+                        >
+                          切到下一题 <ArrowRight size={13} />
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </>
+            )
+          ))}
       </CardContent>
     </Card>
   );
