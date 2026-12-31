@@ -756,7 +756,7 @@ const GENERIC_STOP_TOKENS = new Set([
   "面试"
 ]);
 
-function extractCardMatchTokens(card: ProjectAmmoCard): string[] {
+export function extractCardMatchTokens(card: ProjectAmmoCard): string[] {
   const raw = [card.title, ...card.tags].join(" ");
   const tokens = raw
     .split(/[\s()（）\-_·/.,，、:：+→|]+/)
@@ -783,20 +783,20 @@ function escapeRegExp(s: string): string {
 
 /**
  * Matches token against lowercase text. Uses strict ASCII word boundaries for
- * short Latin tokens (length <= 3, e.g. "go", "ci", "sql") to prevent false
- * positives like "go" matching "good"/"going"/"categorize".
+ * short Latin tokens (length <= 4, e.g. "go", "ci", "sql", "eval") to prevent
+ * false positives like "go" matching "good"/"going" or "eval" matching "retrieval".
  */
-function tokenMatchesText(textLower: string, token: string): boolean {
+export function tokenMatchesText(textLower: string, token: string): boolean {
   if (!textLower || !token) return false;
   const low = token.toLowerCase();
-  if (/^[a-z0-9]+$/i.test(low) && low.length <= 3) {
+  if (/^[a-z0-9]+$/i.test(low) && low.length <= 4) {
     const re = new RegExp(`(?<![a-z0-9_])${escapeRegExp(low)}(?![a-z0-9_])`, "i");
     return re.test(textLower);
   }
   return textLower.includes(low);
 }
 
-function normalizeTrackCode(raw: string): string | null {
+export function normalizeTrackCode(raw: string): string | null {
   const m = String(raw ?? "").match(/Track\s*([A-D])/i);
   return m ? `Track ${m[1].toUpperCase()}` : null;
 }

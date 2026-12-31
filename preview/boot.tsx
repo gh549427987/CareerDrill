@@ -94,6 +94,9 @@ interface PreviewControlHandle {
     questionId: string,
     patch: Partial<SpokenGuideEntry>
   ) => void;
+  forceCurrentSlotError: (errorMessage: string) => void;
+  setSlotDraftById: (questionId: string, draft: string) => void;
+  getSlotDraftById: (questionId: string) => string | null;
 }
 
 declare global {
@@ -332,6 +335,22 @@ const PreviewShell: React.FC = () => {
           ...patch
         };
         plugin.controller.notify();
+      },
+      forceCurrentSlotError: (errorMessage: string) => {
+        const slot = plugin.controller.currentSlot;
+        if (!slot) return;
+        slot.status = "error";
+        slot.errorMessage = errorMessage;
+        plugin.controller.notify();
+      },
+      setSlotDraftById: (questionId: string, draft: string) => {
+        plugin.controller.setSlotDraft(questionId, draft);
+      },
+      getSlotDraftById: (questionId: string) => {
+        const slot = plugin.controller.sessionSlots.find(
+          (s) => s.question.id === questionId
+        );
+        return slot ? slot.draft : null;
       }
     };
 

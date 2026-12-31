@@ -74,17 +74,25 @@ export interface BuildDailySprintInput {
 }
 
 /**
+ * Deterministic 32-bit FNV-1a hash helper.
+ * Strictly zero Math.random() / millisecond timestamp dependency.
+ */
+export function fnv1aHash(input: string): number {
+  const str = String(input ?? "");
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+/**
  * Deterministic 32-bit FNV-1a hash seeded by local date string and question id.
  * Strictly zero Math.random() / millisecond timestamp dependency.
  */
 export function hashDateSeed(dateStr: string, id: string): number {
-  const input = `${String(dateStr ?? "")}:${String(id ?? "")}`;
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < input.length; i++) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return hash >>> 0;
+  return fnv1aHash(`${String(dateStr ?? "")}:${String(id ?? "")}`);
 }
 
 function getWeaknessBucket(

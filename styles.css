@@ -4866,7 +4866,13 @@
   }
 }
 
+.cd-sprint-pills > [role="listitem"] {
+  display: flex;
+  min-width: 0;
+}
+
 .cd-app .cd-sprint-pill {
+  width: 100%;
   height: auto !important;
   min-height: 40px;
   display: flex;
@@ -5022,6 +5028,212 @@
   border-color: color-mix(in srgb, var(--cd-green) 45%, var(--border));
   background: var(--cd-green-soft);
   color: var(--cd-green);
+}
+
+/* ============================================================
+   v4.0 · Stage 7: 48h Target JD Prep Panel & Sidebar Error Bar
+   Strictly scoped via CSS tokens (Light & Dark + 3 theme presets)
+   ============================================================ */
+
+.cd-sb-error-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cd-jd-card {
+  border-left: 3px solid var(--primary);
+}
+
+.cd-jd-shell {
+  padding: 11px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.cd-jd-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.cd-app .cd-jd-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  padding: 2px 4px;
+  color: var(--foreground);
+  cursor: pointer;
+  text-align: left;
+  height: auto !important;
+}
+
+.cd-jd-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.cd-jd-header-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cd-jd-body {
+  padding-top: 12px;
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cd-jd-textarea {
+  min-height: 92px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.cd-jd-notice {
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--cd-amber) 42%, var(--border));
+  background: var(--cd-amber-soft);
+  color: var(--foreground);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.cd-jd-meta-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cd-jd-sub-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted-foreground);
+}
+
+.cd-jd-kw-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 11px;
+  font-family: var(--font-monospace, ui-monospace, monospace);
+}
+
+.cd-jd-q-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 820px) {
+  .cd-jd-q-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cd-jd-q-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.cd-jd-q-item.is-red {
+  border-left: 3px solid var(--cd-red);
+}
+
+.cd-jd-q-item.is-yellow {
+  border-left: 3px solid var(--cd-amber);
+}
+
+.cd-jd-q-item.is-green {
+  border-left: 3px solid var(--cd-green);
+}
+
+.cd-jd-q-text {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--foreground);
+  word-break: break-word;
+}
+
+.cd-jd-micro-badge {
+  font-size: 10.5px;
+  padding: 0 6px;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cd-jd-box {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cd-jd-ammo-item {
+  padding: 7px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cd-jd-ammo-title {
+  font-size: 12.5px;
+  color: var(--foreground);
+  word-break: break-word;
+}
+
+.cd-jd-l2-item {
+  padding: 7px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cd-jd-l2-en {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--foreground);
+  font-weight: 550;
+  word-break: break-word;
 }
 
 /* Global Reduced Motion respect scoped inside .cd-app */

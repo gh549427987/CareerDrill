@@ -71,6 +71,7 @@ import {
 import { EChartBox } from "./EChartBox";
 import { EnglishL2Tab } from "./EnglishL2Tab";
 import { FollowUpChainBar } from "./FollowUpChainBar";
+import { JdPrepPanel } from "./JdPrepPanel";
 import { MockInterviewTab } from "./MockInterviewTab";
 import { OralFrameworkDrawer } from "./OralFrameworkDrawer";
 import { OralScaffoldBar } from "./OralScaffoldBar";
@@ -159,6 +160,10 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const [masteryFilter, setMasteryFilter] = useState<"ALL" | Mastery>("ALL");
   const [bankSection, setBankSection] = useState("ALL");
   const [bankExtraFilter, setBankExtraFilter] = useState<"ALL" | "rescue" | "l2">("ALL");
+  // Lifted JD Prep state so jumping to Studio and returning preserves pasted JD & pack
+  const [jdPanelOpen, setJdPanelOpen] = useState(false);
+  const [jdText, setJdText] = useState("");
+  const [jdActivePresetId, setJdActivePresetId] = useState<string | null>(null);
   const [showQRules, setShowQRules] = useState(false);
   const [showFrameworkDrawer, setShowFrameworkDrawer] = useState(false);
   const [showFloatingSwitcher, setShowFloatingSwitcher] = useState(false);
@@ -1638,7 +1643,23 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
           )}
 
           {tab === "bank" && (
-            <Card>
+            <div className="cd-stack-md">
+              <JdPrepPanel
+                ctrl={ctrl}
+                open={jdPanelOpen}
+                onOpenChange={setJdPanelOpen}
+                jdText={jdText}
+                onJdTextChange={setJdText}
+                activePresetId={jdActivePresetId}
+                onActivePresetIdChange={setJdActivePresetId}
+                onJumpToStudio={() => {
+                  setTab("studio");
+                  window.requestAnimationFrame(() => {
+                    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+                  });
+                }}
+              />
+              <Card>
               <CardHeader className="cd-stack-md">
                 <div className="cd-row-between cd-wrap">
                   <div>
@@ -1788,6 +1809,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                 )}
               </CardContent>
             </Card>
+            </div>
           )}
 
           {tab === "analytics" && (

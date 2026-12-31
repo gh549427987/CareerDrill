@@ -117,36 +117,36 @@ export const DailySprintCard: React.FC<{ ctrl: DrillController }> = ({
                   : "is-unseen";
 
               return (
-                <button
-                  key={q.id}
-                  type="button"
-                  role="listitem"
-                  className={`cd-sprint-pill jhua-clickable-card ${masteryTone} ${
-                    isCurrent ? "is-current" : ""
-                  }`}
-                  aria-label={`${q.id} ${item.slotLabel}${
-                    isDone ? " 已完成" : " 未完成"
-                  }${item.linkedAmmo ? `，弹药 ${item.linkedAmmo.title}` : ""}`}
-                  title={q.question}
-                  onClick={() => ctrl.jumpToQuestionId(q.id)}
-                >
-                  <span className="cd-sprint-pill-top">
-                    <span className="cd-mono cd-tabular cd-bold">{q.id}</span>
-                    <span className="cd-sprint-pill-kind">
-                      {item.slotLabel}
+                <div key={q.id} role="listitem">
+                  <button
+                    type="button"
+                    className={`cd-sprint-pill jhua-clickable-card ${masteryTone} ${
+                      isCurrent ? "is-current" : ""
+                    }`}
+                    aria-label={`${q.id} ${item.slotLabel}${
+                      isDone ? " 已完成" : " 未完成"
+                    }${item.linkedAmmo ? `，弹药 ${item.linkedAmmo.title}` : ""}`}
+                    title={q.question}
+                    onClick={() => ctrl.jumpToQuestionId(q.id)}
+                  >
+                    <span className="cd-sprint-pill-top">
+                      <span className="cd-mono cd-tabular cd-bold">{q.id}</span>
+                      <span className="cd-sprint-pill-kind">
+                        {item.slotLabel}
+                      </span>
+                      {isDone && (
+                        <span className="cd-sprint-pill-done">
+                          <CheckCircle2 size={11} /> 已完成
+                        </span>
+                      )}
                     </span>
-                    {isDone && (
-                      <span className="cd-sprint-pill-done">
-                        <CheckCircle2 size={11} /> 已完成
+                    {item.linkedAmmo && (
+                      <span className="cd-sprint-pill-ammo">
+                        <Sparkles size={10} /> S 级 · {item.linkedAmmo.title}
                       </span>
                     )}
-                  </span>
-                  {item.linkedAmmo && (
-                    <span className="cd-sprint-pill-ammo">
-                      <Sparkles size={10} /> S 级 · {item.linkedAmmo.title}
-                    </span>
-                  )}
-                </button>
+                  </button>
+                </div>
               );
             })}
           </div>

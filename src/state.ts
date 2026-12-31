@@ -3,6 +3,7 @@ import * as path from "path";
 import {
   buildDailySprintPack,
   computeDailySprintProgress,
+  fnv1aHash,
   isTimestampOnLocalDate,
   type DailySprintPack,
   type DailySprintProgress
@@ -528,7 +529,14 @@ export class DrillController {
         ? today
         : formatLocalDate(new Date());
     const qs = this.plugin.questions;
-    const bankSig = `${qs.length}:${qs[0]?.id ?? ""}:${qs[qs.length - 1]?.id ?? ""}:${this.plugin.projectAmmoBundle.cards.length}`;
+    const cards = this.plugin.projectAmmoBundle.cards;
+    const qSig = qs.map((q) => q.id).join("\u0001");
+    const cSig = cards
+      .map((c) => `${c.id}:${c.tier}:${c.doNotCite ? "1" : "0"}`)
+      .join("\u0001");
+    const bankSig = `${qs.length}:${cards.length}:${fnv1aHash(
+      `${qSig}\u0002${cSig}`
+    ).toString(16)}`;
 
     if (
       !this.pinnedDailySprint ||
@@ -588,6 +596,26 @@ export class DrillController {
     );
   }
 
+  private makeSlotPreservingDraft(
+    q: DrillQuestion,
+    prevById: Map<string, SessionSlot>
+  ): { slot: SessionSlot; preserved: boolean } {
+    const slot = makeSlot(q);
+    const prev = prevById.get(q.id);
+    let preserved = false;
+    if (prev) {
+      if (prev.draft.trim().length > 0) {
+        slot.draft = prev.draft;
+        preserved = true;
+      }
+      if (prev.followUpDraft.trim().length > 0) {
+        slot.followUpDraft = prev.followUpDraft;
+        preserved = true;
+      }
+    }
+    return { slot, preserved };
+  }
+
   private resolveUniqueQuestionsByIds(questionIds: string[]): DrillQuestion[] {
     const resolved: DrillQuestion[] = [];
     const seen = new Set<string>();
@@ -621,8 +649,14 @@ export class DrillController {
       return 0;
     }
 
+    const prevById = new Map(this.sessionSlots.map((s) => [s.question.id, s]));
+    let preservedCount = 0;
     questions.forEach((q) => this.questionCache.set(q.id, q));
-    this.sessionSlots = questions.map(makeSlot);
+    this.sessionSlots = questions.map((q) => {
+      const { slot, preserved } = this.makeSlotPreservingDraft(q, prevById);
+      if (preserved) preservedCount++;
+      return slot;
+    });
 
     const today = pack?.date ?? formatLocalDate(new Date());
     const progress = pack
@@ -652,10 +686,12 @@ export class DrillController {
     this.stopStopwatch();
     this.stopwatchSec = 0;
 
+    const draftNote =
+      preservedCount > 0 ? `（已保留 ${preservedCount} 题未提交草稿）` : "";
     new Notice(
       `已开启今日 15 分钟冲刺包（${questions.length} 题），已定位第 ${
         this.activeSlotIndex + 1
-      } 题`
+      } 题${draftNote}`
     );
     this.notify();
     return questions.length;
@@ -671,13 +707,23 @@ export class DrillController {
       return 0;
     }
 
+    const prevById = new Map(this.sessionSlots.map((s) => [s.question.id, s]));
+    let preservedCount = 0;
     resolved.forEach((q) => this.questionCache.set(q.id, q));
-    this.sessionSlots = resolved.map(makeSlot);
+    this.sessionSlots = resolved.map((q) => {
+      const { slot, preserved } = this.makeSlotPreservingDraft(q, prevById);
+      if (preserved) preservedCount++;
+      return slot;
+    });
     this.activeSlotIndex = 0;
     this.sessionLabel = `${label}（${resolved.length} 题）`;
     this.stopStopwatch();
     this.stopwatchSec = 0;
-    new Notice(`已将 ${resolved.length} 道短板题带入精练台，从最低分题开始复刷`);
+    const draftNote =
+      preservedCount > 0 ? `（已保留 ${preservedCount} 题未提交草稿）` : "";
+    new Notice(
+      `已将 ${resolved.length} 道题目带入精练台，从第 1 题开始复刷${draftNote}`
+    );
     this.notify();
     return resolved.length;
   }

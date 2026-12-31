@@ -246,25 +246,25 @@ const MockReportDetailPanel: React.FC<{
         <div className="cd-mock-report-kpis">
           <div className="cd-mock-kpi">
             <span className="cd-muted-xs">总均分</span>
-            <strong className="cd-mock-kpi-val">
+            <strong className="cd-mock-kpi-val cd-tabular">
               {report.gradedCount > 0 ? report.avgScore : "—"}
               <small>/10</small>
             </strong>
           </div>
           <div className="cd-mock-kpi">
             <span className="cd-muted-xs">过关判定</span>
-            <strong className="cd-mock-kpi-val">{report.verdictLabel}</strong>
+            <strong className="cd-mock-kpi-val cd-tabular">{report.verdictLabel}</strong>
           </div>
           <div className="cd-mock-kpi">
             <span className="cd-muted-xs">出分 / 总题</span>
-            <strong className="cd-mock-kpi-val">
+            <strong className="cd-mock-kpi-val cd-tabular">
               {report.gradedCount}/{report.totalQuestions}
             </strong>
           </div>
           <div className="cd-mock-kpi">
             <span className="cd-muted-xs">高危短板（≤5）</span>
             <strong
-              className={`cd-mock-kpi-val ${
+              className={`cd-mock-kpi-val cd-tabular ${
                 report.weaknesses.length > 0 ? "cd-color-red" : "cd-color-green"
               }`}
             >
@@ -727,10 +727,13 @@ export const MockInterviewTab: React.FC<{
                   </span>
                 </div>
               )}
-              {slot.status === "error" && slot.errorMessage && (
-                <div className="cd-callout cd-callout--red">
+              {slot.status === "error" && (
+                <div className="cd-callout cd-callout--red" role="alert">
                   <div className="cd-callout-title">
-                    <AlertCircle size={14} /> 批改失败：{slot.errorMessage}
+                    <AlertCircle size={14} />{" "}
+                    {slot.errorMessage?.trim()
+                      ? `批改失败：${slot.errorMessage.trim()}`
+                      : "批改遇到未知错误，请重试或切换评分通道"}
                   </div>
                 </div>
               )}

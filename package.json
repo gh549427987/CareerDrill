@@ -9,7 +9,7 @@
     "preview": "node preview/serve.mjs",
     "dev": "node esbuild.config.mjs --watch",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/core.test.mjs tests/stage0-adversarial.test.mjs tests/stage1.test.mjs tests/stage1-adversarial.test.mjs tests/stage2.test.mjs tests/stage2-adversarial.test.mjs tests/stage3.test.mjs tests/stage3-adversarial.test.mjs tests/stage4.test.mjs tests/stage4-adversarial.test.mjs tests/stage5-perf.test.mjs tests/stage5-adversarial.test.mjs tests/stage6.test.mjs tests/stage6-adversarial.test.mjs",
+    "test": "node --test tests/core.test.mjs tests/stage0-adversarial.test.mjs tests/stage1.test.mjs tests/stage1-adversarial.test.mjs tests/stage2.test.mjs tests/stage2-adversarial.test.mjs tests/stage3.test.mjs tests/stage3-adversarial.test.mjs tests/stage4.test.mjs tests/stage4-adversarial.test.mjs tests/stage5-perf.test.mjs tests/stage5-adversarial.test.mjs tests/stage6.test.mjs tests/stage6-adversarial.test.mjs tests/stage7.test.mjs tests/stage7-adversarial.test.mjs",
     "test:e2e": "node tests/e2e/preview.e2e.mjs",
     "deploy": "node scripts/deploy-obsidian.mjs",
     "rollback:v3": "node scripts/rollback-v3.mjs"

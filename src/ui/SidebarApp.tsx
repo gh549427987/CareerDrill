@@ -382,10 +382,25 @@ export const SidebarApp: React.FC<{
               <span>后台批改中，可先切下一题</span>
             </div>
           )}
-          {slot.status === "error" && slot.errorMessage && (
-            <div className="cd-callout cd-callout--red" role="alert">
-              <div className="cd-callout-title">
-                <AlertCircle size={14} /> 上次批改失败：{slot.errorMessage}
+          {slot.status === "error" && (
+            <div className="cd-callout cd-callout--red cd-sb-error-banner" role="alert">
+              <div className="cd-row-between cd-wrap cd-gap-xs">
+                <div className="cd-callout-title">
+                  <AlertCircle size={14} />{" "}
+                  {slot.errorMessage?.trim()
+                    ? `上次批改失败：${slot.errorMessage.trim()}`
+                    : "批改遇到未知错误，请重试或切换评分通道"}
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={`切换评分通道为 ${isAgy ? "API" : "AGY CLI"}`}
+                  onClick={() => ctrl.toggleEngine()}
+                >
+                  {isAgy ? <Globe size={12} /> : <Zap size={12} />}
+                  切换评分通道
+                </Button>
               </div>
             </div>
           )}

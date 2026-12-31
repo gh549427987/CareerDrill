@@ -1771,6 +1771,197 @@ async function main() {
     await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.setTheme("light"));
     console.log("[e2e] Stage 6 overflow matrix (Light/Dark x 1440x900 & 1024x768) passed.");
 
+    // =========================================================================
+    // Stage 7 Golden Journeys (008-jd-targeted-prep-and-a11y-closure)
+    // =========================================================================
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.setTheme("light");
+      window.__CAREER_DRILL_PREVIEW__.setMockMode("normal");
+      return window.__CAREER_DRILL_PREVIEW__.resetVault();
+    });
+    await page.waitForTimeout(220);
+
+    // Stage 7 GJ-03a (QA6-01): DailySprintCard buttons preserve native button role inside listitem wrapper
+    await page.getByRole("tab", { name: /刷题工作台/ }).click();
+    await page.getByTestId("daily-sprint-card").waitFor({ timeout: 4000 });
+    const sprintAriaCheck = await page.evaluate(() => {
+      const btns = Array.from(document.querySelectorAll(".cd-sprint-pill"));
+      return btns.map((btn) => ({
+        tag: btn.tagName.toLowerCase(),
+        btnRoleAttr: btn.getAttribute("role"),
+        parentRoleAttr: btn.parentElement?.getAttribute("role")
+      }));
+    });
+    assert.equal(sprintAriaCheck.length, 4, `Expected 4 sprint pill buttons, got ${sprintAriaCheck.length}`);
+    for (const row of sprintAriaCheck) {
+      assert.equal(row.tag, "button");
+      assert.equal(row.btnRoleAttr, null, "Sprint <button> must NOT override its native button role");
+      assert.equal(row.parentRoleAttr, "listitem", "Sprint <button> must sit inside role='listitem'");
+    }
+    console.log("[e2e] Stage 7 QA6-01 (DailySprintCard native button ARIA role inside listitem) passed.");
+
+    // Stage 7 GJ-03b (QA6-03): MockInterviewTab report detail KPIs have tabular-nums
+    await page.getByRole("tab", { name: /模拟面试/ }).click();
+    await page.waitForTimeout(180);
+    await page.locator(".cd-mock-start-btn").first().click();
+    await page.waitForTimeout(180);
+    await page.locator("textarea.cd-textarea--lg").first().fill("随便说一下。");
+    await page.getByRole("button", { name: /提交并下一题/ }).click();
+    await page.waitForTimeout(180);
+    await page.getByRole("button", { name: /提前交卷/ }).click();
+    await page.locator(".cd-mock-report-detail").first().waitFor({ timeout: 8000 });
+    const mockKpiCheck = await page.evaluate(() => {
+      const els = Array.from(document.querySelectorAll(".cd-mock-report-kpis .cd-mock-kpi-val"));
+      return els.map((el) => ({
+        hasClass: el.classList.contains("cd-tabular"),
+        fvn: getComputedStyle(el).fontVariantNumeric
+      }));
+    });
+    assert.equal(mockKpiCheck.length, 4, `Expected 4 mock KPI vals, got ${mockKpiCheck.length}`);
+    for (const k of mockKpiCheck) {
+      assert.equal(k.hasClass, true, "Expected cd-tabular class on .cd-mock-kpi-val");
+      assert.ok(k.fvn.includes("tabular-nums"), `Expected tabular-nums computed style, got "${k.fvn}"`);
+    }
+    console.log("[e2e] Stage 7 QA6-03 (Mock KPI tabular-nums) passed.");
+
+    // Stage 7 GJ-03c (QA6-04): SidebarApp empty errorMessage fallback + quick toggleEngine button preserving draft
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.setEngineMode("llm-api");
+      window.__CAREER_DRILL_PREVIEW__.setViewMode("sidebar");
+    });
+    await page.getByTestId("sidebar-app").waitFor({ timeout: 3000 });
+    const sbDraft = "keep sidebar draft on engine toggle";
+    await page.getByLabel("右侧精练快栏作答输入框").fill(sbDraft);
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.forceCurrentSlotError(""));
+    await page.waitForTimeout(150);
+    const sbErrBanner = page.locator(".cd-sb-error-banner[role='alert']");
+    await sbErrBanner.waitFor({ timeout: 3000 });
+    const sbErrText = await sbErrBanner.innerText();
+    assert.ok(
+      sbErrText.includes("批改遇到未知错误，请重试或切换评分通道"),
+      `Expected fallback error copy, got: ${sbErrText}`
+    );
+    await sbErrBanner.getByRole("button", { name: /切换评分通道/ }).click();
+    await page.waitForTimeout(150);
+    assert.equal(
+      await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.getEngineMode()),
+      "agy-cli",
+      "Expected quick toggleEngine button to flip engine mode"
+    );
+    assert.equal(
+      await page.getByLabel("右侧精练快栏作答输入框").inputValue(),
+      sbDraft,
+      "Switching engine channel must preserve sidebar draft"
+    );
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.setEngineMode("llm-api");
+      window.__CAREER_DRILL_PREVIEW__.setViewMode("workspace");
+    });
+    await page.getByRole("tab", { name: /刷题工作台/ }).waitFor({ timeout: 4000 });
+    console.log("[e2e] Stage 7 QA6-04 (SidebarApp empty error fallback & quick toggleEngine) passed.");
+
+    // Stage 7 GJ-01: Track B preset -> JD pack -> draft-safe load into Studio
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-001"));
+    await page.waitForTimeout(120);
+    await page.getByRole("tab", { name: /题库总览/ }).click();
+    await page.getByTestId("jd-prep-panel").waitFor({ timeout: 4000 });
+    await page.getByTestId("jd-prep-panel").getByRole("button", { name: /Track B · XR \/ AI 眼镜测开/ }).click();
+    await page.waitForTimeout(260);
+    await page.getByTestId("jd-track-pill-Track B").waitFor({ timeout: 3000 });
+    const jdQCountB = await page.locator('[data-testid="jd-question-list"] .cd-jd-q-item').count();
+    assert.ok(jdQCountB >= 1 && jdQCountB <= 8, `Expected 1..8 Track B JD questions, got ${jdQCountB}`);
+    const jdAmmoB = page.locator('[data-testid="jd-ammo-list"] .cd-jd-ammo-item');
+    const jdAmmoBCount = await jdAmmoB.count();
+    assert.ok(jdAmmoBCount >= 1 && jdAmmoBCount <= 3, `Expected 1..3 Track B ammo cards, got ${jdAmmoBCount}`);
+    const jdAmmoBText = await page.getByTestId("jd-ammo-list").innerText();
+    assert.ok(!jdAmmoBText.includes("运营数据中台"), "doNotCite card MUST NOT appear in JD prep ammo list");
+    const jdL2CountB = await page.locator('[data-testid="jd-l2-list"] .cd-jd-l2-item').count();
+    assert.equal(jdL2CountB, 2, `Expected 2 L2 lines, got ${jdL2CountB}`);
+
+    // Seed draft on the FIRST JD question id, then click load into Studio -> draft preserved!
+    const firstJdQid = (await page.locator('[data-testid="jd-question-list"] .cd-jd-q-item .cd-mono.cd-bold').first().innerText()).trim();
+    await page.evaluate((qid) => {
+      window.__CAREER_DRILL_PREVIEW__.jumpToQuestion(qid);
+      window.__CAREER_DRILL_PREVIEW__.setSlotDraftById(qid, "my draft v1");
+    }, firstJdQid);
+    await page.getByTestId("jd-prep-panel").getByRole("button", { name: /一键装入精练台开刷/ }).click();
+    await page.getByTestId("daily-sprint-card").waitFor({ timeout: 4000 });
+    const preservedDraft = await page.evaluate(
+      (qid) => window.__CAREER_DRILL_PREVIEW__.getSlotDraftById(qid),
+      firstJdQid
+    );
+    assert.equal(preservedDraft, "my draft v1", "Overlapping draft MUST be preserved when loading JD pack");
+    // Returning to Bank tab MUST preserve expanded JdPrepPanel & pasted Track B preset
+    await page.getByRole("tab", { name: /题库总览/ }).click();
+    await page.getByTestId("jd-track-pill-Track B").waitFor({ timeout: 3000 });
+    const preservedJdLen = (
+      await page.getByLabel("目标岗位 JD 粘贴区").inputValue()
+    ).length;
+    assert.ok(preservedJdLen > 50, "Pasted JD text MUST persist across tab switches");
+    console.log("[e2e] Stage 7 GJ-01 (Track B JD preset + draft-safe load + tab-switch persistence) passed.");
+
+    // Stage 7 GJ-02: Track D preset -> copy 48h Markdown success & failure feedback + XSS check
+    await page.getByTestId("jd-prep-panel").getByRole("button", { name: /Track D · AI Agent 评测与安全/ }).click();
+    await page.waitForTimeout(240);
+    await page.getByTestId("jd-track-pill-Track D").waitFor({ timeout: 3000 });
+
+    await page.evaluate(() => {
+      window.__JD_CLIPBOARD_LAST__ = null;
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: async (text) => {
+            window.__JD_CLIPBOARD_LAST__ = text;
+          }
+        }
+      });
+    });
+    await page.getByTestId("jd-prep-panel").getByRole("button", { name: /复制 48h 备战清单 Markdown/ }).click();
+    await page.locator('[data-testid="jd-prep-panel"] .cd-copy-feedback.is-ok[role="status"]').waitFor({ timeout: 3000 });
+    const jdCopiedMd = await page.evaluate(() => window.__JD_CLIPBOARD_LAST__);
+    assert.ok(
+      typeof jdCopiedMd === "string" &&
+        jdCopiedMd.includes("type: jd-48h-prep") &&
+        !jdCopiedMd.includes("运营数据中台"),
+      "Expected valid JD 48h prep Markdown without doNotCite cards"
+    );
+
+    // Reject path
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: async () => {
+            throw new Error("clipboard denied");
+          }
+        }
+      });
+      document.execCommand = () => false;
+    });
+    await page.getByTestId("jd-prep-panel").getByRole("button", { name: /已复制 48h 清单|复制 48h 备战清单 Markdown/ }).click();
+    await page.locator('[data-testid="jd-prep-panel"] .cd-copy-feedback.is-error[role="alert"]').waitFor({ timeout: 3000 });
+
+    // Light/Dark 1440x900 & 1024x768 overflow check on Bank tab with JdPrepPanel expanded
+    for (const vp of viewports) {
+      await page.setViewportSize(vp);
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate((t) => window.__CAREER_DRILL_PREVIEW__.setTheme(t), theme);
+        await page.waitForTimeout(160);
+        const ov = await page.evaluate(() => ({
+          sw: document.documentElement.scrollWidth,
+          iw: window.innerWidth
+        }));
+        assert.ok(
+          ov.sw <= ov.iw + 1,
+          `Stage 7 Bank+JdPrepPanel overflow at ${vp.width}x${vp.height} ${theme}: ${ov.sw} > ${ov.iw}`
+        );
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.setTheme("light"));
+    console.log("[e2e] Stage 7 GJ-02 (Track D copy resolve/reject & 4-matrix overflow) passed.");
+
     // Final global invariants
     assert.deepEqual(dialogs, [], `Unexpected native dialogs: ${JSON.stringify(dialogs)}`);
     assert.deepEqual(
@@ -1789,7 +1980,7 @@ async function main() {
       `Unexpected pageerror messages: ${JSON.stringify(pageErrors)}`
     );
 
-    console.log("[e2e] ALL Stage 0–6 checks PASSED (0 console.error, 0 pageerror, 0 external requests).");
+    console.log("[e2e] ALL Stage 0–7 checks PASSED (0 console.error, 0 pageerror, 0 external requests).");
   } finally {
     if (browser) {
       await browser.close().catch(() => {});
