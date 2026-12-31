@@ -207,7 +207,7 @@ async function main() {
       { label: /刷题工作台/, mustContain: "我的作答" },
       { label: /模拟面试/, mustContain: "Track B" },
       { label: /作答记录/, mustContain: "Q-001" },
-      { label: /题库总览/, mustContain: "TOP 20 高频题库总览" },
+      { label: /题库总览/, mustContain: "TOP 24 高频题库总览" },
       { label: /数据仪表盘/, mustContain: "" },
       { label: /经验与校准/, mustContain: "KrabAgent" }
     ];
@@ -403,6 +403,250 @@ async function main() {
     );
     console.log("[e2e] GJ-05 reset fixture & spawn() explicit rejection passed.");
 
+    // =========================================================================
+    // Stage 1 Golden Journeys (002-spoken-guides-and-project-ammo)
+    // =========================================================================
+    const roBefore = await page.evaluate(() => {
+      const files = window.__CAREER_DRILL_PREVIEW__.getVaultSnapshot().files;
+      const out = {};
+      for (const [k, v] of Object.entries(files)) {
+        if (
+          k.includes("C-诊断与百题详答/") ||
+          k.includes("03-项目复盘/") ||
+          k.includes("B-项目沉淀/")
+        ) {
+          out[k] = v;
+        }
+      }
+      return out;
+    });
+    assert.ok(
+      Object.keys(roBefore).length >= 9,
+      `Expected >= 9 read-only Stage 1 fixture files, got ${Object.keys(roBefore).length}`
+    );
+
+    // Stage 1 GJ-01: Q-007 blind-first non-spoiler -> red rescue -> post-submit 4 sections + P7 rewrite
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.setTheme("light"));
+    await page.getByRole("tab", { name: /刷题工作台/ }).click();
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-007"));
+    await page.waitForTimeout(200);
+
+    const rescueBanner = page.locator(".cd-rescue-banner").first();
+    await rescueBanner.waitFor({ timeout: 4000 });
+    const rescueText = await rescueBanner.innerText();
+    assert.ok(rescueText.includes("概念硬伤高危"), `Expected critical rescue badge, got: ${rescueText}`);
+
+    // Pre-submit hint must start collapsed and NOT leak full answer
+    const hintBtn = page.getByRole("button", { name: /破题口诀与防踩雷/ });
+    assert.equal(await hintBtn.getAttribute("aria-expanded"), "false");
+    const preSubmitStudioText = await page.locator(".preview-workspace-mount").innerText();
+    assert.ok(
+      !preSubmitStudioText.includes("这 6 个高频状态码直接决定排障第一跳去哪查"),
+      "Pre-submit DOM MUST NOT expose coreConclusion spoiler"
+    );
+    assert.ok(
+      !preSubmitStudioText.includes("排障 6 个码张嘴定界"),
+      "Pre-submit DOM MUST NOT expose p7Rewrite spoiler"
+    );
+
+    await hintBtn.click();
+    await page.waitForTimeout(250);
+    assert.equal(await hintBtn.getAttribute("aria-expanded"), "true");
+    const hintBoxText = await page.locator(".cd-blind-hint-box").innerText();
+    assert.ok(hintBoxText.includes("一句话口诀"), "Expected oneLiner inside blind hint");
+    assert.ok(hintBoxText.includes("高频痛点防线"), "Expected pitfallGuard inside blind hint");
+    assert.ok(
+      hintBoxText.includes("轻量口诀提示（含核心骨架，看过建议重刷纯盲答）"),
+      "Expected honest blind-hint copy"
+    );
+
+    // Submit answer -> unlock 4-section spoken guide + P7 rewrite
+    await page.locator("textarea.cd-textarea--lg").first().fill(
+      "401 未认证，403 无权限，409 冲突，429 限流，502 上游无效响应，504 网关超时。"
+    );
+    await submitCurrentAnswer(page);
+    await page.locator(".cd-guide-card").first().waitFor({ timeout: 8000 });
+    const guideText = await page.locator(".cd-guide-card").first().innerText();
+    for (const sectionTitle of ["核心结论", "实战抓手", "高频追问与接招", "避坑 / 诚实边界", "P7 急救改写话术"]) {
+      assert.ok(guideText.includes(sectionTitle), `Post-submit guide missing "${sectionTitle}"`);
+    }
+    console.log("[e2e] Stage 1 GJ-01 (Q-007 blind-first & post-submit 4-section guide) passed.");
+
+    // Stage 1 GJ-02: Q-087 L2 English buffers pre-submit & L2 blockquote + vocab + Creed post-submit
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-087"));
+    await page.waitForTimeout(200);
+    const l2BufBtn = page.getByRole("button", { name: /外企 L2 开口救命缓冲句/ });
+    assert.equal(await l2BufBtn.getAttribute("aria-expanded"), "false");
+    await l2BufBtn.click();
+    await page.waitForTimeout(220);
+    const l2BufRows = await page.locator(".cd-l2-buffer-item").count();
+    assert.equal(l2BufRows, 5, `Expected 5 L2 survival buffer lines, got ${l2BufRows}`);
+    const preL2Text = await page.locator(".preview-workspace-mount").innerText();
+    assert.ok(
+      !preL2Text.includes("My proudest project is moving a VR game from v45 to v70"),
+      "Pre-submit DOM MUST NOT leak L2 English full answer"
+    );
+
+    await page.locator("textarea.cd-textarea--lg").first().fill(
+      "My proudest project is Creed v70 offline patch, 64-byte patch verified on two PICO headsets."
+    );
+    await submitCurrentAnswer(page);
+    await page.locator(".cd-guide-l2-quote").first().waitFor({ timeout: 8000 });
+    const l2QuoteText = await page.locator(".cd-guide-l2-quote").first().innerText();
+    assert.ok(l2QuoteText.includes("64-byte patch"), "Expected L2 English answer text");
+    const vocabText = await page.locator(".cd-l2-vocab-wrap").first().innerText();
+    assert.ok(vocabText.includes("64-byte patch"), "Expected vocab chip 64-byte patch");
+    const ammoFirst = await page.locator(".cd-ammo-item").first().innerText();
+    assert.ok(ammoFirst.includes("Creed"), "Expected Creed ranked #1 for Q-087");
+    assert.ok(ammoFirst.includes("S 级 · 商业主力/王牌"), "Expected S-tier commercial badge on Creed");
+    console.log("[e2e] Stage 1 GJ-02 (Q-087 L2 buffers, English answer & vocab chips) passed.");
+
+    // Stage 1 FixR1: nonBlindRevealed persists across question/tab switches and stamps attempt
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-001"));
+    await page.waitForTimeout(180);
+    await page.getByRole("button", { name: /急救展开完整详答/ }).click();
+    await page.waitForTimeout(200);
+    await page.getByRole("button", { name: /确认展开（非盲答）/ }).click();
+    await page.waitForTimeout(220);
+    assert.ok(
+      (await page.locator(".cd-guide-card").first().innerText()).includes("非盲答"),
+      "Expected 非盲答 badge after manual reveal"
+    );
+    // Switch away to Bank and back to Studio -> nonBlind state MUST persist!
+    await page.getByRole("tab", { name: /题库总览/ }).click();
+    await page.waitForTimeout(150);
+    await page.getByRole("tab", { name: /刷题工作台/ }).click();
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-001"));
+    await page.waitForTimeout(180);
+    assert.ok(
+      (await page.locator(".cd-guide-card").first().innerText()).includes("非盲答"),
+      "nonBlindRevealed MUST persist across tab switches"
+    );
+    await page.locator("textarea.cd-textarea--lg").first().fill("等价类、边界值、判定表、正交、状态迁移、错误推测。");
+    await submitCurrentAnswer(page);
+    await page.locator(".cd-eval-card").first().waitFor({ timeout: 8000 });
+    assert.ok(
+      (await page.locator(".cd-eval-card").first().innerText()).includes("非盲答"),
+      "Submitted attempt after manual reveal MUST carry 非盲答 badge"
+    );
+    console.log("[e2e] Stage 1 FixR1 (nonBlindRevealed persistence & stamping) passed.");
+
+    // Stage 1 GJ-03: Project Ammo S vs A (commercial vs personal) separation, doNotCite & 待核实 badge
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-053"));
+    await page.waitForTimeout(200);
+    const ammoPanel = page.getByTestId("project-ammo-panel");
+    const ammoPanelText = await ammoPanel.innerText();
+    assert.ok(!ammoPanelText.includes("项目沉淀总账"), "Index file MUST be excluded from project ammo");
+    assert.ok(!ammoPanelText.includes("运营数据中台"), "doNotCite card MUST be excluded from auto-ranking");
+    const ammoItems = ammoPanel.locator(".cd-ammo-item");
+    assert.ok((await ammoItems.count()) >= 3, "Expected Creed (S), BB (A-comm), RayNeo (A-personal) on Q-053");
+    assert.equal(await ammoItems.nth(0).getAttribute("data-ammo-tier"), "S");
+    assert.equal(await ammoItems.nth(0).getAttribute("data-ammo-origin"), "commercial");
+    // Commercial A-tier (勇拳冲锋) must NOT show 个人预研 disclaimer
+    const bbCardText = await ammoItems.nth(1).innerText();
+    assert.equal(await ammoItems.nth(1).getAttribute("data-ammo-origin"), "commercial");
+    assert.ok(bbCardText.includes("A 级 · 商业实战/支撑"), `Expected commercial A-tier label, got: ${bbCardText}`);
+    assert.ok(!bbCardText.includes("非商业交付项目"), "Commercial A-tier card MUST NOT show personal disclaimer");
+    // Personal A-tier (RayNeo) must show personal badge, disclaimer, and 待核实 badge
+    assert.equal(await ammoItems.nth(2).getAttribute("data-ammo-tier"), "A");
+    assert.equal(await ammoItems.nth(2).getAttribute("data-ammo-origin"), "personal-experiment");
+    const rayneoText = await ammoItems.nth(2).innerText();
+    assert.ok(rayneoText.includes("A 级 · 个人预研/实验"), "Expected A-tier personal label on RayNeo");
+    assert.ok(rayneoText.includes("待核实"), "Expected amber 待核实 badge on RayNeo");
+    await ammoItems.nth(2).locator(".cd-ammo-item-head").click();
+    await page.waitForTimeout(220);
+    await ammoItems.nth(2).locator(".cd-ammo-unverified-toggle").click();
+    await page.waitForTimeout(220);
+    const rayneoExpanded = await ammoItems.nth(2).innerText();
+    assert.ok(rayneoExpanded.includes("queqiao-rayneo"), "Expected queqiao-rayneo inside RayNeo unverified details");
+
+    // Browse-all -> verify doNotCite banner on 运营数据中台 & Track D order
+    await ammoPanel.getByRole("button", { name: "浏览全部弹药库" }).click();
+    await page.waitForTimeout(180);
+    const allAmmoText = await ammoPanel.innerText();
+    assert.ok(allAmmoText.includes("运营数据中台"), "doNotCite card should be inspectable in browse-all");
+    assert.ok(allAmmoText.includes("待确认 · 严禁面试引用"), "Uncollapsed doNotCite banner MUST be visible");
+    await ammoPanel.getByRole("button", { name: "Track D" }).click();
+    await page.waitForTimeout(180);
+    const trackDCards = ammoPanel.locator(".cd-ammo-item");
+    assert.ok((await trackDCards.count()) >= 2, "Expected moss and 智能体平台 in Track D filter");
+    assert.equal(await trackDCards.nth(0).getAttribute("data-ammo-tier"), "S");
+    assert.ok((await trackDCards.nth(0).innerText()).includes("moss"));
+    assert.equal(await trackDCards.nth(1).getAttribute("data-ammo-tier"), "A");
+    assert.ok((await trackDCards.nth(1).innerText()).includes("智能体平台"));
+    console.log("[e2e] Stage 1 GJ-03 (S/A/originKind separation, doNotCite banner & 待核实 badges) passed.");
+
+    // Stage 1 GJ-04: Bank filter pills (有急救 / 有 L2) & Light/Dark 1440x900 + 1024x768 overflow
+    await page.getByRole("tab", { name: /题库总览/ }).click();
+    await page.waitForTimeout(200);
+    const bankText = await page.locator(".cd-table").innerText();
+    assert.ok(bankText.includes("详答"), "Expected 详答 micro-badge in Bank table");
+    assert.ok(bankText.includes("急救"), "Expected 急救 micro-badge in Bank table");
+
+    await page.getByRole("button", { name: "有 L2" }).click();
+    await page.waitForTimeout(150);
+    const l2Rows = await page.locator(".cd-table tbody tr").count();
+    assert.ok(l2Rows >= 3 && l2Rows <= 5, `Expected only L2 rows (3-5), got ${l2Rows}`);
+
+    await page.getByRole("button", { name: "有急救" }).click();
+    await page.waitForTimeout(150);
+    const rescueRows = await page.locator(".cd-table tbody tr").count();
+    assert.ok(rescueRows >= 5 && rescueRows <= 12, `Expected rescue rows (5-12), got ${rescueRows}`);
+
+    // Overflow matrix on Bank & Studio (Light/Dark x 1440x900 / 1024x768)
+    for (const vp of viewports) {
+      await page.setViewportSize(vp);
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate((t) => window.__CAREER_DRILL_PREVIEW__.setTheme(t), theme);
+        await page.waitForTimeout(160);
+        const ovBank = await page.evaluate(() => ({
+          sw: document.documentElement.scrollWidth,
+          iw: window.innerWidth
+        }));
+        assert.ok(ovBank.sw <= ovBank.iw + 1, `Bank overflow at ${vp.width}x${vp.height} ${theme}: ${ovBank.sw} > ${ovBank.iw}`);
+      }
+    }
+    await page.getByRole("tab", { name: /刷题工作台/ }).click();
+    for (const vp of viewports) {
+      await page.setViewportSize(vp);
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate((t) => window.__CAREER_DRILL_PREVIEW__.setTheme(t), theme);
+        await page.waitForTimeout(160);
+        const ovStudio = await page.evaluate(() => ({
+          sw: document.documentElement.scrollWidth,
+          iw: window.innerWidth
+        }));
+        assert.ok(ovStudio.sw <= ovStudio.iw + 1, `Studio overflow at ${vp.width}x${vp.height} ${theme}: ${ovStudio.sw} > ${ovStudio.iw}`);
+      }
+    }
+    console.log("[e2e] Stage 1 GJ-04 (Bank pills/badges & Light/Dark overflow matrix) passed.");
+
+    // Stage 1 DDT-13: Strict read-only immutability on FixtureVault spoken guides & project reviews
+    const roAfter = await page.evaluate(() => {
+      const files = window.__CAREER_DRILL_PREVIEW__.getVaultSnapshot().files;
+      const out = {};
+      for (const [k, v] of Object.entries(files)) {
+        if (
+          k.includes("C-诊断与百题详答/") ||
+          k.includes("03-项目复盘/") ||
+          k.includes("B-项目沉淀/")
+        ) {
+          out[k] = v;
+        }
+      }
+      return out;
+    });
+    assert.deepEqual(
+      Object.keys(roAfter).sort(),
+      Object.keys(roBefore).sort(),
+      "Read-only folder file list MUST NOT change"
+    );
+    for (const [k, beforeVal] of Object.entries(roBefore)) {
+      assert.equal(roAfter[k], beforeVal, `Read-only file was mutated: ${k}`);
+    }
+    console.log("[e2e] Stage 1 DDT-13 (Vault read-only immutability) passed.");
+
     // Final global invariants
     assert.deepEqual(dialogs, [], `Unexpected native dialogs: ${JSON.stringify(dialogs)}`);
     assert.deepEqual(
@@ -421,7 +665,7 @@ async function main() {
       `Unexpected pageerror messages: ${JSON.stringify(pageErrors)}`
     );
 
-    console.log("[e2e] ALL Stage 0 checks PASSED (0 console.error, 0 pageerror, 0 external requests).");
+    console.log("[e2e] ALL Stage 0 + Stage 1 checks PASSED (0 console.error, 0 pageerror, 0 external requests).");
   } finally {
     if (browser) {
       await browser.close().catch(() => {});

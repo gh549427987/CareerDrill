@@ -2,7 +2,7 @@ import { App, Notice, PluginSettingTab, Setting } from "obsidian";
 import * as path from "path";
 import { detectAgyCliPath, runEvaluation } from "./engine";
 import type CareerDrillPlugin from "./main";
-import type { AgyEffort, ApiFormat, EngineMode } from "./types";
+import { DEFAULT_SETTINGS, type AgyEffort, type ApiFormat, type EngineMode } from "./types";
 
 export class CareerDrillSettingTab extends PluginSettingTab {
   plugin: CareerDrillPlugin;
@@ -272,6 +272,82 @@ export class CareerDrillSettingTab extends PluginSettingTab {
           .onChange(async (val) => {
             this.plugin.settings.autoWriteDailyLog = val;
             await this.plugin.saveSettings();
+          })
+      );
+
+    containerEl.createEl("h3", { text: "📚 口语详答与项目弹药库（只读）" });
+
+    new Setting(containerEl)
+      .setName("口语详答与诊断目录（100% 只读）")
+      .setDesc(
+        "扫描 00-诊断手册与 01–07 详答 Markdown。以上目录 100% 只读访问，插件绝不向其中写入任何文件。"
+      )
+      .addText((text) =>
+        text
+          .setValue(this.plugin.settings.spokenGuideFolder)
+          .onChange(async (val) => {
+            this.plugin.settings.spokenGuideFolder = val.trim();
+            await this.plugin.saveSettings();
+          })
+      )
+      .addButton((btn) =>
+        btn.setButtonText("重置默认").onClick(async () => {
+          this.plugin.settings.spokenGuideFolder =
+            DEFAULT_SETTINGS.spokenGuideFolder;
+          await this.plugin.saveSettings();
+          this.display();
+        })
+      );
+
+    new Setting(containerEl)
+      .setName("项目复盘与弹药库目录（每行一个，100% 只读）")
+      .setDesc(
+        "支持多目录聚合 S/A 级复盘卡（自动排除总账索引与 B 级杂务）。以上目录 100% 只读访问，插件绝不写入。"
+      )
+      .addTextArea((ta) => {
+        ta.inputEl.rows = 3;
+        ta.inputEl.style.width = "100%";
+        ta.setValue(this.plugin.settings.projectReviewFolders.join("\n")).onChange(
+          async (val) => {
+            this.plugin.settings.projectReviewFolders = val
+              .split(/\r?\n/)
+              .map((line) => line.replace(/\\/g, "/").trim())
+              .filter(Boolean);
+            await this.plugin.saveSettings();
+          }
+        );
+      })
+      .addButton((btn) =>
+        btn.setButtonText("重置默认").onClick(async () => {
+          this.plugin.settings.projectReviewFolders = [
+            ...DEFAULT_SETTINGS.projectReviewFolders
+          ];
+          await this.plugin.saveSettings();
+          this.display();
+        })
+      );
+
+    new Setting(containerEl)
+      .setName("重新加载只读资料")
+      .setDesc("立即重扫口语详答、诊断手册与项目弹药库（绝不修改源文件）。")
+      .addButton((btn) =>
+        btn
+          .setButtonText("重新加载只读资料")
+          .setCta()
+          .onClick(async () => {
+            btn.setDisabled(true);
+            btn.setButtonText("加载中...");
+            try {
+              const summary = await this.plugin.reloadReadOnlyKnowledge();
+              this.plugin.controller.notify();
+              new Notice(
+                `已重载：详答 ${summary.guides} 题 · 诊断 ${summary.diagnostics} 题 · 项目弹药 S:${summary.sCards} / A:${summary.aCards}（警告 ${summary.warnings}）`,
+                5000
+              );
+            } finally {
+              btn.setDisabled(false);
+              btn.setButtonText("重新加载只读资料");
+            }
           })
       );
   }

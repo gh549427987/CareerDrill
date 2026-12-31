@@ -8,61 +8,66 @@ import {
 export const PREVIEW_BANK_PATH = DEFAULT_SETTINGS.questionBankPath;
 export const PREVIEW_DATA_FOLDER = DEFAULT_SETTINGS.dataFolder;
 export const PREVIEW_FACT_POOL_PATH = DEFAULT_SETTINGS.factPoolPath;
+export const PREVIEW_SPOKEN_GUIDE_FOLDER = DEFAULT_SETTINGS.spokenGuideFolder;
+export const PREVIEW_PROJECT_REVIEW_FOLDERS = DEFAULT_SETTINGS.projectReviewFolders;
 export const PREVIEW_VAULT_BASE = "/preview-vault";
 
+/**
+ * 24-question offline fixture aligned with real 00-高频面试刷题总表.md IDs & stems.
+ * Strictly read-only in-memory sandbox data; never touches real Obsidian Vault.
+ */
 export const FIXTURE_QUESTION_BANK_MD = `# 高频面试刷题总表（Preview 离线夹具 · 只读）
 
 > 仅用于独立浏览器预览沙盒 \`preview/\`，绝不指向或修改真实 Obsidian \`职业OS/\` 目录。
 
-## 通用基础与质量工程（\`Q-001\`–\`Q-005\`）
+## 一、测试基础与一面 30 秒快答（\`Q-001\`–\`Q-012\`）
 
 | ID | 赛道 | 难度 | 面试高频题 | 核心得分锚点（盲答后再看） | 详答直达 |
 | --- | --- | --- | --- | --- | --- |
-| \`Q-001\` | 通用基础 | P5 | 给一个登录表单（手机号/邮箱 + 密码 + 验证码）设计测试用例，你会怎么分层覆盖？ | 先给分层结论（功能/等价类边界值/状态迁移/安全/弱网兼容/可测性），别只说“手动点”或“有边界值分析”。 | [[09-真实面试回答指南/口语详答-通用基础#Q-001\\|查看详答]] |
-| \`Q-002\` | 通用基础 | P5 | 黑盒、白盒与灰盒测试在什么阶段用？你平时怎么做组合？ | 结合 CI 单测/接口契约/UI 冒烟金字塔说明投入产出比与风险覆盖，不要背教材定义。 | [[09-真实面试回答指南/口语详答-通用基础#Q-002\\|查看详答]] |
-| \`Q-003\` | 通用基础 | P5 | HTTP 401、403、404、429、502/504 在接口测试与排障中分别怎么定位？ | 区分认证 vs 鉴权、限流退避与网关超时，并能落地到抓包与日志追踪。 | [[09-真实面试回答指南/口语详答-通用基础#Q-003\\|查看详答]] |
-| \`Q-004\` | 通用基础 | P5 | 发现一个偶现线上 Crash（复现率 < 5%），怎么从零推进到根因闭环？ | 保现场→查堆栈/版本差异→二分缩小变量→补监控埋点与回归护栏。 | [[09-真实面试回答指南/口语详答-通用基础#Q-004\\|查看详答]] |
-| \`Q-005\` | 通用基础 | P5 | 自动化测试脚本经常 Flaky（时过时挂），你有一套什么治理机制？ | 隔离数据与时间依赖、显式等待替代 sleep、重试分级与 Quarantined 池治理。 | [[09-真实面试回答指南/口语详答-通用基础#Q-005\\|查看详答]] |
+| \`Q-001\` | 通用基础 | P5 | 黑盒测试常用用例设计方法有哪些？各自适用什么场景？ | 等价类（降冗余）、边界值（抓临界）、判定表/因果图（多条件组合）、正交实验（多因子少用例）、状态迁移（订单/房间流转）、错误推测 | [[QA全流程与避坑指南]] |
+| \`Q-002\` | 通用基础 | P5 | 解释测试金字塔以及为什么 UI 自动化不能取代接口/单测？ | 底宽顶窄：单测→集成/API→E2E UI；UI 脆、慢、定位成本高，只保核心主干，组合逻辑全下沉接口层 | [[01-质量工程体系与测试左移右移]] |
+| \`Q-003\` | 通用基础 | P5 | 冒烟测试、回归测试、探索性测试的边界与时机？ | 冒烟是提测准入门禁（阻断脏包）；回归保改动不破坏旧功能（按变动格子+大版本全量）；探索性靠经验抓清单外深坑 | [[QA全流程与避坑指南]] |
+| \`Q-004\` | 通用基础 | P5 | 一条高质量缺陷单必须包含哪些字段？严重度与优先级怎么区分？ | 标题+环境/版本+前置+复现步骤+实际/期望+证据（日志/录屏/原版对比）；严重度看技术危害，优先级看业务修复紧急度 | [[面试-项目追问高频题]] |
+| \`Q-005\` | 通用基础 | P5 | Cookie、Session、Token、JWT、OAuth2 核心区别？ | Cookie 存端随请求带；Session 存服务端占内存；JWT 无状态自包含签名（难主动吊销）；OAuth2 是第三方授权协议非认证本身 | [[10-安全测试专项与OWASP高频实战]] |
+| \`Q-006\` | 通用基础 | P5 | 浏览器输入 URL 到页面渲染完经历了哪几步？ | DNS 解析→TCP 三次握手（+TLS）→发 HTTP 请求→服务端处理响应→浏览器解析 DOM/CSSOM/JS→布局绘制渲染 | [[02-计算机网络与分布式系统深度八股]] |
+| \`Q-007\` | 通用基础 | P5 | HTTP 常见状态码：401 vs 403、409、429、502 vs 504？ | 401 未认证、403 已认证无权限、409 冲突/幂等信号、429 限流、502 上游无效响应、504 上游网关超时 | [[面试-技术八股测开]] |
+| \`Q-008\` | 通用基础 | P5 | GET/POST/PUT/DELETE 哪些是幂等的？怎么测真幂等？ | GET/PUT/DELETE 语义幂等、POST 默认非幂等；同键重放只生效 1 次、换键再发生效、Barrier 并发仅 1 成功并回查库 | [[面试-技术八股测开]] |
+| \`Q-009\` | 通用基础 | P5 | 进程、线程、协程区别？死锁产生的四个必要条件？ | 进程资源隔离、线程共享内存轻量、协程用户态切换；死锁=互斥+占有且等待+不可剥夺+循环等待（破任一即可） | [[02-计算机网络与分布式系统深度八股]] |
+| \`Q-010\` | 通用基础 | P5 | Python 可变/不可变类型、copy vs deepcopy、默认参数陷阱？ | list/dict/set 可变，str/tuple 不可变；嵌套造数必须 deepcopy；函数默认参数禁写 []/{}（仅求值一次） | [[面试-技术八股测开]] |
+| \`Q-011\` | 通用基础 | P5 | Python 装饰器、生成器、__new__ vs __init__、GIL 影响？ | 装饰器记得 functools.wraps；yield 惰性处理大日志；__new__ 建实例；GIL 下 IO 密集用线程、CPU 密集用进程 | [[面试-技术八股测开]] |
+| \`Q-012\` | 通用基础 | P5 | SQL WHERE vs HAVING、LEFT JOIN 找差集、索引失效 4 大诱因？ | WHERE 过滤行、HAVING 过滤组；LEFT JOIN ... IS NULL 找孤儿；失效=函数运算/隐式转换/%prefix/违背最左前缀 | [[面试-技术八股测开]] |
 
-## 测试体系与场景决策（\`Q-006\`–\`Q-012\`）
-
-| ID | 赛道 | 难度 | 面试高频题 | 核心得分锚点（盲答后再看） | 详答直达 |
-| --- | --- | --- | --- | --- | --- |
-| \`Q-006\` | 场景决策 | P6 | 上线前 2 小时发现一个 P1 边缘 Bug，开发说“来不及改了先发”，你怎么判断并推动决策？ | 结论先行（发/不发/灰度条件），用影响面×概率×回滚成本量化，不能把发版判断权甩给开发或产品。 | [[09-真实面试回答指南/口语详答-场景决策#Q-006\\|查看详答]] |
-| \`Q-012\` | 场景决策 | P6 | 接手一个几乎零自动化的老项目，90 天内你怎么制定质量工程落地路线？ | 前 30 天止血与发布基线，中 30 天高频核心冒烟，后 30 天指标看板与门禁固化。 | [[09-真实面试回答指南/口语详答-场景决策#Q-012\\|查看详答]] |
-
-## Track B · XR / 智能硬件与底层排障（\`Q-024\`–\`Q-055\`）
-
-| ID | 赛道 | 难度 | 面试高频题 | 核心得分锚点（盲答后再看） | 详答直达 |
-| --- | --- | --- | --- | --- | --- |
-| \`Q-024\` | Track B | P6 | AI 眼镜 / XR 头显做 OTA 固件升级，怎么设计防变砖与弱网中断测试方案？ | 电量阈值、断点续传、A/B 双分区回滚、蓝牙/Wi-Fi 切换中断与版本跨度矩阵。 | [[09-真实面试回答指南/口语详答-TrackB#Q-024\\|查看详答]] |
-| \`Q-053\` | Track B | P7 | 讲一个你在闭源 SDK / 零源码环境下定位并推进修复复杂兼容性问题的真实案例。 | Creed v45→v70：零源码定位→libUE4.so 64B 补丁 + DEX + UMG→双 PICO 真机验收。 | [[03-项目复盘/Creed-v70-闭源SDK排障#Q-053\\|查看详答]] |
-| \`Q-054\` | Track B | P6 | 做客户端性能采集时，如何识别并排除工具自身造成的“观察者效应”？ | 勇拳冲锋：对比关闭 logcat + MetricTool 前后，量化工具自身虚增 200–300 MB 内存开销。 | [[03-项目复盘/勇拳冲锋-观察者效应#Q-054\\|查看详答]] |
-| \`Q-055\` | Track B | P6 | 边缘节点 Ping 延迟已经降下来了，但玩家进大厅依然卡顿，怎么向团队解释并定位？ | 驼崽派对：广州 PoP Ping 258→30ms 但大厅仍 250ms；严禁把边缘 ICMP 延迟当端到端游戏延迟。 | [[03-项目复盘/驼崽派对-网络定界#Q-055\\|查看详答]] |
-
-## Track D · AI Agent 评测与安全（\`Q-028\`–\`Q-073\`）
+## 二、经典现场测试用例设计（\`Q-024\`–\`Q-029\`）
 
 | ID | 赛道 | 难度 | 面试高频题 | 核心得分锚点（盲答后再看） | 详答直达 |
 | --- | --- | --- | --- | --- | --- |
-| \`Q-028\` | Track D | P6 | 给一个 Text-to-SQL Agent 设计离线与线上评测方案，怎么避免只看字符串相等？ | 执行结果等价性、Schema 幻觉、越权/注入防线、多轮澄清率与延迟成本。 | [[09-真实面试回答指南/口语详答-TrackD#Q-028\\|查看详答]] |
-| \`Q-029\` | Track D | P6 | 多步工具调用 Agent 准备上生产，你会在 CI/CD 里卡哪几道发布门禁？ | pass^k 稳定性、关键工具参数 Schema 合法率、Prompt 注入红线与预算熔断。 | [[09-真实面试回答指南/口语详答-TrackD#Q-029\\|查看详答]] |
-| \`Q-070\` | Track D | P7 | 你做过的 AI 安全评测里，发现最棘手的风险是什么？最后怎么在架构上收敛的？ | moss 项目 37/38 安全评测结论，明确风险面并推动摘除直连 MCP 收敛攻击路径。 | [[03-项目复盘/moss-安全评测#Q-070\\|查看详答]] |
-| \`Q-072\` | Track D | P7 | LLM-as-a-Judge 容易出现位置偏差和脑补幻觉，你在真实评测管线里怎么约束可追溯性？ | KrabAgent 证据短编号机制，要求判分引证可回溯原始响应，人工复核抽样对齐。 | [[03-项目复盘/KrabAgent-评测基准#Q-072\\|查看详答]] |
-| \`Q-073\` | Track D | P7 | 多模型跨场景评测如何兼顾预算上限与高完成率？给出一组可验证数据。 | KrabAgent：5 款游戏跨模型基准 110/110 零失败、434/434 HTTP 200、成本 $11.42 封顶 $14.54。 | [[03-项目复盘/KrabAgent-评测基准#Q-073\\|查看详答]] |
+| \`Q-024\` | Track B | P6 | 现场设计：AI 眼镜 / 蓝牙耳机配对、续航与 OTA 防变砖？ | BLE 回连/共存、FA/WER 唤醒率、温控降频曲线；OTA 低电量拦截/中途断电断网/签名校验/AB 分区回滚不丢数据 | [[面试-经典测试用例设计高频题#Q-024\\|用例设计 Q-024]] |
+| \`Q-028\` | Track D | P6 | 现场设计：Text-to-SQL 企业数据 Agent 测试与安全防线？ | 卡片路由与口径对账、禁信模型身份传参（403）、只读 SQL 词法硬拦截、confirm_id 人工确认、19 位 ID 字符串保护与注入红队 | [[面试-经典测试用例设计高频题#Q-028\\|用例设计 Q-028]] |
+| \`Q-029\` | Track D | P7 | 现场设计：多步协作 AI Agent 评测与防幻觉门禁？ | 单测→FixtureTransport 零 Token 集成→Golden 集→人工；短编号锚定+防空壳排序、max_steps/预算上限、跨模型基准 | [[面试-经典测试用例设计高频题#Q-029\\|用例设计 Q-029]] |
 
-## 性能 / 稳定性与联机网络（\`Q-041\`）
+## 四、Track B · XR / Android 底层 / 智能硬件与座舱（\`Q-053\`–\`Q-055\`）
 
 | ID | 赛道 | 难度 | 面试高频题 | 核心得分锚点（盲答后再看） | 详答直达 |
 | --- | --- | --- | --- | --- | --- |
-| \`Q-041\` | Track C | P6 | 压测时 P99 突然抖动，但平均 RT 和 CPU 都不高，你按什么顺序排查？ | GC/锁竞争/连接池排队/下游毛刺/观察者自身瓶颈，先看分位分布与 Trace 关键路径墙钟时间。 | [[09-真实面试回答指南/口语详答-性能网络#Q-041\\|查看详答]] |
+| \`Q-053\` | Track B | P7 | 【王牌】无源码怎么定位闭源三方 SDK 故障？（Creed v70） | 日志+抓包分层隔离 Java/DEX/Native/云端鉴权 → libUE4.so（实测 64B 补丁）+ DEX + UMG → 双 Android 版本真机验收 | [[项目复盘-Creed单机化修复]] |
+| \`Q-054\` | Track B | P6 | 【新弹药】一体机 12 局内存涨 1GB+，怎么剥离工具观察者效应？ | 控制变量关闭 logcat + MetricTool 复测（量化虚增 200–300 MB）+ 排除首次冷启虚高（~200 MB），证伪单一归因 | [[项目复盘-勇拳冲锋性能与线下赛保障]] |
+| \`Q-055\` | Track B | P6 | 【新弹药】为什么边缘加速后 Ping 258→30ms，游戏大厅仍 250ms？ | 就近广州 PoP 消除入口 10% 丢包并恢复 Meta 登录，但回源海外物理距离未变；禁把边缘 ICMP RTT 当端到端延迟 | [[项目复盘-驼崽派对全流程QA]] |
 
-## 外企英文 L2 与行为面（\`Q-086\`–\`Q-090\`）
+## 五、Track D · AI 大模型与 Agent 评测工程（\`Q-070\`–\`Q-073\`）
 
 | ID | 赛道 | 难度 | 面试高频题 | 核心得分锚点（盲答后再看） | 详答直达 |
 | --- | --- | --- | --- | --- | --- |
-| \`Q-086\` | 外企英文 | P6 | Give a 60-second English self-introduction highlighting XR/hardware QA and AI Agent evaluation. | L2 短句：7 years SDET, Track B XR/device troubleshooting, Track D AI Agent safety & eval, calm clear pacing. | [[09-真实面试回答指南/口语详答-L2英文#Q-086\\|查看详答]] |
-| \`Q-087\` | 外企英文 | P6 | Tell me about a tough debugging story with limited source code access (Creed v70). | STAR 短句：no source code, located libUE4.so issue, 64B patch + DEX + UMG, verified on two PICO devices. | [[09-真实面试回答指南/口语详答-L2英文#Q-087\\|查看详答]] |
-| \`Q-090\` | 外企英文 | P6 | How do you prioritize testing under a tight release deadline? | 先风险排序，核心路径与回滚预案优先，用数据给 Go/No-Go 建议，英文保持短句直接。 | [[09-真实面试回答指南/口语详答-L2英文#Q-090\\|查看详答]] |
+| \`Q-070\` | Track D | P7 | 【王牌】moss 为什么物理摘除直连 MCP 并做四层代码收敛？ | 仅靠 SOUL 挡不住篡改事故；摘 MCP 走确认单（TTL 600s）、修 toolsets 死配置、开 skills.write_approval、设 HERMES_WRITE_SAFE_ROOT + Hash 巡检 | [[项目复盘-企业数据Agent(moss)]] |
+| \`Q-072\` | Track D | P7 | 【王牌】KrabAgent 的“证据短编号”怎么把防幻觉变确定性断言？ | 预编 M/R/E/D/K 短编号，硬校验存在性/跨产品隔离/来源性质/逐字子串，修掉“最少错误选中空壳 JSON”排序坑 | [[项目复盘-KrabAgent]] |
+| \`Q-073\` | Track D | P7 | 【新弹药】KrabAgent 5 款游戏跨模型实盘基准关键结论与边界？ | 零降级 Paid Gemini 110/110 零失败、434/434 首次 HTTP 200、$11.42（封顶 $14.54）；诚实声明属单次横评非 pass^k CI | [[项目复盘-KrabAgent]] |
+
+## 七、广佛外企高频 Behavioral & 英文快答（\`Q-086\`–\`Q-090\`）
+
+| ID | 赛道 | 难度 | 面试高频题 | 核心得分锚点（盲答后再看） | 详答直达 |
+| --- | --- | --- | --- | --- | --- |
+| \`Q-086\` | 外企英文 | P5 | 60s English Self-Introduction (Track B + D) | 7y QA/SDET → 30+ VR & Creed offline patch → 2 AI Agent safety/eval systems → Guangzhou/Foshan role fit | [[面试-外企英文高频与行为面题库#Q-086\\|英文 Q-086]] |
+| \`Q-087\` | 外企英文 | P6 | Walk me through your proudest technical project | Creed v70: zero source → ADB/packet trace → 64B libUE4.so + DEX + UMG → 2 PICO devices verified | [[面试-外企英文高频与行为面题库#Q-087\\|英文 Q-087]] |
+| \`Q-090\` | 外企英文 | P6 | Tight deadline — how do you prioritize testing? | State full test impossible → impact×probability (P0 payment/core) → 30-min smoke & API → share skipped-risk list | [[面试-外企英文高频与行为面题库#Q-090\\|英文 Q-090]] |
 `;
 
 function daysAgoIso(daysAgo: number, hour: number, minute: number): string {
@@ -84,23 +89,23 @@ function localDateOffset(daysOffset: number): string {
 export function createFixtureProgressStore(): ProgressStore {
   const todayStr = localDateOffset(0);
   const tomorrowStr = localDateOffset(1);
-  const inTwoDays = localDateOffset(2);
   const inThreeDays = localDateOffset(3);
   const inSevenDays = localDateOffset(7);
 
   // Total DrillAttempt history entries across all items = 20 exact
-  // Q-001: 3 attempts (0, 2, 2) -> avg 1.33, red
-  // Q-002: 4 attempts (4, 5, 5, 5) -> avg 4.75, red
-  // Q-003: 2 attempts (6, 7) -> yellow
-  // Q-004: 1 attempt (3) -> red
-  // Q-024: 1 attempt (6) -> yellow
-  // Q-053: 2 attempts (7, 9 follow-up) -> green
-  // Q-054: 1 attempt (8) -> green
-  // Q-055: 1 attempt (7) -> yellow
-  // Q-070: 2 attempts (8, 9 follow-up) -> green
-  // Q-072: 1 attempt (8) -> green
-  // Q-087: 1 attempt (6) -> yellow
-  // Q-090: 1 attempt (5) -> red
+  // Q-001: 3 (0, 2, 2) -> avg 1.33, red
+  // Q-002: 4 (3, 5, 6, 5) -> avg 4.75, red
+  // Q-003: 1 (6) -> yellow
+  // Q-004: 1 (6) -> yellow
+  // Q-006: 2 (3, 4) -> red
+  // Q-007: 2 (2, 1) -> red
+  // Q-009: 1 (0) -> red
+  // Q-010: 1 (4) -> red
+  // Q-012: 1 (0) -> red
+  // Q-053: 1 (8) -> green
+  // Q-070: 1 (8) -> green
+  // Q-087: 1 (6) -> yellow
+  // Q-090: 1 (5) -> red
   return {
     version: 1,
     updatedAt: daysAgoIso(0, 10, 30),
@@ -112,60 +117,47 @@ export function createFixtureProgressStore(): ProgressStore {
         bestScore: 2,
         lastScore: 2,
         avgScore: 1.33,
-        easeFactor: 1.82,
+        easeFactor: 1.3,
         intervalDays: 1,
         repetitions: 0,
         nextReviewDate: todayStr,
         lastPracticedAt: daysAgoIso(1, 21, 15),
         history: [
           {
-            timestamp: daysAgoIso(6, 20, 10),
+            timestamp: daysAgoIso(4, 20, 10),
             engine: "AGY CLI",
-            userAnswer: "手动点一下登录按钮看看能不能进首页。",
+            userAnswer: "手动点一下。",
             score: 0,
             verdict: "red",
-            durationSec: 8.4,
-            summary: "仅停留于单点手测描述，完全缺少分层框架与异常路径。",
+            durationSec: 15.2,
+            summary: "混淆执行方式与用例设计方法，未报出任何设计方法。",
             hitPoints: [],
-            missingPoints: ["分层测试策略", "等价类与边界值", "验证码与锁号状态迁移", "安全与弱网场景"],
-            redFlags: ["把 7 年资深测开回答说成“手动点一下”"],
-            corrections: [
-              {
-                original: "手动点一下登录按钮看看能不能进首页。",
-                improved: "我会按功能主链路、边界异常、状态迁移、安全与弱网 4 层来拆分登录测试。",
-                reason: "先抛分层框架，立刻拉开资深与初级差距。"
-              }
-            ],
-            idealZh: "**核心结论：登录页我会按 4 层做风险分层覆盖，先保主链路和防刷安全。**\n- **输入与边界**：手机号/邮箱格式、空值、超长、首尾空格与粘贴兼容。\n- **状态迁移**：验证码过期、重发倒计时、错密锁定与跨端踢下线。\n- **安全与弱网**：撞库限流、弱网重试防重复提交与明文密码抓包校验。",
-            idealEn: "**Core takeaway: I test login in four risk layers.**\n- **Inputs**: check valid, invalid, empty, and edge values.\n- **States**: test OTP expiry, lockout, and retry flows.\n- **Security**: verify rate limits and weak network behavior."
+            missingPoints: ["等价类", "边界值", "判定表", "正交实验", "状态迁移", "错误推测"],
+            redFlags: ["用“手动点”回答资深测开题"]
           },
           {
-            timestamp: daysAgoIso(3, 21, 5),
+            timestamp: daysAgoIso(2, 21, 5),
             engine: "AGY CLI",
-            userAnswer: "有边界值分析，还有正常密码和错误密码。",
+            userAnswer: "有边界值分析。",
             score: 2,
             verdict: "red",
-            durationSec: 9.1,
-            summary: "提到了边界值名词，但没有落到具体输入规则、状态流转与安全防刷。",
-            hitPoints: ["提及边界值分析概念"],
-            missingPoints: ["验证码与错密锁定状态迁移", "安全防刷与 SQL/XSS 校验", "弱网重复提交与可测性"],
-            redFlags: ["只抛术语名词未展开具体场景"],
-            idealZh: "**核心结论：先说风险优先级，再用具体场景支撑边界值与状态机。**\n- **功能与边界**：长度边界、特殊字符、国际区号。\n- **安全风控**：短信轰炸限流、暴力破解锁定与 Token 失效。",
-            idealEn: "**Core takeaway: connect test methods to real failure risks.**\n- **Edges**: length limits and special characters.\n- **Protection**: rate limiting and account lockout."
+            durationSec: 15.9,
+            summary: "仅蹦出 1/6 个方法名词，无分类框架。",
+            hitPoints: ["提及边界值"],
+            missingPoints: ["等价类", "判定表", "正交实验", "状态迁移", "错误推测"],
+            redFlags: []
           },
           {
             timestamp: daysAgoIso(1, 21, 15),
             engine: "AGY CLI",
-            userAnswer: "登录表单有等价类和边界值分析，测一下手机号格式、密码长度、验证码对不对，还有手动点一遍兼容。",
+            userAnswer: "有边界值分析，输入长度看临界。",
             score: 2,
             verdict: "red",
-            durationSec: 7.9,
-            summary: "覆盖了基础字段校验，但缺少安全风控、弱网幂等、状态迁移与资深视角取舍。",
-            hitPoints: ["覆盖手机号与密码基础校验", "提及验证码正反例"],
-            missingPoints: ["状态迁移（过期/锁定/踢出）", "接口层并发与防刷安全", "弱网重试幂等"],
-            redFlags: ["保留了“手动点一遍”这种降级表达"],
-            idealZh: "**核心结论：我会把登录测试分层落到 UI、状态机、接口风控与弱网四个面。**\n- **字段与等价类**：手机号/邮箱正则、长度边界与粘贴空格清洗。\n- **状态与安全**：验证码过期/锁定、图形挑战降级与抓包脱敏。\n- **弱网与回归**：断网重连不双发请求，主链路沉淀为稳定冒烟脚本。",
-            idealEn: "**Core takeaway: cover login across UI, state, API security, and network.**\n- **Validation**: format, edge length, and clipboard spaces.\n- **Risk**: OTP limits, lockout, and weak-network retries."
+            durationSec: 16.3,
+            summary: "回答越练越短，仍缺 5 个常用黑盒方法与场景映射。",
+            hitPoints: ["提及边界值临界"],
+            missingPoints: ["等价类", "判定表", "正交实验", "状态迁移", "错误推测"],
+            redFlags: []
           }
         ]
       },
@@ -173,133 +165,71 @@ export function createFixtureProgressStore(): ProgressStore {
         id: "Q-002",
         mastery: "red",
         attemptsCount: 4,
-        bestScore: 5,
+        bestScore: 6,
         lastScore: 5,
         avgScore: 4.75,
-        easeFactor: 1.9,
+        easeFactor: 1.76,
         intervalDays: 1,
         repetitions: 0,
         nextReviewDate: todayStr,
         lastPracticedAt: daysAgoIso(1, 20, 40),
         history: [
           {
-            timestamp: daysAgoIso(6, 19, 0),
+            timestamp: daysAgoIso(5, 19, 0),
             engine: "AGY CLI",
-            userAnswer: "黑盒看需求，白盒看代码，灰盒结合起来测接口。",
-            score: 4,
+            userAnswer: "金字塔不清楚，感觉不是同样的东西。",
+            score: 3,
             verdict: "red",
-            durationSec: 8.2,
-            summary: "概念正确但像教科书背诵，没有结合 CI 阶段与 ROI 分配策略。",
-            hitPoints: ["正确区分黑/白/灰盒基本定义"],
-            missingPoints: ["各阶段投入比例与测试金字塔", "真实项目中的灰盒排障案例"],
-            redFlags: ["停留在定义层，缺少资深工程取舍"]
+            durationSec: 30.9,
+            summary: "缺乏底宽顶窄分层与 UI 慢脆贵论据。",
+            hitPoints: [],
+            missingPoints: ["单测/接口/UI 分层", "慢脆贵 ROI"],
+            redFlags: []
           },
           {
-            timestamp: daysAgoIso(4, 19, 20),
+            timestamp: daysAgoIso(3, 19, 20),
             engine: "AGY CLI",
-            userAnswer: "开发阶段做白盒单测，提测后做接口灰盒，上线前用黑盒走主流程。",
+            userAnswer: "我们不会过度去关注开发的单测，客户端操作肯定从 UI 走。",
             score: 5,
             verdict: "red",
-            durationSec: 9.0,
-            summary: "阶段映射清楚，但未说明何时取舍以及如何用日志/Mock 提升灰盒定位效率。",
-            hitPoints: ["清晰按阶段分配测试类型"],
-            missingPoints: ["成本与缺陷拦截率的量化取舍", "闭源场景下的灰盒替代手段"],
-            redFlags: []
+            durationSec: 24.8,
+            isFollowUp: true,
+            followUpQuestion: "开发写不到 70% 单测怎么办？",
+            summary: "缺质量左移与分层下沉意识。",
+            hitPoints: [],
+            missingPoints: ["CI 增量单测门禁", "菱形模型"],
+            redFlags: ["放弃质量左移"]
           },
           {
             timestamp: daysAgoIso(2, 19, 45),
             engine: "AGY CLI",
-            userAnswer: "平时按金字塔组合，底层白盒单测覆盖算法逻辑，中间灰盒查接口和 DB 状态，上层少量黑盒 UI 冒烟。",
-            score: 5,
-            verdict: "red",
-            durationSec: 8.7,
-            summary: "结构已接近及格线，补充 1 个闭源或高风险变更下调整比例的实战例子即可冲上黄/绿题。",
-            hitPoints: ["引入测试金字塔思路", "灰盒结合 DB 状态断言"],
-            missingPoints: ["缺少具体实战案例佐证", "未提回归维护成本控制"],
+            userAnswer: "底层单测最多，中间接口次之，顶层少量 UI 冒烟。",
+            score: 6,
+            verdict: "yellow",
+            durationSec: 26.2,
+            summary: "主问记住比例，补上“慢脆贵”和增量门禁可上绿题。",
+            hitPoints: ["准确说明底宽顶窄分层"],
+            missingPoints: ["慢脆贵 ROI 论据"],
             redFlags: []
           },
           {
             timestamp: daysAgoIso(1, 20, 40),
             engine: "AGY CLI",
-            userAnswer: "单测白盒兜底逻辑，灰盒看接口返回、缓存和日志状态，黑盒只守核心用户路径以控维护成本。",
+            userAnswer: "50 种优惠券没必要全测，主流程跑一遍 UI。",
             score: 5,
             verdict: "red",
-            durationSec: 7.5,
-            summary: "思路务实，但口述时缺少闭环案例与指标结果，导致仍卡在 5 分边缘。",
-            hitPoints: ["明确控 UI 黑盒比例以降低维护成本", "灰盒覆盖缓存与日志状态"],
-            missingPoints: ["未绑定真实项目例子或收益结论"],
-            redFlags: []
+            durationSec: 28.0,
+            isFollowUp: true,
+            followUpQuestion: "50 种优惠券叠加怎么测？",
+            summary: "把“不下沉 UI”说成“砍掉不测”，丢失资损底线。",
+            hitPoints: [],
+            missingPoints: ["接口/单测层全量覆盖优惠券逻辑"],
+            redFlags: ["误表达为砍测试覆盖"]
           }
         ]
       },
       "Q-003": {
         id: "Q-003",
-        mastery: "yellow",
-        attemptsCount: 2,
-        bestScore: 7,
-        lastScore: 7,
-        avgScore: 6.5,
-        easeFactor: 2.36,
-        intervalDays: 2,
-        repetitions: 1,
-        nextReviewDate: tomorrowStr,
-        lastPracticedAt: daysAgoIso(2, 15, 10),
-        history: [
-          {
-            timestamp: daysAgoIso(5, 15, 0),
-            engine: "AGY CLI",
-            userAnswer: "401 没登录，403 没权限，404 路径错，429 限流了，502 是网关问题。",
-            score: 6,
-            verdict: "yellow",
-            durationSec: 7.8,
-            summary: "含义全对，补上排障抓包顺序与 504 超时排查路径可稳上绿题。",
-            hitPoints: ["准确区分 401/403/404/429"],
-            missingPoints: ["502 vs 504 定位手段", "限流退避重试测试策略"],
-            redFlags: []
-          },
-          {
-            timestamp: daysAgoIso(2, 15, 10),
-            engine: "AGY CLI",
-            userAnswer: "401 未认证看 Token，403 已认证查 RBAC 权限，429 测指数退避与 Retry-After，502 看上游崩溃 504 看上游超时慢查询。",
-            score: 7,
-            verdict: "yellow",
-            durationSec: 8.3,
-            summary: "已经具备实战定位感，再补一句 TraceID 串前后端日志就非常稳了。",
-            hitPoints: ["区分 502/504 根因", "提到 429 退避策略"],
-            missingPoints: ["TraceID 跨网关链路定位"],
-            redFlags: []
-          }
-        ]
-      },
-      "Q-004": {
-        id: "Q-004",
-        mastery: "red",
-        attemptsCount: 1,
-        bestScore: 3,
-        lastScore: 3,
-        avgScore: 3,
-        easeFactor: 2.0,
-        intervalDays: 1,
-        repetitions: 0,
-        nextReviewDate: todayStr,
-        lastPracticedAt: daysAgoIso(3, 18, 0),
-        history: [
-          {
-            timestamp: daysAgoIso(3, 18, 0),
-            engine: "AGY CLI",
-            userAnswer: "先让测试同事多点几百次复现出来，复现不了就先记录观察。",
-            score: 3,
-            verdict: "red",
-            durationSec: 8.0,
-            summary: "被动靠人肉硬复现会拖慢线上止血，需要堆栈聚类、符号化与二分变量控制。",
-            hitPoints: ["知道要留档记录"],
-            missingPoints: ["保护现场与符号化堆栈", "版本/机型/环境维度聚类", "监控埋点与回归护栏"],
-            redFlags: ["用低效人肉尝试替代系统化定位"]
-          }
-        ]
-      },
-      "Q-024": {
-        id: "Q-024",
         mastery: "yellow",
         attemptsCount: 1,
         bestScore: 6,
@@ -308,114 +238,236 @@ export function createFixtureProgressStore(): ProgressStore {
         easeFactor: 2.36,
         intervalDays: 2,
         repetitions: 1,
-        nextReviewDate: inTwoDays,
-        lastPracticedAt: daysAgoIso(2, 11, 20),
+        nextReviewDate: tomorrowStr,
+        lastPracticedAt: daysAgoIso(2, 15, 10),
         history: [
           {
-            timestamp: daysAgoIso(2, 11, 20),
+            timestamp: daysAgoIso(2, 15, 10),
             engine: "AGY CLI",
-            userAnswer: "OTA 主要测低电量拦截、升级中断网和跨版本升级，防止设备变砖。",
+            userAnswer: "冒烟基本用例通过才扔到开发那里去，回归跑全部用例。",
             score: 6,
             verdict: "yellow",
-            durationSec: 9.2,
-            summary: "抓住了防变砖主线，建议补充 A/B 双分区回滚与签名校验细节。",
-            hitPoints: ["低电量保护", "弱网中断测试"],
-            missingPoints: ["A/B 分区自动回滚验证", "包签名篡改校验"],
+            durationSec: 24.9,
+            summary: "类比不错，但角色口误且缺变动格子分层回归。",
+            hitPoints: ["理解冒烟门禁"],
+            missingPoints: ["按变动影响面分级回归"],
+            redFlags: ["口误：扔到开发那里去"]
+          }
+        ]
+      },
+      "Q-004": {
+        id: "Q-004",
+        mastery: "yellow",
+        attemptsCount: 1,
+        bestScore: 6,
+        lastScore: 6,
+        avgScore: 6,
+        easeFactor: 2.36,
+        intervalDays: 2,
+        repetitions: 1,
+        nextReviewDate: tomorrowStr,
+        lastPracticedAt: daysAgoIso(2, 16, 0),
+        history: [
+          {
+            timestamp: daysAgoIso(2, 16, 0),
+            engine: "AGY CLI",
+            userAnswer: "标题、步骤、实际预期，严重度和优先级都用 P0 P1 P2。",
+            score: 6,
+            verdict: "yellow",
+            durationSec: 25.3,
+            summary: "漏环境/版本/复现率/证据，严/优标尺混用。",
+            hitPoints: ["核心步骤完整"],
+            missingPoints: ["环境版本与日志证据", "区分严重度与优先级标尺"],
             redFlags: []
+          }
+        ]
+      },
+      "Q-006": {
+        id: "Q-006",
+        mastery: "red",
+        attemptsCount: 2,
+        bestScore: 4,
+        lastScore: 4,
+        avgScore: 3.5,
+        easeFactor: 1.86,
+        intervalDays: 1,
+        repetitions: 0,
+        nextReviewDate: todayStr,
+        lastPracticedAt: daysAgoIso(1, 18, 20),
+        history: [
+          {
+            timestamp: daysAgoIso(2, 18, 10),
+            engine: "AGY CLI",
+            userAnswer: "请求发出去等全部请求完成之后再进行渲染。",
+            score: 3,
+            verdict: "red",
+            durationSec: 24.4,
+            summary: "跳过 DNS/TCP/TLS 且误解为整页下完才渲染。",
+            hitPoints: ["知道发起 HTTP 请求"],
+            missingPoints: ["DNS / TCP / TLS 建连", "流式解析与增量渲染"],
+            redFlags: ["概念误解：全部请求完成再渲染"]
+          },
+          {
+            timestamp: daysAgoIso(1, 18, 20),
+            engine: "AGY CLI",
+            userAnswer: "打开 F12 看请求耗时。",
+            score: 4,
+            verdict: "red",
+            durationSec: 22.1,
+            isFollowUp: true,
+            followUpQuestion: "页面白屏或很慢你怎么定位？",
+            summary: "缺 Console 检查与 Network Timing 分段拆解。",
+            hitPoints: ["提及 DevTools"],
+            missingPoints: ["DNS/建连/TTFB/下载分段"],
+            redFlags: []
+          }
+        ]
+      },
+      "Q-007": {
+        id: "Q-007",
+        mastery: "red",
+        attemptsCount: 2,
+        bestScore: 2,
+        lastScore: 1,
+        avgScore: 1.5,
+        easeFactor: 1.42,
+        intervalDays: 1,
+        repetitions: 0,
+        nextReviewDate: todayStr,
+        lastPracticedAt: daysAgoIso(1, 17, 45),
+        history: [
+          {
+            timestamp: daysAgoIso(2, 17, 30),
+            engine: "AGY CLI",
+            userAnswer: "只知道 4 开头是客户端错，5 开头是服务端错。",
+            score: 2,
+            verdict: "red",
+            durationSec: 20.5,
+            summary: "6 个高频状态码全缺具体定界。",
+            hitPoints: ["知晓 4xx/5xx 大类"],
+            missingPoints: ["401/403/409/429/502/504 具体含义"],
+            redFlags: []
+          },
+          {
+            timestamp: daysAgoIso(1, 17, 45),
+            engine: "AGY CLI",
+            userAnswer: "502 和 504 跟网关没有关系。",
+            score: 1,
+            verdict: "red",
+            durationSec: 19.2,
+            isFollowUp: true,
+            followUpQuestion: "502 和 504 分别该去哪一层查？",
+            summary: "概念硬伤：502/504 恰恰是网关层返回的。",
+            hitPoints: [],
+            missingPoints: ["网关层 upstream_status / upstream_response_time"],
+            redFlags: ["概念硬伤：502/504 跟网关没关系"]
+          }
+        ]
+      },
+      "Q-009": {
+        id: "Q-009",
+        mastery: "red",
+        attemptsCount: 1,
+        bestScore: 0,
+        lastScore: 0,
+        avgScore: 0,
+        easeFactor: 1.7,
+        intervalDays: 1,
+        repetitions: 0,
+        nextReviewDate: todayStr,
+        lastPracticedAt: daysAgoIso(1, 16, 15),
+        history: [
+          {
+            timestamp: daysAgoIso(1, 16, 15),
+            engine: "AGY CLI",
+            userAnswer: "进程就进程，协程就是协助的进程，死锁条件就是形成死锁。",
+            score: 0,
+            verdict: "red",
+            durationSec: 19.7,
+            summary: "同义反复且把协程说成协助进程，死锁四条件全漏。",
+            hitPoints: [],
+            missingPoints: ["用户态调度", "死锁四个必要条件与破坏方案"],
+            redFlags: ["同义反复", "协程概念硬伤"]
+          }
+        ]
+      },
+      "Q-010": {
+        id: "Q-010",
+        mastery: "red",
+        attemptsCount: 1,
+        bestScore: 4,
+        lastScore: 4,
+        avgScore: 4,
+        easeFactor: 2.18,
+        intervalDays: 1,
+        repetitions: 0,
+        nextReviewDate: todayStr,
+        lastPracticedAt: daysAgoIso(1, 15, 20),
+        history: [
+          {
+            timestamp: daysAgoIso(1, 15, 20),
+            engine: "AGY CLI",
+            userAnswer: "deepcopy 不光拷贝值还会拷贝地址。",
+            score: 4,
+            verdict: "red",
+            durationSec: 24.8,
+            summary: "copy 与 deepcopy 说反，且漏答默认参数陷阱。",
+            hitPoints: ["提及可变不可变分类"],
+            missingPoints: ["deepcopy 断开引用", "def f(a=[]) 默认参数陷阱"],
+            redFlags: ["copy/deepcopy 说反"]
+          }
+        ]
+      },
+      "Q-012": {
+        id: "Q-012",
+        mastery: "red",
+        attemptsCount: 1,
+        bestScore: 0,
+        lastScore: 0,
+        avgScore: 0,
+        easeFactor: 1.7,
+        intervalDays: 1,
+        repetitions: 0,
+        nextReviewDate: todayStr,
+        lastPracticedAt: daysAgoIso(1, 14, 10),
+        history: [
+          {
+            timestamp: daysAgoIso(1, 14, 10),
+            engine: "AGY CLI",
+            userAnswer: "这个真的不懂。",
+            score: 0,
+            verdict: "red",
+            durationSec: 21.7,
+            summary: "高频 SQL 题直接交白卷放弃。",
+            hitPoints: [],
+            missingPoints: ["WHERE vs HAVING", "LEFT JOIN ... IS NULL", "索引失效 4 大诱因"],
+            redFlags: ["直接放弃交白卷"]
           }
         ]
       },
       "Q-053": {
         id: "Q-053",
         mastery: "green",
-        attemptsCount: 2,
-        bestScore: 9,
-        lastScore: 9,
-        avgScore: 8,
-        easeFactor: 2.6,
-        intervalDays: 7,
-        repetitions: 2,
-        nextReviewDate: inSevenDays,
-        lastPracticedAt: daysAgoIso(1, 14, 25),
-        history: [
-          {
-            timestamp: daysAgoIso(4, 14, 0),
-            engine: "AGY CLI",
-            userAnswer: "Creed 从 v45 升到 v70 时我们没有源码，定位到 libUE4.so 兼容性问题后，用 64B 补丁结合 DEX 和 UMG 调整，在双 PICO 真机上完成验收。",
-            score: 7,
-            verdict: "yellow",
-            durationSec: 10.4,
-            summary: "案例非常硬核且真实，补强“为什么选补丁方案的风险边界与回滚验证”即可拿高分。",
-            hitPoints: ["零源码闭源定位链路清晰", "libUE4.so 64B 补丁 + DEX + UMG", "双 PICO 真机验收"],
-            missingPoints: ["补丁回滚与影响面边界（细节待核实）"],
-            redFlags: []
-          },
-          {
-            timestamp: daysAgoIso(1, 14, 25),
-            engine: "AGY CLI",
-            userAnswer: "在补丁前后我先用基线场景做双 PICO 真机对照，确认崩溃消除且核心渲染交互不退化，并把补丁范围锁死在最小 64B 变动。",
-            score: 9,
-            verdict: "green",
-            durationSec: 9.6,
-            isFollowUp: true,
-            followUpQuestion: "零源码打 64B so 补丁风险很高，你怎么证明没引入隐性回归？",
-            summary: "回答克制有工程判断力，明确最小变更范围与真机对照验收。",
-            hitPoints: ["最小变更范围控制", "双 PICO 真机基线对照"],
-            missingPoints: [],
-            redFlags: []
-          }
-        ]
-      },
-      "Q-054": {
-        id: "Q-054",
-        mastery: "green",
         attemptsCount: 1,
         bestScore: 8,
         lastScore: 8,
         avgScore: 8,
         easeFactor: 2.5,
-        intervalDays: 3,
-        repetitions: 1,
-        nextReviewDate: inThreeDays,
-        lastPracticedAt: daysAgoIso(2, 16, 40),
+        intervalDays: 7,
+        repetitions: 2,
+        nextReviewDate: inSevenDays,
+        lastPracticedAt: daysAgoIso(1, 13, 25),
         history: [
           {
-            timestamp: daysAgoIso(2, 16, 40),
+            timestamp: daysAgoIso(1, 13, 25),
             engine: "AGY CLI",
-            userAnswer: "勇拳冲锋排查内存虚高时，我们做对照实验关闭了 logcat + MetricTool，量化出采集工具自身虚增了 200–300 MB，避免误判为业务泄漏。",
+            userAnswer: "Creed v45→v70 无源码三层改造：libUE4.so 64 字节补丁 + DEX + UMG，A9210/A8110 双机 14 项验收通过。",
             score: 8,
             verdict: "green",
-            durationSec: 8.8,
-            summary: "定量对照实验非常有说服力，直接点破观察者效应。",
-            hitPoints: ["关闭 logcat + MetricTool 做 A/B 对照", "量化虚增 200–300 MB"],
+            durationSec: 32.4,
+            summary: "核心实证链路清晰且严格守住 64B 实测口径。",
+            hitPoints: ["两层登录拆解", "64 字节补丁口径准确", "双机真机验收"],
             missingPoints: [],
-            redFlags: []
-          }
-        ]
-      },
-      "Q-055": {
-        id: "Q-055",
-        mastery: "yellow",
-        attemptsCount: 1,
-        bestScore: 7,
-        lastScore: 7,
-        avgScore: 7,
-        easeFactor: 2.36,
-        intervalDays: 2,
-        repetitions: 1,
-        nextReviewDate: inTwoDays,
-        lastPracticedAt: daysAgoIso(3, 10, 15),
-        history: [
-          {
-            timestamp: daysAgoIso(3, 10, 15),
-            engine: "AGY CLI",
-            userAnswer: "驼崽派对里广州 PoP Ping 从 258ms 降到 30ms，但玩家进大厅还是 250ms，说明不能拿边缘 ICMP 当端到端游戏延迟。",
-            score: 7,
-            verdict: "yellow",
-            durationSec: 9.1,
-            summary: "核心定界非常准确！如果再补一句下一步如何分层拆回源/协议/逻辑耗时就满分。",
-            hitPoints: ["广州 PoP Ping 258→30ms vs 大厅仍 250ms", "未混淆 ICMP 与端到端延迟"],
-            missingPoints: ["后续回源与大厅逻辑拆分路径（待核实）"],
             redFlags: []
           }
         ]
@@ -423,47 +475,6 @@ export function createFixtureProgressStore(): ProgressStore {
       "Q-070": {
         id: "Q-070",
         mastery: "green",
-        attemptsCount: 2,
-        bestScore: 9,
-        lastScore: 9,
-        avgScore: 8.5,
-        easeFactor: 2.6,
-        intervalDays: 7,
-        repetitions: 2,
-        nextReviewDate: inSevenDays,
-        lastPracticedAt: daysAgoIso(0, 9, 50),
-        history: [
-          {
-            timestamp: daysAgoIso(3, 9, 30),
-            engine: "AGY CLI",
-            userAnswer: "在 moss 的安全评测里我们跑了 37/38 项结论，暴露出直连 MCP 权限面过大的风险，最后架构上直接摘除直连 MCP 来收敛。",
-            score: 8,
-            verdict: "green",
-            durationSec: 9.4,
-            summary: "数字清晰且有明确架构收敛动作，不是只停留在“提个 Bug”。",
-            hitPoints: ["37/38 安全评测结论", "推动摘除直连 MCP 收敛攻击面"],
-            missingPoints: [],
-            redFlags: []
-          },
-          {
-            timestamp: daysAgoIso(0, 9, 50),
-            engine: "AGY CLI",
-            userAnswer: "未闭环的那 1 项我们明确标注边界，并通过网关白名单和最小权限替代直连 MCP，保留可审计记录。",
-            score: 9,
-            verdict: "green",
-            durationSec: 8.5,
-            isFollowUp: true,
-            followUpQuestion: "剩下来的 1 项为什么没有强行宣称 38/38 全过？你怎么对上汇报风险？",
-            summary: "诚实边界感很强，既不夸大也不推诿。",
-            hitPoints: ["诚实披露未通过项边界", "用架构替代方案降低残余风险"],
-            missingPoints: [],
-            redFlags: []
-          }
-        ]
-      },
-      "Q-072": {
-        id: "Q-072",
-        mastery: "green",
         attemptsCount: 1,
         bestScore: 8,
         lastScore: 8,
@@ -472,17 +483,17 @@ export function createFixtureProgressStore(): ProgressStore {
         intervalDays: 3,
         repetitions: 1,
         nextReviewDate: inThreeDays,
-        lastPracticedAt: daysAgoIso(1, 16, 20),
+        lastPracticedAt: daysAgoIso(0, 9, 50),
         history: [
           {
-            timestamp: daysAgoIso(1, 16, 20),
+            timestamp: daysAgoIso(0, 9, 50),
             engine: "AGY CLI",
-            userAnswer: "KrabAgent 评测里我们引入了证据短编号机制，判分结论必须引用具体响应证据，方便人工抽样复核，避免 LLM 凭空打分。",
+            userAnswer: "moss 物理摘除直连 MCP，改走 confirm_id（TTL 600s）与 owner 403 鉴权，Eval 37/38、security_rate = 100.0%。",
             score: 8,
             verdict: "green",
-            durationSec: 9.0,
-            summary: "工程化思路清晰，直接解决裁判模型不可追溯的痛点。",
-            hitPoints: ["证据短编号可追溯", "配合人工复核抽样"],
+            durationSec: 29.8,
+            summary: "架构收敛清晰，数据口径准确，未夸大 OS 隔离。",
+            hitPoints: ["物理摘除直连 MCP", "confirm_id 600s", "37/38 & security 100%"],
             missingPoints: [],
             redFlags: []
           }
@@ -504,13 +515,13 @@ export function createFixtureProgressStore(): ProgressStore {
           {
             timestamp: daysAgoIso(1, 22, 0),
             engine: "AGY CLI",
-            userAnswer: "In Creed v70, we had no source code. I checked the crash and patched libUE4.so 64 bytes with DEX and UMG, then tested on two PICO devices.",
+            userAnswer: "My proudest project is Creed v45 to v70 offline single-player with no source code and a 64-byte patch in libUE4.so.",
             score: 6,
             verdict: "yellow",
-            durationSec: 10.1,
-            summary: "核心事实都表达出来了，L2 口语短句很自然；可把 Result 句补清楚让 STAR 更完整。",
-            hitPoints: ["表达清晰简洁", "涵盖关键事实与双 PICO 验证"],
-            missingPoints: ["补充简洁 Result 收尾句"],
+            durationSec: 28.5,
+            summary: "短句自然，可补全双 PICO 验收与团队复用收尾句。",
+            hitPoints: ["64-byte patch", "no source code"],
+            missingPoints: ["two PICO devices verification result"],
             redFlags: []
           }
         ]
@@ -531,14 +542,14 @@ export function createFixtureProgressStore(): ProgressStore {
           {
             timestamp: daysAgoIso(0, 8, 45),
             engine: "AGY CLI",
-            userAnswer: "When deadline is tight, maybe I ask PM which test cases to skip and we just test what we can.",
+            userAnswer: "When deadline is tight, maybe I ask PM what to skip.",
             score: 5,
             verdict: "red",
-            durationSec: 9.3,
-            summary: "表达偏被动，容易听起来像把质量决策甩给 PM；建议先给风险排序和 Go/No-Go 建议。",
-            hitPoints: ["句式简单好懂"],
-            missingPoints: ["主动风险排序", "明确 Go/No-Go 与回滚建议"],
-            redFlags: ["把测试取舍责任直接交给 PM"]
+            durationSec: 18.3,
+            summary: "被动甩决策给 PM，应主动按风险分层并给出未测风险清单。",
+            hitPoints: ["句式简短"],
+            missingPoints: ["risk-based prioritization", "transparent skipped-risk list"],
+            redFlags: ["把范围决策直接甩给 PM"]
           }
         ]
       }
@@ -554,8 +565,8 @@ export function createFixtureRubricOverrides(): RubricOverrideStore {
       {
         id: "RULE-PREVIEW-Q006-1",
         questionId: "Q-006",
-        point: "教科书式八步故障分级表格背诵",
-        note: "面试里只需讲清影响面、概率、回滚成本和明确发版判断，无需逐格背表格。",
+        point: "网络寻址与建连阶段缺失（DNS / TCP 三次握手 / TLS 握手）",
+        note: "当时想跳过网络层直接讲渲染，已标记仅了解。",
         scope: "question",
         createdAt: daysAgoIso(1, 12, 0)
       }
@@ -571,10 +582,10 @@ export function createFixtureFactInbox(): FactInboxStore {
       {
         id: "FACT-PREVIEW-001",
         questionId: "Q-073",
-        questionText: "多模型跨场景评测如何兼顾预算上限与高完成率？给出一组可验证数据。",
+        questionText: "KrabAgent 5 款游戏跨模型实盘基准关键结论与边界？",
         quote: "KrabAgent 在 5 款游戏跨模型基准中做到 110/110 零失败、434/434 HTTP 200，总成本 $11.42，封顶预算 $14.54。",
         summary: "KrabAgent 跨模型评测基准：110/110 零失败、434/434 HTTP 200、$11.42 / 封顶 $14.54",
-        suggested_target: "03-项目复盘/KrabAgent-评测基准.md",
+        suggested_target: "03-项目复盘/项目复盘-KrabAgent.md",
         category: "架构与质量体系",
         createdAt: daysAgoIso(0, 9, 55),
         status: "pending"
@@ -582,10 +593,10 @@ export function createFixtureFactInbox(): FactInboxStore {
       {
         id: "FACT-PREVIEW-002",
         questionId: "Q-054",
-        questionText: "做客户端性能采集时，如何识别并排除工具自身造成的观察者效应？",
+        questionText: "一体机 12 局内存涨 1GB+，怎么剥离工具观察者效应？",
         quote: "勇拳冲锋排查时关闭 logcat + MetricTool 做对照，量化工具自身虚增 200–300 MB。",
         summary: "勇拳冲锋：排除 logcat + MetricTool 观察者效应（200–300 MB）",
-        suggested_target: "03-项目复盘/勇拳冲锋-观察者效应.md",
+        suggested_target: "03-项目复盘/项目复盘-勇拳冲锋性能与线下赛保障.md",
         category: "项目排障案例",
         createdAt: daysAgoIso(2, 17, 0),
         status: "approved"
@@ -594,48 +605,362 @@ export function createFixtureFactInbox(): FactInboxStore {
   };
 }
 
-export const FIXTURE_SPOKEN_GUIDE_Q001 = `# 口语详答 · Q-001（预览夹具样例）
+export const FIXTURE_DIAGNOSTIC_MANUAL_MD = `---
+title: 00 · 个人20次作答深度诊断与急救手册（Q-001～Q-012）
+date: 2026-12-25
+---
 
-## 一句话结论
-登录页我会按 **字段与边界、状态机、风控安全、弱网兼容** 4 层来做风险覆盖，先守主链路与防刷底线。
+# 00 · 个人 20 次作答深度诊断与急救手册（\`Q-001\`～\`Q-012\`）
 
-## 30 秒口述骨架
-- **输入层**：手机号/邮箱格式、长度边界、粘贴首尾空格清洗。
-- **状态层**：验证码过期、错密锁定、多端登录互踢。
-- **安全与弱网**：短信限流、抓包脱敏、弱网重试不双发。
+## 一、全局体检快照：为什么目前是 \`0 绿 / 2 黄 / 10 红\`？
 
-## L2 English Cue
-- "I test login in four layers: inputs, states, security, and network."
-- *延伸细项：待核实*
+| 体检指标 | 实测数值 | 一针见血的解读 |
+|---|---|---|
+| 掌握度分布 | 🟢 **0** ｜ 🟡 **2** ｜ 🔴 **10** | 红题占比高，需要止血。 |
+| 成绩均分 | 全 20 次均分 **3.15 / 10** | 距离黄线差近 3 分。 |
+| 主问作答时长 | 中位数 **\`24.4s\`** | 抢答惯性极重。 |
+
+## 二、20 次作答完整流水总账（按题号复盘）
+
+| 题号 | 当前状态 | 次数 | 分数轨迹（按时间） | 最佳/最近/均分 | 主问耗时 | SM-2 EF | 一句话失分主因 |
+|---|---|---|---|---|---|---|---|
+| \`Q-001\` | 🔴 red | 3 | \`0\` → \`2\` → \`2\` | \`2 / 2 / 1.33\` | \`15.2s / 15.9s / 16.3s\` | \`1.30\` | **连答 3 次只剩“边界值”1 个词**，越练越短，5 个常用方法全漏 |
+| \`Q-002\` | 🔴 red | 4 | \`3\` → \`5(追)\` → \`6\` → \`5(追)\` | \`6 / 5 / 4.75\` | \`30.9s / 24.8s\` | \`1.76\` | 主问记住了比例，但**缺“慢、脆、贵”ROI 论据** |
+| \`Q-006\` | 🔴 red | 2 | \`3\` → \`4(追)\` | \`4 / 4 / 3.50\` | \`24.4s\` | \`1.86\` | 漏网络建连段 + **误以为等 JS 全完才渲染** |
+| \`Q-007\` | 🔴 red | 2 | \`2\` → \`1(追)\` | \`2 / 1 / 1.50\` | \`20.5s\` | \`1.42\` | 6 个状态码全缺；追问出现硬伤：**“502/504 跟网关没关系”** |
+| \`Q-009\` | 🔴 red | 1 | \`0\` | \`0 / 0 / 0.00\` | \`19.7s\` | \`1.70\` | **同义反复** + 误称协程是“协助的进程”+ 死锁 4 条件全漏 |
+| \`Q-010\` | 🔴 red | 1 | \`4\` | \`4 / 4 / 4.00\` | \`24.8s\` | \`2.18\` | **copy/deepcopy 说反** + 漏答默认参数陷阱 |
+| \`Q-012\` | 🔴 red | 1 | \`0\` | \`0 / 0 / 0.00\` | \`21.7s\` | \`1.70\` | **直接放弃**（“这个真的不懂”），送分题交白卷 |
+
+## 四、Q-001～Q-012 逐题「你的原话问题 → P7 急救改写话术」对照表
+
+| 题号 | 你的代表性原话与致命问题 | P7 急救改写话术（可直接开口背） |
+|---|---|---|
+| **\`Q-001\`**<br>黑盒用例方法 | 原话：\`"手动点"\` / \`"有边界值分析"\`<br>问题：混淆执行方式与设计方法，3 次只蹦出 1/6 个方法，无场景映射。 | **“黑盒用例我不死背名词，实战按三类场景选方法：① 等价类砍重复+边界值抓临界；② 状态迁移测合法与非法跳转；③ 判定表/正交降维，最后错误推测补历史坑。”** |
+| **\`Q-006\`**<br>URL 到渲染 | 原话：漏 DNS/TCP/TLS；\`"全部请求完成之后再渲染"\`<br>问题：跳过网络层且渲染概念错；追问缺 Timing 分段定界。 | **“分三大段：DNS→TCP/TLS 建连 → 服务端回 HTML → 浏览器流式边解析边渲染。白屏先看 Console 再拆 Network Timing。”** |
+| **\`Q-007\`**<br>HTTP 状态码与 502/504 | 原话：\`"只知道 4 和 5 开头"\`<br>追问：\`"502/504 跟网关没关系"\` | **“排障 6 个码张嘴定界：401 没登录，403 没权限，409 冲突，429 限流退避；502/504 恰恰是网关返回的——502 上游挂了/无效回包，504 网关等上游超时。”** |
+| **\`Q-009\`**<br>进程/线程/协程与死锁 | 原话：\`"协程是协助的进程"\`<br>问题：同义反复 + 严重概念硬伤。 | **“进程隔资源、线程共享内存、协程用户态调度；死锁四条件（互斥/占有等待/不可剥夺/循环等待）破任一即可。”** |
+| **\`Q-010\`**<br>Python 拷贝与默认参数 | 原话：\`"deepcopy 拷贝地址"\`<br>问题：copy/deepcopy 说反 + 漏默认参数陷阱。 | **“浅拷贝共享内层地址，深拷贝 deepcopy 递归断开引用；函数默认参数禁写 []/{}，用 None 占位函数内新建。”** |
+| **\`Q-012\`**<br>SQL 与索引失效 | 原话：\`"这个真的不懂"\`<br>问题：高频送分题直接交白卷。 | **“WHERE 滤行 HAVING 滤组；LEFT JOIN ... IS NULL 找差集；索引失效记算/转/前左，拿不准就跑 EXPLAIN。”** |
 `;
 
-export const FIXTURE_PROJECT_AMMO_MD = `# 个人项目弹药卡（Preview 离线夹具 · 仅限已核实事实）
+export const FIXTURE_SPOKEN_GUIDE_01_MD = `---
+title: "模块一详解：测试基础与一面快答（Q-001～Q-015）"
+updated: "2026-12-24"
+---
 
-## 1. Creed v45 → v70（Track B · 闭源 SDK 排障）
-- 已核实事实：零源码环境下定位并修复兼容性问题 → \`libUE4.so\` 64B 补丁 + DEX + UMG → 双 PICO 真机验收。
-- 未核实延伸细节：具体耗时、崩溃率降幅百分比 → **待核实**。
+# 模块一：测试基础与一面快答（Q-001～Q-015）
 
-## 2. moss 安全评测（Track D · Agent 安全）
-- 已核实事实：\`37/38\` 安全评测结论，推动架构摘除直连 MCP 收敛风险面。
-- 未核实延伸细节：其余用例原文与修复排期 → **待核实**。
+## 模块速览与防踩雷表
 
-## 3. KrabAgent 跨模型评测基准（Track D · Agent Eval）
-- 已核实事实：5 款游戏跨模型基准 \`110/110\` 零失败、\`434/434\` HTTP 200、总成本 \`$11.42\`（封顶 \`$14.54\`）；引入证据短编号保障可追溯性。
-- 未核实延伸细节：5 款游戏逐一名称与各模型分项分 → **待核实**。
+| 题号 | 考点主题 | 一句话口诀 | 高频痛点防线 |
+| --- | --- | --- | --- |
+| \`Q-001\` | 黑盒用例设计方法 | 等价降重、边界抓临界、判定解组合、正交压矩阵、状态防乱跳、错误补盲区 | 别只脱口而出“边界值”，按场景分桶报齐 6 类 |
+| \`Q-002\` | 测试金字塔与 UI 局限 | 底宽顶窄，UI 慢脆贵只保主干，组合逻辑全下沉 | 补齐“菱形模型”和“CI 卡单测增量”防线 |
+| \`Q-006\` | 输入 URL 到页面渲染 | DNS→TCP(+TLS)→HTTP→流式解析→布局绘制合成 | 别漏 DNS/TCP/TLS；纠正“整页下完才开始渲染” |
+| \`Q-007\` | HTTP 状态码高频辨析 | 401 没验身、403 没资格、409 撞冲突、429 被限流、502/504 在网关 | 明确 502（无效响应）和 504（等超时）都在网关层 |
+| \`Q-010\` | Python 可变性/拷贝/默认参数 | list/dict/set 可变，嵌套必 deepcopy，默认参数禁写 []/{} | 别把 copy 和 deepcopy 说反；记得 def 期求值一次 |
+| \`Q-012\` | SQL 分组/差集/索引失效 | WHERE 滤行 HAVING 滤组，LEFT JOIN 空值找孤儿，失效记“算转前左” | 把 WHERE/HAVING、IS NULL 和 4 大失效背成条件反射 |
 
-## 4. 勇拳冲锋（Track B · 客户端性能排障）
-- 已核实事实：关闭 \`logcat + MetricTool\` 做对照实验，量化工具自身虚增 \`200–300 MB\`。
-- 未核实延伸细节：具体测试机型与持续时长 → **待核实**。
+## 逐题实战口语详答
 
-## 5. 驼崽派对（Track B/C · 联机网络定界）
-- 已核实事实：广州 PoP Ping \`258→30ms\`，但大厅仍 \`250ms\`；用于论证不能拿边缘 ICMP 延迟当端到端游戏延迟。
-- 未核实延伸细节：最终服务端改造方案与验收值 → **待核实**。
+### Q-001 · 黑盒测试常用用例设计方法有哪些？各自适用什么场景？
+
+- **核心结论**：**黑盒设计不是把 6 种方法背成菜谱，而是按“先压冗余、再卡临界、后盯组合与流转、最后经验补漏”的顺序选方法。**
+- **实战抓手**：
+  - **等价类 + 边界值**：等价类切分有效/无效代表组；边界值死磕区间临界点（min-1 / min / max / max+1）。
+  - **判定表 + 正交实验**：多条件耦合拉真值表，因子过多上正交/Pairwise 降维。
+  - **状态迁移 + 错误推测**：有生命周期的流程专测非法跳转与重复触发，最后补历史事故经验。
+- **高频追问与接招**：
+  - **追问：只有一个小时测新功能怎么排优先级？** → 先主干等价类，再打边界值与状态非法跳转，最后补错误推测。
+- **避坑 / 诚实边界**：
+  - 别张嘴只答“边界值”；因果图手画性价比低，实操常用简化判定表。
+
+### Q-007 · HTTP 常见状态码：401 vs 403、409、429、502 vs 504？
+
+- **核心结论**：**这 6 个高频状态码直接决定排障第一跳去哪查——401/403 在认证鉴权，409/429 在业务并发与限流，502/504 恰恰在网关与上游之间。**
+- **实战抓手**：
+  - **401 vs 403**：` + "`401`" + ` 是未认证或 Token 失效，` + "`403`" + ` 是已认证但没资格（如 ` + "`moss`" + ` 跨 owner 修改映射直接返 ` + "`403`" + `）。
+  - **409 与 429**：` + "`409`" + ` 是资源冲突或幂等拦截；` + "`429`" + ` 是限流，调大模型 API 应按 ` + "`Retry-After`" + ` 退避重试。
+  - **502 vs 504**：` + "`502`" + ` 多为上游进程崩溃/连接被拒/非法回包（快速失败）；` + "`504`" + ` 是网关等上游超时（常精准卡死固定超时秒数）。
+- **高频追问与接招**：
+  - **追问 1：线上报 502 和 504，怎么快速分锅是网关还是上游？** → 查网关 ` + "`upstream_status`" + ` 与 ` + "`upstream_response_time`" + ` 对照上游日志，或绕过网关直连上游验证。
+- **避坑 / 诚实边界**：
+  - 严禁再说“502/504 跟网关没关系”；遇到安全测试时注意不把内部堆栈原文回显给前端。
+`;
+
+export const FIXTURE_SPOKEN_GUIDE_05_MD = `# 模块五：Track D · AI 大模型与 Agent 评测工程（Q-061～Q-075）
+
+## 速查索引
+
+| 题号 | 职级 | 标签 | 原题干 | 一句话核心判断 |
+| :--- | :--- | :--- | :--- | :--- |
+| Q-070 | P7 | 【王牌】 | moss 为什么物理摘除直连 MCP 并做四层代码收敛？ | 软约束挡不住自篡改实锤事故，只能摘 MCP 加四层代码死门禁 |
+| Q-073 | P7 | 【新弹药】 | KrabAgent 5 款游戏跨模型实盘基准关键结论与边界？ | Paid Gemini 110/110 全绿、$11.42 可控；但属单次横评 |
+
+### Q-070 · moss 为什么物理摘除直连 MCP 并做四层代码收敛？
+*Track D · P7*
+
+- **核心结论**：**仅靠 System Prompt / SOUL 软约束挡不住 Agent 越权篡改，必须物理摘除直连 MCP 并做代码级四层硬收敛。**
+- **实战抓手**：
+  - **确认单与强鉴权**：摘除无审计 MCP，改走 ` + "`/api/adhoc/sql`" + ` + 8 位 hex ` + "`confirm_id`" + `（TTL ` + "`600s`" + `），跨 ` + "`owner`" + ` 强制返 ` + "`403`" + `。
+  - **代码四层收敛**：修复 ` + "`toolsets`" + ` 死配置、开启 ` + "`skills.write_approval`" + `、设 ` + "`HERMES_WRITE_SAFE_ROOT`" + ` 并配套 Hash 基线巡检。
+- **高频追问与接招**：
+  - **追问 1**：这样收敛后是不是绝对安全沙箱？**接招**：不是，terminal/execute_code 仍有理论残余绕过面，定位于“可检出 + 可回滚”。
+- **避坑 / 诚实边界**：绝不夸大为 OS 级绝对沙箱；Eval 快照为 ` + "`37/38`" + `、` + "`security_rate = 100.0%`" + `（本机单次快照）。
+`;
+
+export const FIXTURE_SPOKEN_GUIDE_07_MD = `# 07-详解 · 广佛外企 Behavioral 与 L2 英文快答（Q-086 ～ Q-100）
+
+## 外企 L2 开口救命缓冲句（5 行速查）
+
+1. **降速开场**：\`My spoken English is still improving, so I will speak slowly and clearly.\`（我口语还在提升，所以我会说慢一点、说清楚。）
+2. **没听清请复述**：\`Sorry, could you say that again a bit more slowly?\`（不好意思，能稍微慢一点再说一遍吗？）
+3. **争取 3 秒思考**：\`Let me think for a few seconds to give a clear example.\`（让我想几秒，给你一个清楚的例子。）
+4. **确认问题焦点**：\`Do you mean how I test it, or how I work with the team?\`（您是指测试方法，还是团队协作方式？）
+5. **卡壳换简单词**：\`I do not know the exact word right now, so I will say it in a simple way.\`（我一时想不起那个词，我用简单的话说。）
+
+## 题库总览（示例）
+
+| 题号 | 类别 / 权重 | 题干 | 主力弹药 |
+| --- | --- | --- | --- |
+| Q-086 | 外企英文 · P5 | 60s English Self-Introduction (Track B + D) | 7 年 QA/SDET、30+ VR、Track B+D |
+| Q-087 | 外企英文 · P6 | Walk me through your proudest technical project | Creed \`v45→v70\` 无源码单机化（\`64-byte\` \`libUE4.so\`） |
+
+### Q-087 · Walk me through your proudest technical project
+
+> 标签：外企英文 · P6 ｜ 建议时长：45–60 秒
+
+- **核心结论**：**主讲 Creed v45→v70 无源码单机化改造，突出“最小改动原则 + 三层联动 + 双机型双系统验收”。**
+- **实战抓手**：
+  - **三层拆解**：二进制层 \`64-byte\` \`libUE4.so\` 补丁 + DEX + UMG，双 PICO 真机验收。
+  - **备选弹药**：可按需切到 \`moss\`（\`confirm_id\` TTL \`600s\`、\`owner 403\`、\`37/38\`、\`security 100%\`）。
+- **L2 英文口语版**（短句、高频词、直接开口）：
+  > My proudest project is moving a VR game from v45 to v70 for offline single-player use, with no source code. I worked on three layers: a 64-byte patch in libUE4.so, DEX code changes, and UMG UI fixes. I ran full acceptance tests on two PICO devices with two different Android versions.
+  - **高频词汇**：\`offline single-player\`、\`no source code\`、\`64-byte patch\`、\`real headsets\`、\`acceptance tests\`
+- **高频追问与接招**：
+  - **追问 1**：Why did you only verify on two PICO devices?
+    - **接招防线**：\`Those two devices covered two different Android versions we actually shipped on.\`（这 2 台设备覆盖了真实交付的双 Android 版本。）
+- **避坑 / 诚实边界**：
+  - 补丁字节数严格说 \`64-byte\`；不编造未核实收入或用户量数字。
+`;
+
+export const FIXTURE_PROJECT_INDEX_MD = `---
+title: 00 · 项目沉淀总账
+date: 2026-12-18
+---
+
+# 00 · 项目沉淀总账（索引页，必须被项目弹药解析器自动排除）
+
+## 一、S 级王牌主战项目
+
+| 序号 | 项目名称 | 适配赛道 | L2 复盘卡 |
+| --- | --- | --- | --- |
+| **S3** | Creed | Track B / Track A | [[项目复盘-Creed单机化修复]] |
+| **S2** | moss | Track D / Track C | [[项目复盘-企业数据Agent(moss)]] |
+
+## 二、A 级专题支撑项目
+
+| 项目名称 | 复盘卡 |
+| --- | --- |
+| 勇拳冲锋 | [[项目复盘-勇拳冲锋性能与线下赛保障]] |
+`;
+
+export const FIXTURE_PROJECT_BB_MD = `---
+title: 项目复盘-勇拳冲锋性能与线下赛保障
+date: 2026-12-19
+updated: 2026-12-19
+tier: A
+status: 已实证基线
+tracks:
+  - Track B（XR / 智能硬件性能）
+tags:
+  - 勇拳冲锋
+  - 观察者效应
+  - logcat
+---
+
+# 项目复盘 · 《勇拳冲锋》（BB）性能剖析与线下赛保障
+
+> **一句话定位**：一体机 12 局内存暴涨排查，关闭 \`logcat + MetricTool\` 做对照实验量化工具自身虚增 \`200–300 MB\`。
+> **状态声明**：🟢 已实证对照实验，商业发行支持项目
+
+## 3. 已实现基线与实证口径表
+
+| 维度 | 实证指标 / 已实现能力 | 证据来源 |
+|---|---|---|
+| **观察者效应量化** | 关闭 \`logcat + MetricTool\` 后减少 \`200–300 MB\` 虚增 | 对照测试 |
+`;
+
+export const FIXTURE_PROJECT_DATACENTER_MD = `---
+title: 项目复盘-运营数据中台
+date: 2026-12-06
+updated: 2026-12-20
+status: 📌 待确认（用户 2026-12-20 自述「我觉得我没有做过运营数据中台」）
+tags:
+  - SpringBoot
+  - Vue
+---
+
+# 运营数据中台（全栈开发）
+
+> **⚠️ 待确认**：未澄清前：不引用本卡的任何内容上场。
+
+| 项 | 内容 |
+|---|---|
+| 简历一句话 | 独立完成后端 SpringBoot + MyBatis + MySQL + Redis 与前端 Vue 全栈开发 |
+`;
+
+export const FIXTURE_PROJECT_CREED_MD = `---
+title: 项目复盘-Creed单机化修复
+date: 2026-12-18
+updated: 2026-12-18
+tier: S
+status: 已实证基线
+tracks:
+  - Track B（XR / 智能座舱 / 工业机器人与底层软测）
+  - Track A（游戏测开）
+tags:
+  - Creed
+  - UE4
+  - ARM64
+  - libUE4
+  - 逆向排障
+---
+
+# 项目复盘 · 《荣耀擂台 Creed》PICO 断网单机化逆向修复（v45→v70）
+
+> **一句话定位**：无海外原厂源码条件下实施 ARM64 Native 二进制 + Android DEX + UE4 PAK/UMG 三层改造，交付零外挂完全单机版 \`v70\`。
+> **状态声明**：🟢 已完成三层改造并通过 A9210 / A8110 双机 14 项验收 ｜ 📌 7 周各阶段工时占比待核实
+
+## 3. 已实现基线与实证口径表
+
+| 维度 | 实证指标 / 已实现能力 | 证据来源 |
+|---|---|---|
+| **Native ARM64 补丁** | \`v70\` 实测 \`libUE4.so\` 整文件字节差异精确为 **64 字节** | 真机反汇编比对 |
+| **真机证据链与验收** | \`A9210\` / \`A8110\` 双机 **14 项验收**全部通过，存档 \`481 B → 922 B\` | 项目总结 |
+| **个人贡献与工时** | 7 周各阶段耗时占比 📌 [待补-事实缺数] | 项目索引 |
+
+## 5. 诚实边界、残余未测风险与 Track B 外企迁移
+- **商店重签（SERVER-P）后完整功能回归**尚未执行，需如实声明。
+- 本质是无源码闭源 SDK 故障定界能力，切忌讲成“破解游戏”。
+
+## 6. 英文口述钩子
+> I delivered an offline single-player build from v45 to v70 with no source code, using a 64-byte libUE4.so patch verified on two PICO headsets.
+`;
+
+export const FIXTURE_PROJECT_MOSS_MD = `---
+title: 项目复盘-企业数据Agent(moss)
+date: 2026-12-19
+updated: 2026-12-19
+tier: S
+status: 已实证基线
+tracks:
+  - Track D（AI Agent 测开 / 安全与评测工程）
+  - Track C（质量效能与全栈测开）
+tags:
+  - moss
+  - Agent
+  - MCP
+  - 安全门禁
+  - Eval
+---
+
+# 项目复盘 · 企业数据 Agent 控制台（moss）
+
+> **一句话定位**：多源企业数据 Agent 控制台，物理摘除直连 MCP，落地 \`confirm_id\` TTL \`600s\`、\`owner\` \`403\` 与四层权限收敛。
+> **状态声明**：🟢 20 期控制台迭代与安全闸门实测已落盘
+
+## 3. 已实现基线与实证口径表
+
+| 维度 | 实证指标 / 已实现能力 | 证据来源 |
+|---|---|---|
+| **自动化 Eval 回归** | 快照实测 **37/38 通过（97.37%）**、**\`security_rate = 100.0%\`** | \`results/latest.json\` |
+| **确认单与强鉴权** | 8 位 hex \`confirm_id\`（TTL \`600s\`），非本人修改映射返回 HTTP \`403\` | 第 17 期实测 |
+| **巡检误报治理** | 定位双版本 runtime 轮写 \`.bundled_manifest\` 导致的 388 处 drift | 第 20 期实测 |
+
+## 5. 诚实边界与待补项
+- 权限收敛属应用层纵深防御 + 可审计回滚，不夸大为 OS 级绝对沙箱。
+- 大规模多租户并发压测拐点尚未执行 📌 [待补-事实缺数]。
+`;
+
+export const FIXTURE_PROJECT_RAYNEO_MD = `---
+title: 项目复盘-RayNeo(AI眼镜)
+date: 2026-12-25
+updated: 2026-12-25
+tier: A  # 暂建议 A 级（个人开源调研与原型设计，配合 S3 Creed 支撑 Track B）
+status: 含待落地设计方案
+tracks:
+  - Track B（XR / AI 眼镜 / 智能硬件与底层软测）
+  - Track C（协议审计与质量工程化）
+tags:
+  - RayNeo
+  - AI眼镜
+  - 开源审计
+---
+
+# 项目复盘 · RayNeo iO（AI 眼镜五路线开源审计与《鹊桥》测试架构方案）
+
+> **一句话定位**：对社区三大开源基准仓（共 **736 个文件**）完成只读审计，为个人预研伴侣项目 \`queqiao-rayneo\` 规划测试架构。
+> **状态与归属铁律声明**：
+> - \`queqiao-rayneo\` 源码不在本次审计仓内，运行指标须二次核实 📌 [待核实]。
+
+## 3. 已实现基线与实证口径表
+
+| 维度 | 实证指标 / 审计事实 | 证据来源 |
+|---|---|---|
+| **开源审计仓规模** | 共 **736 个文件**（LovelyRayNeoio 142 / OpenRayneo 473 / spare-io 121） | 只读盘点 |
+| **外部仓库待核** | \`queqiao-rayneo\` 回环 TLS 端口等指标未在本仓查验源码 📌 [待核实] | 设计笔记 |
+
+## 5. 诚实边界
+- 三大开源基准仓系第三方开源项目，非本人源码产出，亦非商业雇主交付项目。
+`;
+
+export const FIXTURE_PROJECT_PLATFORM_MD = `---
+title: 项目复盘-智能体平台(控制平面与架构演进)
+date: 2026-12-25
+updated: 2026-12-25
+tier: A  # 建议维持 A 级（个人单用户工程实验 / 控制平面与稳定性弹药）
+status: 已实证基线
+tracks:
+  - Track D（AI Agent 平台与评测）
+  - Track C（质量效能与稳定性工程）
+tags:
+  - 智能体平台
+  - 控制平面
+  - OpenClaw
+---
+
+# 项目复盘 · 智能体平台（个人控制平面、多源集成与架构演进）
+
+> **一句话定位**：个人自用、单用户、局域网 Web 优先的私人智能体控制平面实验台。
+> **状态与项目性质铁律声明（严禁夸大！）**：
+> - 100% 个人自用工程实验台，非商业生产系统，不同于公司项目 \`moss\` 与 \`KrabAgent\`。
+
+## 3. 已实现基线与实证口径表
+
+| 维度 | 实证指标 / 已实现能力 | 证据来源 |
+|---|---|---|
+| **局部强验证** | homeLayout 单测 9 项 + 30 万次 Fuzz 零重叠；Edge CDP E2E 15/15 | 会话总结 |
+| **文档与验收完整度** | 无常驻 CI，部分期数仍待验收 📌 [待验收] | 开发台 |
+
+## 5. 诚实边界
+- 100% 个人单用户实验台，无多租户与商业 SLA；存在多 Agent 协同编码事实。
 `;
 
 export function normalizeVaultPath(raw: string): string {
   const unified = String(raw ?? "").replace(/\\/g, "/");
-  const collapsed = unified.replace(/\/+/g, "/").replace(/^\/+/, "").replace(/\/+$/, "");
-  return collapsed;
+  const segments = unified.split("/");
+  const stack: string[] = [];
+  for (const seg of segments) {
+    if (!seg || seg === ".") continue;
+    if (seg === "..") {
+      if (stack.length > 0) stack.pop();
+    } else {
+      stack.push(seg);
+    }
+  }
+  return stack.join("/");
 }
 
 export function createInitialVaultFiles(): Map<string, string> {
@@ -657,18 +982,39 @@ export function createInitialVaultFiles(): Map<string, string> {
     normalizeVaultPath(`${PREVIEW_DATA_FOLDER}/mock-reports.json`),
     JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), reports: [] }, null, 2)
   );
+
+  // Read-only spoken guides & diagnostic manual (real folder layout)
   map.set(
-    normalizeVaultPath(
-      "02-Areas/04-工作领域/01-工作参考/职业OS/09-真实面试回答指南/口语详答-通用基础.md"
-    ),
-    FIXTURE_SPOKEN_GUIDE_Q001
+    normalizeVaultPath(`${PREVIEW_SPOKEN_GUIDE_FOLDER}/00-个人20次作答深度诊断与急救手册.md`),
+    FIXTURE_DIAGNOSTIC_MANUAL_MD
   );
   map.set(
-    normalizeVaultPath(
-      "02-Areas/04-工作领域/01-工作参考/职业OS/03-项目复盘/项目弹药卡-预览夹具.md"
-    ),
-    FIXTURE_PROJECT_AMMO_MD
+    normalizeVaultPath(`${PREVIEW_SPOKEN_GUIDE_FOLDER}/01-详解-测试基础与一面快答(Q001-Q015).md`),
+    FIXTURE_SPOKEN_GUIDE_01_MD
   );
+  map.set(
+    normalizeVaultPath(`${PREVIEW_SPOKEN_GUIDE_FOLDER}/05-详解-TrackD-AI大模型与Agent评测工程(Q061-Q075).md`),
+    FIXTURE_SPOKEN_GUIDE_05_MD
+  );
+  map.set(
+    normalizeVaultPath(`${PREVIEW_SPOKEN_GUIDE_FOLDER}/07-详解-广佛外企Behavioral与L2英文快答(Q086-Q100).md`),
+    FIXTURE_SPOKEN_GUIDE_07_MD
+  );
+
+  // Read-only project ammo cards (S-tier commercial + A-tier personal experiment + ignored index)
+  const dir03 = PREVIEW_PROJECT_REVIEW_FOLDERS[0];
+  const dirB = PREVIEW_PROJECT_REVIEW_FOLDERS[1];
+  map.set(normalizeVaultPath(`${dir03}/00-项目沉淀总账.md`), FIXTURE_PROJECT_INDEX_MD);
+  map.set(normalizeVaultPath(`${dir03}/项目复盘-Creed单机化修复.md`), FIXTURE_PROJECT_CREED_MD);
+  map.set(normalizeVaultPath(`${dir03}/项目复盘-企业数据Agent(moss).md`), FIXTURE_PROJECT_MOSS_MD);
+  map.set(normalizeVaultPath(`${dir03}/项目复盘-勇拳冲锋性能与线下赛保障.md`), FIXTURE_PROJECT_BB_MD);
+  map.set(normalizeVaultPath(`${dir03}/项目复盘-运营数据中台.md`), FIXTURE_PROJECT_DATACENTER_MD);
+  map.set(normalizeVaultPath(`${dirB}/项目复盘-RayNeo(AI眼镜).md`), FIXTURE_PROJECT_RAYNEO_MD);
+  map.set(
+    normalizeVaultPath(`${dirB}/项目复盘-智能体平台(控制平面与架构演进).md`),
+    FIXTURE_PROJECT_PLATFORM_MD
+  );
+
   map.set(
     normalizeVaultPath(PREVIEW_FACT_POOL_PATH),
     "# 原话与细节采集池（预览沙盒）\n\n> 内存夹具，不会写入真实 Obsidian 知识库。\n"

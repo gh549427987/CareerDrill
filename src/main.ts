@@ -9,7 +9,15 @@ import {
 } from "obsidian";
 import * as path from "path";
 import { parseQuestionBank } from "./parser";
+import {
+  createEmptyProjectAmmoBundle,
+  loadProjectAmmoBundle
+} from "./projectAmmoParser";
 import { CareerDrillSettingTab } from "./settings";
+import {
+  createEmptySpokenGuideBundle,
+  loadSpokenGuideBundle
+} from "./spokenGuideParser";
 import { DrillController } from "./state";
 import {
   loadFactInbox,
@@ -28,7 +36,9 @@ import {
   type FactInboxStore,
   type MockReportStore,
   type ProgressStore,
-  type RubricOverrideStore
+  type ProjectAmmoBundle,
+  type RubricOverrideStore,
+  type SpokenGuideBundle
 } from "./types";
 import {
   CareerDrillSidebarView,
@@ -44,6 +54,8 @@ export default class CareerDrillPlugin extends Plugin {
   factInbox: FactInboxStore = { version: 1, updatedAt: "", items: [] };
   rubricOverrides: RubricOverrideStore = { version: 1, updatedAt: "", rules: [] };
   mockReportStore: MockReportStore = { version: 1, updatedAt: "", reports: [] };
+  spokenGuideBundle: SpokenGuideBundle = createEmptySpokenGuideBundle();
+  projectAmmoBundle: ProjectAmmoBundle = createEmptyProjectAmmoBundle();
   controller: DrillController;
   private loaded = false;
 
@@ -147,6 +159,49 @@ export default class CareerDrillPlugin extends Plugin {
     this.factInbox = await loadFactInbox(this.app, this.settings);
     this.rubricOverrides = await loadRubricOverrides(this.app, this.settings);
     this.mockReportStore = await loadMockReports(this.app, this.settings);
+    await this.reloadReadOnlyKnowledge();
+  }
+
+  async reloadReadOnlyKnowledge(): Promise<{
+    guides: number;
+    diagnostics: number;
+    sCards: number;
+    aCards: number;
+    warnings: number;
+  }> {
+    try {
+      this.spokenGuideBundle = await loadSpokenGuideBundle(
+        this.app,
+        this.settings.spokenGuideFolder
+      );
+    } catch (err) {
+      this.spokenGuideBundle = createEmptySpokenGuideBundle();
+      this.spokenGuideBundle.warnings.push(
+        `加载口语详答失败：${(err as Error)?.message ?? String(err)}`
+      );
+    }
+    try {
+      this.projectAmmoBundle = await loadProjectAmmoBundle(
+        this.app,
+        this.settings.projectReviewFolders
+      );
+    } catch (err) {
+      this.projectAmmoBundle = createEmptyProjectAmmoBundle();
+      this.projectAmmoBundle.warnings.push(
+        `加载项目弹药失败：${(err as Error)?.message ?? String(err)}`
+      );
+    }
+    const sCards = this.projectAmmoBundle.cards.filter((c) => c.tier === "S").length;
+    const aCards = this.projectAmmoBundle.cards.filter((c) => c.tier === "A").length;
+    return {
+      guides: Object.keys(this.spokenGuideBundle.guidesById).length,
+      diagnostics: Object.keys(this.spokenGuideBundle.diagnosticsById).length,
+      sCards,
+      aCards,
+      warnings:
+        this.spokenGuideBundle.warnings.length +
+        this.projectAmmoBundle.warnings.length
+    };
   }
 
   async persistProgress(): Promise<void> {
@@ -211,7 +266,13 @@ export default class CareerDrillPlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const raw = (await this.loadData()) as Partial<CareerDrillSettings> | null;
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, raw ?? {});
+    if (!Array.isArray(this.settings.projectReviewFolders)) {
+      this.settings.projectReviewFolders = [
+        ...DEFAULT_SETTINGS.projectReviewFolders
+      ];
+    }
   }
 
   async saveSettings(): Promise<void> {

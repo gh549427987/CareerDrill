@@ -14,6 +14,7 @@ export interface SlotEvalRound {
   engineLabel: string;
   durationSec?: number;
   timestamp: string;
+  nonBlind?: boolean;
 }
 
 export interface SessionSlot {
@@ -27,6 +28,7 @@ export interface SessionSlot {
   currentFollowUpQuestion: string;
   errorMessage?: string;
   showAnchor: boolean;
+  nonBlindRevealed?: boolean;
 }
 
 export interface GradingTask {
@@ -40,6 +42,7 @@ export interface GradingTask {
   followUpContext?: { prevQuestion: string; prevSummary: string };
   source?: "studio" | "mock";
   mockSessionId?: string;
+  nonBlind?: boolean;
   status: "queued" | "running" | "done" | "error";
   enqueuedAt: number;
   startedAt?: number;
@@ -232,6 +235,7 @@ export interface DrillAttempt {
   idealZh?: string;
   idealEn?: string;
   calibratedScore?: number;
+  nonBlind?: boolean;
 }
 
 export interface QuestionProgress {
@@ -269,6 +273,113 @@ export interface FactInboxStore {
   items: PendingFact[];
 }
 
+export interface SpokenGuideSummaryRow {
+  questionId: string;
+  oneLiner: string;
+  pitfallGuard: string;
+  ammoHint: string;
+  tags: string[];
+}
+
+export interface L2BufferLine {
+  index: number;
+  en: string;
+  zh: string;
+}
+
+export interface FollowUpDefenseItem {
+  question: string;
+  answer: string;
+}
+
+export interface SpokenGuideEntry {
+  questionId: string;
+  title: string;
+  sourceFile: string;
+  moduleTag: string;
+  suggestedDuration: string;
+  oneLiner: string;
+  pitfallGuard: string;
+  ammoHint: string;
+  coreConclusion: string;
+  actionHooks: string[];
+  followUpDefenses: FollowUpDefenseItem[];
+  pitfallBoundary: string[];
+  l2English: string;
+  l2Keywords: string[];
+}
+
+export interface DiagnosticRescueEntry {
+  questionId: string;
+  status: "red" | "yellow" | "green" | "unknown";
+  attemptsCount: number | null;
+  scoreTrail: string;
+  statsSummary: string;
+  mainDuration: string;
+  easeFactor: string;
+  lossReason: string;
+  originalQuoteIssue: string;
+  p7Rewrite: string;
+  severity: "critical" | "warning" | "normal";
+}
+
+export interface SpokenGuideBundle {
+  guidesById: Record<string, SpokenGuideEntry>;
+  diagnosticsById: Record<string, DiagnosticRescueEntry>;
+  l2BufferLines: L2BufferLine[];
+  snapshotSummary: {
+    distribution: string;
+    avgScore: string;
+    medianDuration: string;
+  };
+  warnings: string[];
+  loadedFiles: string[];
+}
+
+export type ProjectTier = "S" | "A" | "B";
+export type ProjectOriginKind = "commercial" | "personal-experiment";
+export type ProjectTierCategory =
+  | "commercial-verified"
+  | "commercial-support"
+  | "personal-experiment";
+
+export interface ProjectAmmoCard {
+  id: string;
+  title: string;
+  fileName: string;
+  sourceFile: string;
+  tier: ProjectTier;
+  originKind: ProjectOriginKind;
+  tierCategory: ProjectTierCategory;
+  tierBadgeLabel: string;
+  subCategory: string;
+  status: string;
+  tracks: string[];
+  rawTracks: string[];
+  tags: string[];
+  oneLinePitch: string;
+  statusStatement: string;
+  highlights: string[];
+  honestBoundaries: string[];
+  englishHook: string;
+  hasUnverified: boolean;
+  unverifiedFlags: string[];
+  doNotCite: boolean;
+  doNotCiteReason: string;
+}
+
+export interface RankedProjectAmmo {
+  card: ProjectAmmoCard;
+  score: number;
+  matchReasons: string[];
+}
+
+export interface ProjectAmmoBundle {
+  cards: ProjectAmmoCard[];
+  ignoredFiles: string[];
+  warnings: string[];
+}
+
 export interface CareerDrillSettings {
   engineMode: EngineMode;
   agyCliPath: string;
@@ -283,6 +394,8 @@ export interface CareerDrillSettings {
   questionBankPath: string;
   dataFolder: string;
   factPoolPath: string;
+  spokenGuideFolder: string;
+  projectReviewFolders: string[];
   autoSyncDashboard: boolean;
   autoWriteDailyLog: boolean;
 }
@@ -303,6 +416,12 @@ export const DEFAULT_SETTINGS: CareerDrillSettings = {
   dataFolder: "02-Areas/04-工作领域/01-工作参考/职业OS/_drill_data",
   factPoolPath:
     "02-Areas/04-工作领域/01-工作参考/职业OS/09-真实面试回答指南/_原话与细节采集池.md",
+  spokenGuideFolder:
+    "02-Areas/04-工作领域/01-工作参考/职业OS/_staging_20261224/C-诊断与百题详答",
+  projectReviewFolders: [
+    "02-Areas/04-工作领域/01-工作参考/职业OS/03-项目复盘",
+    "02-Areas/04-工作领域/01-工作参考/职业OS/_staging_20261224/B-项目沉淀"
+  ],
   autoSyncDashboard: true,
   autoWriteDailyLog: true
 };

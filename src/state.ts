@@ -7,6 +7,7 @@ import {
   getMockTemplate,
   pickMockQuestions
 } from "./mockInterview";
+import { rankProjectAmmoForQuestion } from "./projectAmmoParser";
 import {
   addDays,
   buildRedDrillBatch,
@@ -24,6 +25,7 @@ import {
   syncDashboardMarkdown
 } from "./store";
 import type {
+  DiagnosticRescueEntry,
   DrillQuestion,
   GradingTask,
   Mastery,
@@ -32,10 +34,12 @@ import type {
   MockTemplateId,
   PendingFact,
   PickMode,
+  RankedProjectAmmo,
   SessionSlot,
   SlotEvalRound,
   SoftPointRule,
-  SoftPointScope
+  SoftPointScope,
+  SpokenGuideEntry
 } from "./types";
 import { buildWeeklyReport } from "./weeklyReport";
 
@@ -178,6 +182,47 @@ export class DrillController {
   getApplicableSoftRules(questionId: string): SoftPointRule[] {
     return this.plugin.rubricOverrides.rules.filter(
       (r) => r.scope === "global" || r.questionId === questionId
+    );
+  }
+
+  getSpokenGuide(questionId: string): SpokenGuideEntry | null {
+    return this.plugin.spokenGuideBundle.guidesById[questionId] ?? null;
+  }
+
+  getDiagnostic(questionId: string): DiagnosticRescueEntry | null {
+    return this.plugin.spokenGuideBundle.diagnosticsById[questionId] ?? null;
+  }
+
+  hasL2Guide(questionId: string): boolean {
+    const g = this.getSpokenGuide(questionId);
+    if (g && (g.l2English || g.l2Keywords.length > 0)) return true;
+    const n = Number(questionId.replace("Q-", ""));
+    return !Number.isNaN(n) && n >= 86 && n <= 100;
+  }
+
+  hasRescueAlert(questionId: string): boolean {
+    const d = this.getDiagnostic(questionId);
+    return Boolean(
+      d && (d.status === "red" || (d.severity === "critical" && d.status !== "green"))
+    );
+  }
+
+  markSlotNonBlindRevealed(slotIndex = this.activeSlotIndex): void {
+    const slot = this.sessionSlots[slotIndex];
+    if (!slot || slot.nonBlindRevealed) return;
+    slot.nonBlindRevealed = true;
+    this.notify();
+  }
+
+  getRankedProjectAmmo(
+    question: DrillQuestion,
+    limit = 3
+  ): RankedProjectAmmo[] {
+    return rankProjectAmmoForQuestion(
+      question,
+      this.getSpokenGuide(question.id),
+      this.plugin.projectAmmoBundle.cards,
+      limit
     );
   }
 
@@ -796,6 +841,7 @@ export class DrillController {
       answer,
       conversationId: isFollowUp ? slot.conversationId : undefined,
       followUpContext,
+      nonBlind: Boolean(slot.nonBlindRevealed),
       status: "queued",
       enqueuedAt: Date.now()
     };
@@ -924,7 +970,8 @@ export class DrillController {
         evalResult: res.evalResult,
         engineLabel: res.engineLabel,
         durationSec: res.durationSec,
-        timestamp: nowIso
+        timestamp: nowIso,
+        nonBlind: task.nonBlind ? true : undefined
       };
 
       // Attach result to slot if still active in current Studio or Mock session
@@ -965,7 +1012,8 @@ export class DrillController {
         redFlags: res.evalResult.red_flags,
         corrections: res.evalResult.corrections,
         idealZh: res.evalResult.ideal_answer_zh,
-        idealEn: res.evalResult.ideal_answer_en
+        idealEn: res.evalResult.ideal_answer_en,
+        nonBlind: task.nonBlind ? true : undefined
       };
 
       // Serialize all file persistence to prevent race conditions across concurrent tasks

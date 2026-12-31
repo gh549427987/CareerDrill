@@ -154,37 +154,46 @@ export function parseIdealBlocks(text: string): IdealBlock[] {
   return blocks;
 }
 
-function renderInlineFormatted(text: string): React.ReactNode[] {
-  const nodes: React.ReactNode[] = [];
-  const regex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-  let key = 0;
+export function renderInlineRichText(text: string): React.ReactNode[] {
+  const lines = String(text ?? "").split("\n");
+  const out: React.ReactNode[] = [];
+  lines.forEach((line, lineIdx) => {
+    if (lineIdx > 0) {
+      out.push(<br key={`br-${lineIdx}`} />);
+    }
+    const regex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    let key = 0;
+    while ((match = regex.exec(line)) !== null) {
+      if (match.index > lastIndex) {
+        out.push(line.slice(lastIndex, match.index));
+      }
+      const token = match[0];
+      if (token.startsWith("**") && token.endsWith("**")) {
+        out.push(
+          <strong key={`b-${lineIdx}-${key++}`} className="cd-ideal-bold">
+            {token.slice(2, -2)}
+          </strong>
+        );
+      } else if (token.startsWith("`") && token.endsWith("`")) {
+        out.push(
+          <code key={`c-${lineIdx}-${key++}`} className="cd-ideal-code">
+            {token.slice(1, -1)}
+          </code>
+        );
+      }
+      lastIndex = regex.lastIndex;
+    }
+    if (lastIndex < line.length) {
+      out.push(line.slice(lastIndex));
+    }
+  });
+  return out;
+}
 
-  while ((match = regex.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      nodes.push(text.slice(lastIndex, match.index));
-    }
-    const token = match[0];
-    if (token.startsWith("**") && token.endsWith("**")) {
-      nodes.push(
-        <strong key={`b-${key++}`} className="cd-ideal-bold">
-          {token.slice(2, -2)}
-        </strong>
-      );
-    } else if (token.startsWith("`") && token.endsWith("`")) {
-      nodes.push(
-        <code key={`c-${key++}`} className="cd-ideal-code">
-          {token.slice(1, -1)}
-        </code>
-      );
-    }
-    lastIndex = regex.lastIndex;
-  }
-  if (lastIndex < text.length) {
-    nodes.push(text.slice(lastIndex));
-  }
-  return nodes;
+function renderInlineFormatted(text: string): React.ReactNode[] {
+  return renderInlineRichText(text);
 }
 
 export const FormattedIdealText: React.FC<{ text: string }> = ({ text }) => {
@@ -321,6 +330,7 @@ export const EvalFeedbackCard: React.FC<{
             <div className="cd-eval-title-col">
               <div className="cd-row-gap-sm cd-wrap">
                 <Badge variant={verdictVariant}>{verdictText}</Badge>
+                {evalRound.nonBlind && <Badge variant="amber">非盲答</Badge>}
                 {evalRound.isFollowUp && (
                   <Badge variant="default">追问轮 #{evalRound.round}</Badge>
                 )}

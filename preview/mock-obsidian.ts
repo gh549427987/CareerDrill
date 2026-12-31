@@ -128,6 +128,47 @@ export class FileSystemAdapter {
     }
   }
 
+  async list(dir: string): Promise<{ files: string[]; folders: string[] }> {
+    const norm = normalizePath(dir);
+    if (norm && !this.folders.has(norm) && !this.files.has(norm)) {
+      throw new Error(`FixtureVault directory not found: ${norm}`);
+    }
+    const prefix = norm ? `${norm}/` : "";
+    const files: string[] = [];
+    const childFolders = new Set<string>();
+
+    for (const filePath of this.files.keys()) {
+      if (prefix && !filePath.startsWith(prefix)) continue;
+      const rest = prefix ? filePath.slice(prefix.length) : filePath;
+      if (!rest) continue;
+      const slashIdx = rest.indexOf("/");
+      if (slashIdx === -1) {
+        files.push(filePath);
+      } else {
+        const child = rest.slice(0, slashIdx);
+        childFolders.add(prefix ? `${prefix}${child}` : child);
+      }
+    }
+
+    for (const folderPath of this.folders) {
+      if (prefix && !folderPath.startsWith(prefix)) continue;
+      const rest = prefix ? folderPath.slice(prefix.length) : folderPath;
+      if (!rest) continue;
+      const slashIdx = rest.indexOf("/");
+      if (slashIdx === -1) {
+        childFolders.add(folderPath);
+      } else {
+        const child = rest.slice(0, slashIdx);
+        childFolders.add(prefix ? `${prefix}${child}` : child);
+      }
+    }
+
+    return {
+      files: files.sort((a, b) => a.localeCompare(b)),
+      folders: Array.from(childFolders).sort((a, b) => a.localeCompare(b))
+    };
+  }
+
   snapshot(): Record<string, string> {
     const out: Record<string, string> = {};
     for (const [k, v] of this.files.entries()) {
@@ -175,9 +216,9 @@ function renderNoticeToast(message: string, timeout: number): void {
   }
 
   const ms = Math.max(1200, Math.min(timeout || 3600, 10000));
-  window.setTimeout(() => {
+  globalThis.setTimeout(() => {
     toast.classList.remove("is-visible");
-    window.setTimeout(() => toast.remove(), 220);
+    globalThis.setTimeout(() => toast.remove(), 220);
   }, ms);
 }
 
@@ -343,12 +384,19 @@ export class Plugin {
   }
 
   async loadData(): Promise<Record<string, unknown> | null> {
-    return this.memoryData ? { ...this.memoryData } : null;
+    return this.memoryData ? cloneData(this.memoryData) : null;
   }
 
   async saveData(data: Record<string, unknown>): Promise<void> {
-    this.memoryData = { ...data };
+    this.memoryData = cloneData(data);
   }
+}
+
+function cloneData<T>(value: T): T {
+  if (typeof globalThis.structuredClone === "function") {
+    return globalThis.structuredClone(value);
+  }
+  return JSON.parse(JSON.stringify(value)) as T;
 }
 
 function decorateObsidianElement(el: HTMLElement): HTMLElement {
@@ -598,7 +646,7 @@ export async function requestUrl(
   mockState.callCount++;
 
   if (mockState.mode === "slow") {
-    await new Promise((resolve) => window.setTimeout(resolve, mockState.delayMs));
+    await new Promise((resolve) => globalThis.setTimeout(resolve, mockState.delayMs));
   }
 
   if (mockState.mode === "error") {

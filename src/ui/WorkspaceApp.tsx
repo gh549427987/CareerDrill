@@ -53,6 +53,12 @@ import { AttemptDetailView } from "./AttemptDetailView";
 import { EChartBox } from "./EChartBox";
 import { MockInterviewTab } from "./MockInterviewTab";
 import { OralFrameworkDrawer } from "./OralFrameworkDrawer";
+import { ProjectAmmoPanel } from "./ProjectAmmoPanel";
+import {
+  BlindHintCollapse,
+  PostAnswerGuidePanel,
+  RedRescueBanner
+} from "./SpokenGuidePanel";
 import {
   Badge,
   Button,
@@ -90,6 +96,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const [search, setSearch] = useState("");
   const [masteryFilter, setMasteryFilter] = useState<"ALL" | Mastery>("ALL");
   const [bankSection, setBankSection] = useState("ALL");
+  const [bankExtraFilter, setBankExtraFilter] = useState<"ALL" | "rescue" | "l2">("ALL");
   const [showQRules, setShowQRules] = useState(false);
   const [showFrameworkDrawer, setShowFrameworkDrawer] = useState(false);
   const [showFloatingSwitcher, setShowFloatingSwitcher] = useState(false);
@@ -208,6 +215,8 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
       if (bankSection !== "ALL" && q.section !== bankSection) return false;
       const m = getMastery(items, q.id);
       if (masteryFilter !== "ALL" && m !== masteryFilter) return false;
+      if (bankExtraFilter === "rescue" && !ctrl.hasRescueAlert(q.id)) return false;
+      if (bankExtraFilter === "l2" && !ctrl.hasL2Guide(q.id)) return false;
       if (!kw) return true;
       return (
         q.id.toLowerCase().includes(kw) ||
@@ -216,13 +225,20 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
         q.section.toLowerCase().includes(kw)
       );
     });
-  }, [questions, items, search, masteryFilter, bankSection, ctrl.version]);
+  }, [questions, items, search, masteryFilter, bankSection, bankExtraFilter, ctrl.version]);
 
   const slot = ctrl.currentSlot;
   const q = slot?.question ?? null;
   const qProg = q ? items[q.id] : undefined;
   const qMastery: Mastery = q ? getMastery(items, q.id) : "unseen";
   const qSoftRules = q ? ctrl.getApplicableSoftRules(q.id) : [];
+  const qGuide = q ? ctrl.getSpokenGuide(q.id) : null;
+  const qDiagnostic = q ? ctrl.getDiagnostic(q.id) : null;
+  const qRankedAmmo = useMemo(
+    () => (q ? ctrl.getRankedProjectAmmo(q, 3) : []),
+    [q?.id, ctrl.version, ctrl.plugin.projectAmmoBundle.cards.length]
+  );
+  const isPostSubmit = Boolean(slot && slot.evalRounds.length > 0);
   const hasHistory = Boolean(qProg && qProg.history.length > 0);
   const mocItems = useMemo(
     () => buildQuestionMocItems(slot, hasHistory),
@@ -708,6 +724,13 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                     <CardDescription>{q.section}</CardDescription>
                   </CardHeader>
                   <CardContent className="cd-stack-md">
+                    {qDiagnostic && (
+                      <RedRescueBanner
+                        diagnostic={qDiagnostic}
+                        hasRubricOverride={qSoftRules.length > 0}
+                      />
+                    )}
+
                     <div className="cd-row-gap-sm cd-wrap">
                       {q.detailLink && (
                         <Button
@@ -732,12 +755,20 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                         <Button
                           variant="outline"
                           size="sm"
+                          aria-expanded={showQRules}
+                          aria-controls={`cd-soft-rules-${q.id}`}
                           onClick={() => setShowQRules((v) => !v)}
                         >
                           <Settings size={13} /> 已校准 {qSoftRules.length} 条
                         </Button>
                       )}
                     </div>
+
+                    <BlindHintCollapse
+                      questionId={q.id}
+                      guide={qGuide}
+                      l2BufferLines={ctrl.plugin.spokenGuideBundle.l2BufferLines}
+                    />
 
                     {slot.showAnchor && q.anchor && (
                       <div className="cd-anchor-callout">
@@ -747,10 +778,18 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                     )}
 
                     {showQRules && qSoftRules.length > 0 && (
-                      <div className="cd-callout cd-callout--bonus">
+                      <div
+                        id={`cd-soft-rules-${q.id}`}
+                        className="cd-callout cd-callout--bonus"
+                      >
                         <div className="cd-callout-title">
                           本题生效的「仅了解·不扣分」校准规则
                         </div>
+                        {qDiagnostic && (
+                          <div className="cd-rescue-override-warn">
+                            真面试仍可能扣分，建议仍覆盖该要点。
+                          </div>
+                        )}
                         <div className="cd-bonus-list">
                           {qSoftRules.map((r) => (
                             <div key={r.id} className="cd-bonus-item">
@@ -882,6 +921,28 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                   </div>
                 ))}
 
+              {/* 5b. Spoken Standard Guide & Project Ammo Cards */}
+              {slot && q && (
+                <>
+                  <PostAnswerGuidePanel
+                    questionId={q.id}
+                    guide={qGuide}
+                    diagnostic={qDiagnostic}
+                    isPostSubmit={isPostSubmit}
+                    nonBlindRevealed={Boolean(slot.nonBlindRevealed)}
+                    onConfirmNonBlindReveal={() =>
+                      ctrl.markSlotNonBlindRevealed(ctrl.activeSlotIndex)
+                    }
+                  />
+                  <ProjectAmmoPanel
+                    questionId={q.id}
+                    ranked={qRankedAmmo}
+                    allCards={ctrl.plugin.projectAmmoBundle.cards}
+                    isPostSubmit={isPostSubmit}
+                  />
+                </>
+              )}
+
               {/* 6. Collapsible History Timeline (Expandable Full Review!) */}
               {qProg && qProg.history.length > 0 && (
                 <details
@@ -903,6 +964,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                               mastery={h.verdict}
                               label={`${h.score}/10`}
                             />
+                            {h.nonBlind && <Badge variant="amber">非盲答</Badge>}
                             {h.isFollowUp && (
                               <Badge variant="default">追问</Badge>
                             )}
@@ -1070,6 +1132,9 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                               <Badge variant="outline">
                                 第 {rec.attemptIndex} 次
                               </Badge>
+                              {rec.attempt.nonBlind && (
+                                <Badge variant="amber">非盲答</Badge>
+                              )}
                               {rec.attempt.isFollowUp && (
                                 <Badge variant="secondary">追问</Badge>
                               )}
@@ -1195,6 +1260,30 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                       {label}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    className={`cd-filter-pill ${
+                      bankExtraFilter === "rescue" ? "is-active" : ""
+                    }`}
+                    aria-pressed={bankExtraFilter === "rescue"}
+                    onClick={() =>
+                      setBankExtraFilter((v) => (v === "rescue" ? "ALL" : "rescue"))
+                    }
+                  >
+                    有急救
+                  </button>
+                  <button
+                    type="button"
+                    className={`cd-filter-pill ${
+                      bankExtraFilter === "l2" ? "is-active" : ""
+                    }`}
+                    aria-pressed={bankExtraFilter === "l2"}
+                    onClick={() =>
+                      setBankExtraFilter((v) => (v === "l2" ? "ALL" : "l2"))
+                    }
+                  >
+                    有 L2
+                  </button>
                 </div>
               </CardHeader>
               <CardContent className="cd-table-wrap">
@@ -1229,7 +1318,30 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                             <Badge variant="outline">{row.track}</Badge>
                           </td>
                           <td className="cd-muted-xs">{row.level}</td>
-                          <td className="cd-table-q">{row.question}</td>
+                          <td className="cd-table-q">
+                            <div>{row.question}</div>
+                            {(Boolean(ctrl.getSpokenGuide(row.id)) ||
+                              ctrl.hasRescueAlert(row.id) ||
+                              ctrl.hasL2Guide(row.id)) && (
+                              <div className="cd-bank-badges">
+                                {ctrl.getSpokenGuide(row.id) && (
+                                  <Badge variant="outline" className="cd-bank-micro-badge">
+                                    详答
+                                  </Badge>
+                                )}
+                                {ctrl.hasRescueAlert(row.id) && (
+                                  <Badge variant="red" className="cd-bank-micro-badge">
+                                    急救
+                                  </Badge>
+                                )}
+                                {ctrl.hasL2Guide(row.id) && (
+                                  <Badge variant="secondary" className="cd-bank-micro-badge">
+                                    L2
+                                  </Badge>
+                                )}
+                              </div>
+                            )}
+                          </td>
                           <td>
                             <MasteryBadge mastery={m} />
                           </td>
