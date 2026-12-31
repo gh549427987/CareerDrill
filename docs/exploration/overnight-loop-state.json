@@ -1,0 +1,37 @@
+{
+  "startedAt": "2027-01-01T01:51:00+08:00",
+  "closeoutAt": "2027-01-01T07:53:00+08:00",
+  "branch": "feat/v4-studio",
+  "baseMainTag": "v3.0.0",
+  "baseMainCommit": "94f43d5",
+  "backupDir": "D:\\99_ToDelete_Pending\\2027-01-01\\OB_Backups\\career_drill_v3_0_0",
+  "livePluginDir": "D:\\Syncthing-Kopia\\JHUA-Obsidian-Vault\\.obsidian\\plugins\\career-drill",
+  "vaultReadOnlyBaselines": [
+    {
+      "path": "D:\\Syncthing-Kopia\\JHUA-Obsidian-Vault\\02-Areas\\04-工作领域\\01-工作参考\\职业OS\\_drill_data\\progress.json",
+      "length": 97166,
+      "lastWriteTimeUtc": "2026-12-23T10:01:33.5309197Z"
+    },
+    {
+      "path": "D:\\Syncthing-Kopia\\JHUA-Obsidian-Vault\\02-Areas\\04-工作领域\\01-工作参考\\职业OS\\05-面试题库\\00-高频面试刷题总表.md",
+      "length": 32687,
+      "lastWriteTimeUtc": "2026-12-21T15:14:44.0540641Z"
+    }
+  ],
+  "scheduledTasks": {
+    "morningCloseout": "ed4a7a83-a883-453c-b410-3f3ed5b49136/task-137",
+    "fiveHourRestart": "ed4a7a83-a883-453c-b410-3f3ed5b49136/task-138",
+    "heartbeatCron": "ed4a7a83-a883-453c-b410-3f3ed5b49136/task-139"
+  },
+  "silentOvernight": true,
+  "currentStage": "stage-0",
+  "stages": [
+    { "id": "stage-0", "slug": "001-preview-sandbox-and-harness", "status": "in_progress", "commit": null, "deployed": false, "qaVerdict": null },
+    { "id": "stage-1", "slug": "002-spoken-guides-and-project-ammo", "status": "pending", "commit": null, "deployed": false, "qaVerdict": null },
+    { "id": "stage-2", "slug": "003-oral-scaffold-pressure-followup-diff", "status": "pending", "commit": null, "deployed": false, "qaVerdict": null },
+    { "id": "stage-3", "slug": "004-foreign-l2-english-coach", "status": "pending", "commit": null, "deployed": false, "qaVerdict": null },
+    { "id": "stage-4", "slug": "005-jhua-ui-ux-signature-upgrade", "status": "pending", "commit": null, "deployed": false, "qaVerdict": null },
+    { "id": "stage-5", "slug": "006-candidate-deep-calibration-and-polish", "status": "pending", "commit": null, "deployed": false, "qaVerdict": null }
+  ],
+  "history": []
+}

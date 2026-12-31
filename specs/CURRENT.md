@@ -1,0 +1,24 @@
+# 现行需求活索引（`specs/CURRENT.md`）
+
+> 本文件是 CareerDrill v4.0 **当前生效**需求的唯一总入口，专供 `plugin-developer`、`candidate-coach` 与 `adversarial-qa` 读取。
+
+## 一、现行生效模块与 Spec 映射
+
+| 阶段 | 模块 / 域 | 当前生效 Spec | 状态 | 备注 |
+| --- | --- | --- | --- | --- |
+| Stage 0 | 独立浏览器预览沙盒 & E2E 基准 | （待 `candidate-coach` 建档） | `Pending` | `001-preview-sandbox-and-harness` |
+| Stage 1 | 百题口语详答 & 个人项目弹药联动 | — | `Queued` | `002-spoken-guides-and-project-ammo` |
+| Stage 2 | 限时开口脚手架 / 多轮压力追问 / 前后 Diff | — | `Queued` | `003-oral-scaffold-pressure-followup-diff` |
+| Stage 3 | 外企 L2 英语口语特训模式 | — | `Queued` | `004-foreign-l2-english-coach` |
+| Stage 4 | `jhua-ui-ux` 三主题 / 悬浮球 / 快捷键升级 | — | `Queued` | `005-jhua-ui-ux-signature-upgrade` |
+
+## 二、已替代 / 已废弃条款台账
+
+| 旧 Spec 与条款 | 处置 | 现行替代条款 | 生效日期 |
+| --- | --- | --- | --- |
+| （暂无） | — | — | — |
+
+## 三、给 `adversarial-qa` 的读取约定
+1. 先读本文件定位本次审计目标对应的最新 `spec.md`。
+2. 忽略 `docs/exploration/` 中历史草稿。
+3. 重点核验目标 `spec.md` 中 `## 验收与测试契约（For TP / QA）` 全部条目。

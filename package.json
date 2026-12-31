@@ -7,7 +7,9 @@
     "build": "node esbuild.config.mjs",
     "dev": "node esbuild.config.mjs --watch",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/core.test.mjs"
+    "test": "node --test tests/core.test.mjs",
+    "deploy": "node scripts/deploy-obsidian.mjs",
+    "rollback:v3": "node scripts/rollback-v3.mjs"
   },
   "dependencies": {
     "echarts": "^5.6.0",
@@ -21,6 +23,7 @@
     "@types/react-dom": "^18.3.5",
     "esbuild": "^0.25.0",
     "obsidian": "^1.7.2",
+    "playwright-core": "^1.66.1",
     "typescript": "^5.7.2"
   }
 }
