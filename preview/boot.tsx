@@ -1,0 +1,340 @@
+import React, { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Moon,
+  RotateCcw,
+  ShieldCheck,
+  Sun
+} from "lucide-react";
+import CareerDrillPlugin from "../src/main";
+import { WorkspaceApp } from "../src/ui/WorkspaceApp";
+import {
+  DEFAULT_SETTINGS,
+  type CareerDrillSettings,
+  type ProgressStore
+} from "../src/types";
+import {
+  PREVIEW_DATA_FOLDER,
+  createInitialVaultFiles
+} from "./fixture-vault";
+import { spawn as mockSpawn } from "./mock-node";
+import {
+  App,
+  FileSystemAdapter,
+  Notice,
+  getMockCallCount,
+  getMockDelayMs,
+  getMockLastError,
+  getMockMode,
+  setMockDelayMs,
+  setMockMode,
+  subscribeMockMode,
+  type MockMode
+} from "./mock-obsidian";
+
+const PREVIEW_DEFAULT_SETTINGS: Partial<CareerDrillSettings> = {
+  ...DEFAULT_SETTINGS,
+  engineMode: "llm-api",
+  apiFormat: "openai-compatible",
+  apiBaseUrl: "http://preview.mock/v1",
+  apiKey: "preview-mock-key",
+  apiModel: "preview-mock-grader",
+  apiTemperature: 0.2,
+  autoSyncDashboard: true,
+  autoWriteDailyLog: true
+};
+
+interface PreviewControlHandle {
+  setMockMode: (mode: MockMode) => void;
+  getMockMode: () => MockMode;
+  setMockDelayMs: (ms: number) => void;
+  getMockDelayMs: () => number;
+  resetVault: () => Promise<void>;
+  getVaultSnapshot: () => {
+    files: Record<string, string>;
+    progress: ProgressStore;
+    totalAttempts: number;
+    mockMode: MockMode;
+    mockCallCount: number;
+    lastError: string | null;
+  };
+  invokeSpawnCheck: () => { threw: boolean; message: string };
+  jumpToQuestion: (questionId: string) => void;
+  setTheme: (theme: "light" | "dark") => void;
+}
+
+declare global {
+  interface Window {
+    __CAREER_DRILL_PREVIEW__?: PreviewControlHandle;
+  }
+}
+
+function countTotalAttempts(progress: ProgressStore): number {
+  let total = 0;
+  for (const item of Object.values(progress.items ?? {})) {
+    total += Array.isArray(item.history) ? item.history.length : 0;
+  }
+  return total;
+}
+
+function applyBodyTheme(isDark: boolean): void {
+  document.body.classList.remove("theme-light", "theme-dark");
+  document.body.classList.add(isDark ? "theme-dark" : "theme-light");
+}
+
+const adapter = new FileSystemAdapter(createInitialVaultFiles());
+const mockApp = new App(adapter);
+const plugin = new CareerDrillPlugin(
+  mockApp as unknown as CareerDrillPlugin["app"],
+  {
+    id: "career-drill",
+    name: "Career Drill (Preview Sandbox)",
+    version: "3.0.0-preview",
+    author: "CareerDrill",
+    minAppVersion: "1.5.0",
+    description: "Offline browser preview sandbox"
+  }
+);
+
+async function initPlugin(): Promise<void> {
+  await plugin.saveData({ ...PREVIEW_DEFAULT_SETTINGS });
+  await plugin.onload();
+  await plugin.ensureLoaded();
+}
+
+async function resetSandboxVault(): Promise<void> {
+  adapter.reset(createInitialVaultFiles());
+  setMockMode("normal");
+  plugin.controller.tasks = [];
+  plugin.controller.sessionSlots = [];
+  plugin.controller.activeSlotIndex = 0;
+  plugin.controller.sessionLabel = null;
+  plugin.controller.mockSession = null;
+  plugin.controller.activeMockReport = null;
+  await plugin.saveData({ ...PREVIEW_DEFAULT_SETTINGS });
+  await plugin.loadSettings();
+  await plugin.reloadAllData();
+  plugin.controller.startNewSession(plugin.controller.sessionSize, true);
+  plugin.controller.notify();
+  new Notice("已重置内存夹具至初始 20 条作答记录");
+}
+
+const MOCK_MODES: Array<{
+  id: MockMode;
+  label: string;
+  title: string;
+  icon: React.ReactNode;
+}> = [
+  {
+    id: "normal",
+    label: "正常",
+    title: "normal 模式：确定性结构化 Mock 评分响应",
+    icon: <CheckCircle2 size={13} />
+  },
+  {
+    id: "slow",
+    label: "慢响应",
+    title: "slow 模式：延迟 1800ms 后返回，验证批改中与任务队列计时",
+    icon: <Clock size={13} />
+  },
+  {
+    id: "error",
+    label: "模拟报错",
+    title: "error 模式：返回 HTTP 500，验证错误态与草稿保留",
+    icon: <AlertTriangle size={13} />
+  }
+];
+
+const PreviewShell: React.FC = () => {
+  const [ready, setReady] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [mockMode, setMockModeState] = useState<MockMode>(getMockMode());
+  const [isDark, setIsDark] = useState<boolean>(() =>
+    document.body.classList.contains("theme-dark")
+  );
+  const [resetting, setResetting] = useState(false);
+  const [statsSummary, setStatsSummary] = useState({ questions: 0, attempts: 0 });
+
+  useEffect(() => {
+    const syncStats = () => {
+      setStatsSummary({
+        questions: plugin.questions.length,
+        attempts: countTotalAttempts(plugin.progressStore)
+      });
+    };
+
+    const unsubMock = subscribeMockMode((m) => setMockModeState(m));
+    const unsubCtrl = plugin.controller.subscribe(syncStats);
+
+    initPlugin()
+      .then(() => {
+        syncStats();
+        setReady(true);
+      })
+      .catch((err: unknown) => {
+        setLoadError((err as Error)?.message ?? String(err));
+      });
+
+    window.__CAREER_DRILL_PREVIEW__ = {
+      setMockMode: (mode: MockMode) => {
+        setMockMode(mode);
+      },
+      getMockMode: () => getMockMode(),
+      setMockDelayMs: (ms: number) => setMockDelayMs(ms),
+      getMockDelayMs: () => getMockDelayMs(),
+      resetVault: async () => {
+        await resetSandboxVault();
+      },
+      getVaultSnapshot: () => {
+        const files = adapter.snapshot();
+        const rawProgress = files[`${PREVIEW_DATA_FOLDER}/progress.json`];
+        const parsedProgress = rawProgress
+          ? (JSON.parse(rawProgress) as ProgressStore)
+          : { version: 1, updatedAt: "", items: {} };
+        return {
+          files,
+          progress: parsedProgress,
+          totalAttempts: countTotalAttempts(parsedProgress),
+          mockMode: getMockMode(),
+          mockCallCount: getMockCallCount(),
+          lastError: getMockLastError()
+        };
+      },
+      invokeSpawnCheck: () => {
+        try {
+          mockSpawn();
+          return { threw: false, message: "unexpected success" };
+        } catch (err: unknown) {
+          return {
+            threw: true,
+            message: (err as Error)?.message ?? String(err)
+          };
+        }
+      },
+      jumpToQuestion: (questionId: string) => {
+        plugin.controller.jumpToQuestionId(questionId);
+      },
+      setTheme: (theme: "light" | "dark") => {
+        const nextDark = theme === "dark";
+        applyBodyTheme(nextDark);
+        setIsDark(nextDark);
+      }
+    };
+
+    return () => {
+      unsubMock();
+      unsubCtrl();
+    };
+  }, []);
+
+  const handleToggleTheme = () => {
+    const next = !isDark;
+    applyBodyTheme(next);
+    setIsDark(next);
+  };
+
+  const handleReset = async () => {
+    setResetting(true);
+    try {
+      await resetSandboxVault();
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  return (
+    <div className="preview-shell" data-preview-mode={mockMode}>
+      <header className="preview-topbar" role="banner" aria-label="预览沙盒控制条">
+        <div className="preview-topbar-left">
+          <span className="preview-sandbox-badge">
+            <ShieldCheck size={13} />
+            预览沙盒 · 确定性 Mock
+          </span>
+          <span className="preview-sandbox-note">
+            内存数据 · 绝不修改真实 Obsidian 题库与进度
+          </span>
+          {ready && (
+            <span className="preview-stat-pill" aria-label="夹具数据统计">
+              {statsSummary.questions} 题 · {statsSummary.attempts} 条记录
+            </span>
+          )}
+        </div>
+
+        <div className="preview-topbar-right">
+          <div
+            className="preview-mode-group"
+            role="group"
+            aria-label="Mock 评分响应模式"
+          >
+            {MOCK_MODES.map((m) => {
+              const active = mockMode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  data-mode={m.id}
+                  aria-pressed={active}
+                  title={m.title}
+                  className={`preview-mode-btn ${active ? "is-active" : ""}`}
+                  onClick={() => setMockMode(m.id)}
+                >
+                  {m.icon}
+                  <span>{m.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            className="preview-action-btn"
+            disabled={resetting}
+            title="重置内存夹具并恢复初始 20 条作答记录"
+            onClick={handleReset}
+          >
+            <RotateCcw size={13} />
+            <span>{resetting ? "重置中" : "重置夹具"}</span>
+          </button>
+
+          <button
+            type="button"
+            className="preview-action-btn preview-action-btn--icon"
+            aria-label={isDark ? "切换为浅色模式" : "切换为深色模式"}
+            title={isDark ? "切换为浅色模式" : "切换为深色模式"}
+            onClick={handleToggleTheme}
+          >
+            {isDark ? <Sun size={14} /> : <Moon size={14} />}
+          </button>
+        </div>
+      </header>
+
+      <main className="preview-workspace-mount">
+        {loadError ? (
+          <div className="preview-loading" role="alert">
+            预览沙盒加载失败：{loadError}
+          </div>
+        ) : !ready ? (
+          <div className="preview-loading">正在初始化离线夹具与工作台…</div>
+        ) : (
+          <WorkspaceApp ctrl={plugin.controller} />
+        )}
+      </main>
+    </div>
+  );
+};
+
+// Ensure initial theme class exists before React mounts
+if (
+  !document.body.classList.contains("theme-light") &&
+  !document.body.classList.contains("theme-dark")
+) {
+  applyBodyTheme(false);
+}
+
+const mountEl = document.getElementById("preview-root");
+if (mountEl) {
+  createRoot(mountEl).render(<PreviewShell />);
+}

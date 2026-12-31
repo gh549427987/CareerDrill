@@ -5,9 +5,12 @@
   "main": "main.js",
   "scripts": {
     "build": "node esbuild.config.mjs",
+    "build:preview": "node esbuild.preview.mjs",
+    "preview": "node preview/serve.mjs",
     "dev": "node esbuild.config.mjs --watch",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/core.test.mjs",
+    "test:e2e": "node tests/e2e/preview.e2e.mjs",
     "deploy": "node scripts/deploy-obsidian.mjs",
     "rollback:v3": "node scripts/rollback-v3.mjs"
   },

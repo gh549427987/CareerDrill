@@ -6,8 +6,8 @@
 
 | 阶段 | 模块 / 域 | 当前生效 Spec | 状态 | 备注 |
 | --- | --- | --- | --- | --- |
-| Stage 0 | 独立浏览器预览沙盒 & E2E 基准 | （待 `candidate-coach` 建档） | `Pending` | `001-preview-sandbox-and-harness` |
-| Stage 1 | 百题口语详答 & 个人项目弹药联动 | — | `Queued` | `002-spoken-guides-and-project-ammo` |
+| Stage 0 | 独立浏览器预览沙盒 & E2E 基准 | [001-preview-sandbox-and-harness/spec.md](./001-preview-sandbox-and-harness/spec.md) | `Done` | Gate 1 + Gate 2 PASS (`14+15` 单测 + 24 矩阵 E2E) |
+| Stage 1 | 百题口语详答 & 个人项目弹药联动 | [002-spoken-guides-and-project-ammo/spec.md](./002-spoken-guides-and-project-ammo/spec.md) | `Active` | 已建档 `spec.md` / `plan.md` / `tasks.md` |
 | Stage 2 | 限时开口脚手架 / 多轮压力追问 / 前后 Diff | — | `Queued` | `003-oral-scaffold-pressure-followup-diff` |
 | Stage 3 | 外企 L2 英语口语特训模式 | — | `Queued` | `004-foreign-l2-english-coach` |
 | Stage 4 | `jhua-ui-ux` 三主题 / 悬浮球 / 快捷键升级 | — | `Queued` | `005-jhua-ui-ux-signature-upgrade` |
