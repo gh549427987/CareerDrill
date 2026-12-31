@@ -8,6 +8,7 @@ import {
   Timer
 } from "lucide-react";
 import type { DrillController } from "../state";
+import { computeStreakStats } from "../streakTracker";
 import { Badge, Button, Card, CardContent, ProgressBar } from "./primitives";
 import { useController } from "./shared";
 
@@ -28,6 +29,11 @@ export const DailySprintCard: React.FC<{ ctrl: DrillController }> = ({
   const progress = useMemo(
     () => ctrl.getDailySprintProgress(pack),
     [pack, ctrl.version]
+  );
+
+  const streak = useMemo(
+    () => computeStreakStats(ctrl.plugin.progressStore),
+    [ctrl.version]
   );
 
   const completedSet = useMemo(
@@ -157,6 +163,39 @@ export const DailySprintCard: React.FC<{ ctrl: DrillController }> = ({
             注：{pack.fallbackNotes.join("；")}
           </div>
         )}
+
+        <div
+          className="cd-sprint-streak-bar"
+          data-testid="daily-sprint-streak-bar"
+        >
+          <span className="cd-streak-chip">
+            连练{" "}
+            <strong className="cd-mono cd-tabular">
+              {streak.currentStreakDays}
+            </strong>{" "}
+            天
+          </span>
+          <span className="cd-streak-sep" aria-hidden="true">
+            ·
+          </span>
+          <span className="cd-streak-chip">
+            最长{" "}
+            <strong className="cd-mono cd-tabular">
+              {streak.bestStreakDays}
+            </strong>{" "}
+            天
+          </span>
+          <span className="cd-streak-sep" aria-hidden="true">
+            ·
+          </span>
+          <span className="cd-streak-chip is-accent">
+            红转绿{" "}
+            <strong className="cd-mono cd-tabular">
+              {streak.redToGreenCount}
+            </strong>{" "}
+            题
+          </span>
+        </div>
       </CardContent>
     </Card>
   );

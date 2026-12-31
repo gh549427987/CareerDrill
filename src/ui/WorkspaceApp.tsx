@@ -53,6 +53,7 @@ import { buildQuestionMocItems } from "../moc";
 import { ALT_TAB_ORDER, resolveShortcutAction } from "../shortcuts";
 import { formatLocalDate, getMastery } from "../sm2";
 import type { DrillController } from "../state";
+import { computeStreakStats } from "../streakTracker";
 import {
   normalizeUiThemePreset,
   type DrillAttempt,
@@ -698,6 +699,10 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
     () => flattenDrillHistory(ctrl.plugin.progressStore, questions),
     [ctrl.plugin.progressStore, questions, ctrl.version]
   );
+  const streakStats = useMemo(
+    () => computeStreakStats(ctrl.plugin.progressStore),
+    [ctrl.plugin.progressStore, ctrl.version]
+  );
   const attemptCountsByQ = useMemo(() => {
     const map: Record<string, number> = {};
     for (const rec of allHistory) {
@@ -1213,6 +1218,24 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                         </div>
                       </div>
                     )}
+                    {slot.draftAutoRestored && (
+                      <div
+                        className="cd-draft-restored-banner"
+                        data-testid="draft-restored-banner"
+                        role="status"
+                        aria-live="polite"
+                      >
+                        <span>已自动恢复未提交草稿</span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => ctrl.dismissDraftRestoredNotice(q.id)}
+                        >
+                          知道了
+                        </Button>
+                      </div>
+                    )}
                     <OralScaffoldBar
                       questionId={q.id}
                       questionText={q.question}
@@ -1225,6 +1248,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                         void ctrl.setDefaultTargetDuration(sec)
                       }
                       round={1}
+                      elapsedSec={ctrl.stopwatchSec}
                     />
                     <textarea
                       className="cd-textarea cd-textarea--lg"
@@ -1823,6 +1847,74 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                   });
                 }}
               />
+              <Card
+                className="cd-streak-card"
+                data-testid="analytics-streak-card"
+                aria-label="连练打卡与红转绿统计"
+              >
+                <CardContent className="cd-streak-card-body">
+                  <div className="cd-streak-metrics">
+                    <div className="cd-streak-metric">
+                      <span className="cd-streak-metric-lbl">当前连练</span>
+                      <span className="cd-streak-metric-val cd-mono cd-tabular">
+                        {streakStats.currentStreakDays}
+                        <span className="cd-streak-metric-unit"> 天</span>
+                      </span>
+                    </div>
+                    <div className="cd-streak-metric">
+                      <span className="cd-streak-metric-lbl">历史最长</span>
+                      <span className="cd-streak-metric-val cd-mono cd-tabular">
+                        {streakStats.bestStreakDays}
+                        <span className="cd-streak-metric-unit"> 天</span>
+                      </span>
+                    </div>
+                    <div className="cd-streak-metric">
+                      <span className="cd-streak-metric-lbl">红转绿破局</span>
+                      <span className="cd-streak-metric-val cd-mono cd-tabular cd-color-green">
+                        {streakStats.redToGreenCount}
+                        <span className="cd-streak-metric-unit"> 题</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="cd-streak-14-wrap">
+                    <div className="cd-muted-xs">
+                      近 14 天活跃（
+                      <span className="cd-mono cd-tabular">
+                        {streakStats.activeDaysCountLast14}/14
+                      </span>{" "}
+                      天）
+                    </div>
+                    <div
+                      className="cd-streak-14-row"
+                      role="list"
+                      aria-label="近 14 天练习活跃度"
+                    >
+                      {streakStats.activeDaysLast14.map((d) => {
+                        const aria = `${d.date}：${
+                          d.active ? `${d.count} 次作答` : "无作答"
+                        }${d.isToday ? "（今日）" : ""}`;
+                        return (
+                          <div
+                            key={d.date}
+                            role="listitem"
+                            className="cd-streak-14-item"
+                          >
+                            <span
+                              role="img"
+                              aria-label={aria}
+                              title={aria}
+                              className={`cd-streak-day-cell ${
+                                d.active ? "is-active" : "is-idle"
+                              } ${d.isToday ? "is-today" : ""}`}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
               <div className="cd-kpi-grid">
                 <Card>
                   <CardContent className="cd-kpi">

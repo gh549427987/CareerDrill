@@ -1962,6 +1962,164 @@ async function main() {
     await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.setTheme("light"));
     console.log("[e2e] Stage 7 GJ-02 (Track D copy resolve/reject & 4-matrix overflow) passed.");
 
+    // =========================================================================
+    // Stage 9 (Wave 1 / v4.1.0): Spoken Fluency, Streak Tracker & Draft Vault
+    // =========================================================================
+    await page.evaluate(async () => {
+      await window.__CAREER_DRILL_PREVIEW__.resetVault();
+    });
+    await page.getByRole("tab", { name: /刷题工作台/ }).click();
+    await page.getByTestId("oral-scaffold-bar").waitFor({ timeout: 4000 });
+
+    // GJ-01: Clean draft produces 0 fillers; filler draft shows non-blocking pill & submit remains enabled
+    const s9Textarea = page.locator("textarea.cd-textarea--lg").first();
+    await s9Textarea.fill("先查 logcat 报错，然后做分桶复现。KrabAgent works like a proxy.");
+    await page.waitForTimeout(120);
+    const cleanPillText = await page.getByTestId("fluency-filler-pill").innerText();
+    assert.ok(cleanPillText.includes("0 口头禅"), `Expected clean pill, got: ${cleanPillText}`);
+
+    await s9Textarea.fill("呃那个，就是，然后呢，然后又查了日志，It was, like, um, really slow, you know.");
+    await page.waitForTimeout(120);
+    const warnPill = page.getByTestId("fluency-filler-pill");
+    const warnPillText = await warnPill.innerText();
+    assert.ok(warnPillText.includes("口头禅") && !warnPillText.includes("0 口头禅"), `Expected filler pill warning, got: ${warnPillText}`);
+    await warnPill.click();
+    await page.locator(".cd-fluency-tip[role='status']").waitFor({ timeout: 2500 });
+    const submitBtnDisabled = await page.getByRole("button", { name: /提交并下一题|提交本题评分/ }).first().isDisabled();
+    assert.equal(submitBtnDisabled, false, "Filler pill MUST be non-blocking (submit button stays enabled)");
+    console.log("[e2e] Stage 9 GJ-01 (CN/EN filler detection zero-false-positive & non-blocking pill) passed.");
+
+    // GJ-02: Measured speaking pace (>= 10s shown with tabular-nums, < 10s suppressed)
+    const answer160 = "先说核心结论再给真实数据证据链与取舍边界。".repeat(8); // ~160 chars
+    await page.evaluate((ans) => {
+      window.__CAREER_DRILL_PREVIEW__.seedEvalRoundOnSlot("Q-001", ans, 45);
+    }, answer160);
+    const fluencyStrip45 = page.getByTestId("eval-fluency-strip").first();
+    await fluencyStrip45.waitFor({ timeout: 3000 });
+    const strip45Text = await fluencyStrip45.innerText();
+    assert.ok(strip45Text.includes("字/分") && !strip45Text.includes("NaN"), `Expected measured CPM in EvalFeedbackCard, got: ${strip45Text}`);
+    const paceFvn = await fluencyStrip45.evaluate((el) => {
+      const target = el.querySelector(".cd-tabular");
+      return target ? getComputedStyle(target).fontVariantNumeric : "";
+    });
+    assert.ok(paceFvn.includes("tabular-nums"), `Expected tabular-nums on pace readout, got "${paceFvn}"`);
+
+    await page.evaluate((ans) => {
+      window.__CAREER_DRILL_PREVIEW__.seedEvalRoundOnSlot("Q-001", ans, 6);
+    }, answer160);
+    await page.waitForTimeout(120);
+    const strip6Text = await page.getByTestId("eval-fluency-strip").first().innerText();
+    assert.ok(
+      !strip6Text.includes("字/分") && !strip6Text.includes("WPM") && !strip6Text.includes("NaN"),
+      `Duration < 10s MUST suppress measured pace, got: ${strip6Text}`
+    );
+    console.log("[e2e] Stage 9 GJ-02 (measured pace >=10s tabular-nums & <10s suppression) passed.");
+
+    // GJ-03: Streak & Red-to-Green stats in DailySprintCard + Analytics 14-day bar
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.seedStreakProgressFixture();
+    });
+    await page.waitForTimeout(150);
+    const sprintStreakText = (
+      await page.getByTestId("daily-sprint-streak-bar").innerText()
+    ).replace(/\s+/g, " ").trim();
+    assert.ok(
+      sprintStreakText.includes("连练 3 天") && sprintStreakText.includes("红转绿 2 题"),
+      `Expected streak=3 & redToGreen=2 in DailySprintCard, got: ${sprintStreakText}`
+    );
+
+    await page.getByRole("tab", { name: /数据仪表盘/ }).click();
+    const analyticsStreakCard = page.getByTestId("analytics-streak-card");
+    await analyticsStreakCard.waitFor({ timeout: 4000 });
+    const analyticsStreakText = await analyticsStreakCard.innerText();
+    assert.ok(
+      analyticsStreakText.includes("3") && analyticsStreakText.includes("2"),
+      `Expected streak numbers in Analytics card, got: ${analyticsStreakText}`
+    );
+    const dayCells = await page.evaluate(() => {
+      const cells = Array.from(document.querySelectorAll('[data-testid="analytics-streak-card"] .cd-streak-day-cell'));
+      return cells.map((c) => ({
+        role: c.getAttribute("role"),
+        aria: c.getAttribute("aria-label") || ""
+      }));
+    });
+    assert.equal(dayCells.length, 14, `Expected exactly 14 streak day cells, got ${dayCells.length}`);
+    for (const c of dayCells) {
+      assert.equal(c.role, "img");
+      assert.ok(/\d{4}-\d{2}-\d{2}/.test(c.aria) && c.aria.includes("作答"), `Invalid day aria-label: "${c.aria}"`);
+    }
+
+    // Overflow check on Analytics with streak card across Light/Dark & 1440/1024
+    for (const vp of viewports) {
+      await page.setViewportSize(vp);
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate((t) => window.__CAREER_DRILL_PREVIEW__.setTheme(t), theme);
+        await page.waitForTimeout(140);
+        const ov = await page.evaluate(() => ({
+          sw: document.documentElement.scrollWidth,
+          iw: window.innerWidth
+        }));
+        assert.ok(
+          ov.sw <= ov.iw + 1,
+          `Stage 9 Analytics streak overflow at ${vp.width}x${vp.height} ${theme}: ${ov.sw} > ${ov.iw}`
+        );
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.setTheme("light"));
+    console.log("[e2e] Stage 9 GJ-03 (streak & red-to-green in DailySprintCard + Analytics 14-day aria-labels) passed.");
+
+    // GJ-04: Universal draft vault survives all 4 batch replacement methods + auto-restore banner
+    await page.getByRole("tab", { name: /刷题工作台/ }).click();
+    await page.waitForTimeout(120);
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-001");
+      window.__CAREER_DRILL_PREVIEW__.setSlotDraftById("Q-001", "我在 Creed v45→v70 里先锁帧率基线");
+      window.__CAREER_DRILL_PREVIEW__.startNewSessionBatch(5);
+      window.__CAREER_DRILL_PREVIEW__.startRedDrillBatch();
+      window.__CAREER_DRILL_PREVIEW__.startDailySprintBatch();
+      window.__CAREER_DRILL_PREVIEW__.loadRemediationBatch(["Q-003"]);
+      window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-001");
+    });
+    const restoredBanner = page.getByTestId("draft-restored-banner");
+    await restoredBanner.waitFor({ timeout: 3000 });
+    const restoredBannerRole = await restoredBanner.getAttribute("role");
+    const restoredBannerText = await restoredBanner.innerText();
+    assert.equal(restoredBannerRole, "status");
+    assert.ok(restoredBannerText.includes("已自动恢复未提交草稿"), `Expected restore banner text, got: ${restoredBannerText}`);
+    const restoredDraftVal = await page.locator("textarea.cd-textarea--lg").first().inputValue();
+    assert.equal(restoredDraftVal, "我在 Creed v45→v70 里先锁帧率基线");
+    await restoredBanner.getByRole("button", { name: /知道了/ }).click();
+    await page.waitForTimeout(120);
+    assert.equal(await page.getByTestId("draft-restored-banner").count(), 0);
+    console.log("[e2e] Stage 9 GJ-04 (universal draft vault across all 4 batch methods + restore banner) passed.");
+
+    // Verify 6 themes (porcelain/sage/azure × light/dark) Studio overflow
+    for (const preset of ["porcelain", "sage", "azure"]) {
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate(
+          ({ p, t }) => {
+            window.__CAREER_DRILL_PREVIEW__.setThemePreset(p);
+            window.__CAREER_DRILL_PREVIEW__.setTheme(t);
+          },
+          { p: preset, t: theme }
+        );
+        await page.waitForTimeout(120);
+        const ov = await page.evaluate(() => ({
+          sw: document.documentElement.scrollWidth,
+          iw: window.innerWidth
+        }));
+        assert.ok(
+          ov.sw <= ov.iw + 1,
+          `Stage 9 Studio overflow at ${preset}/${theme}: ${ov.sw} > ${ov.iw}`
+        );
+      }
+    }
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.setThemePreset("porcelain");
+      window.__CAREER_DRILL_PREVIEW__.setTheme("light");
+    });
+
     // Final global invariants
     assert.deepEqual(dialogs, [], `Unexpected native dialogs: ${JSON.stringify(dialogs)}`);
     assert.deepEqual(
@@ -1980,7 +2138,7 @@ async function main() {
       `Unexpected pageerror messages: ${JSON.stringify(pageErrors)}`
     );
 
-    console.log("[e2e] ALL Stage 0–7 checks PASSED (0 console.error, 0 pageerror, 0 external requests).");
+    console.log("[e2e] ALL Stage 0–9 checks PASSED (0 console.error, 0 pageerror, 0 external requests).");
   } finally {
     if (browser) {
       await browser.close().catch(() => {});

@@ -22,6 +22,7 @@ import {
   MAX_ROUNDS_PER_SLOT,
   normalizePersona
 } from "../engine";
+import { analyzeSpokenFluency } from "../fluencyAnalyzer";
 import type { DrillController } from "../state";
 import {
   normalizeUiThemePreset,
@@ -384,6 +385,20 @@ export const EvalFeedbackCard: React.FC<{
   const [savingManualFact, setSavingManualFact] = useState(false);
 
   const ev = evalRound.evalResult;
+  const fluency = analyzeSpokenFluency(
+    evalRound.userAnswer,
+    evalRound.durationSec
+  );
+  const topFillerText = fluency.fillerHits
+    .slice(0, 3)
+    .map((h) => h.token)
+    .join("、");
+  const paceBadgeVariant =
+    fluency.paceBand === "golden"
+      ? "green"
+      : fluency.paceBand === "fast" || fluency.paceBand === "slow"
+      ? "amber"
+      : "outline";
   const verdictVariant =
     ev.verdict === "green" ? "green" : ev.verdict === "yellow" ? "amber" : "red";
   const verdictText =
@@ -457,7 +472,7 @@ export const EvalFeedbackCard: React.FC<{
                   <Badge variant="outline">{evalRound.engineLabel}</Badge>
                 )}
               </div>
-              <div className="cd-muted-xs">
+              <div className="cd-muted-xs cd-tabular">
                 {typeof evalRound.durationSec === "number"
                   ? `耗时 ${evalRound.durationSec.toFixed(1)}s`
                   : ""}
@@ -466,6 +481,30 @@ export const EvalFeedbackCard: React.FC<{
                       typeof evalRound.durationSec === "number" ? " · " : ""
                     }下次复习 ${progress.nextReviewDate}（+${progress.intervalDays}天）`
                   : ""}
+              </div>
+              <div
+                className="cd-eval-fluency-strip"
+                data-testid="eval-fluency-strip"
+              >
+                <Badge
+                  variant={fluency.totalFillers > 0 ? "amber" : "green"}
+                  className="cd-mono cd-tabular"
+                >
+                  {fluency.totalFillers > 0
+                    ? `口头禅 ${fluency.totalFillers} 处（${topFillerText}）`
+                    : "口头禅 0 处"}
+                </Badge>
+                {fluency.paceAvailable ? (
+                  <Badge
+                    variant={paceBadgeVariant}
+                    className="cd-mono cd-tabular"
+                    title={fluency.paceTip}
+                  >
+                    {fluency.primaryPaceLabel} · {fluency.paceFeedback}
+                  </Badge>
+                ) : (
+                  <span className="cd-muted-xs">耗时 &lt; 10s，未计实测语速</span>
+                )}
               </div>
             </div>
           </div>

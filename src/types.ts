@@ -67,6 +67,7 @@ export interface SessionSlot {
   errorMessage?: string;
   showAnchor: boolean;
   nonBlindRevealed?: boolean;
+  draftAutoRestored?: boolean;
 }
 
 export interface GradingTask {

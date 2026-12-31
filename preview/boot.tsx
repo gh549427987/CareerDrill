@@ -97,6 +97,17 @@ interface PreviewControlHandle {
   forceCurrentSlotError: (errorMessage: string) => void;
   setSlotDraftById: (questionId: string, draft: string) => void;
   getSlotDraftById: (questionId: string) => string | null;
+  getUnsavedDraftCacheSize: () => number;
+  startNewSessionBatch: (size?: number) => void;
+  startRedDrillBatch: () => boolean;
+  startDailySprintBatch: () => number;
+  loadRemediationBatch: (questionIds: string[]) => number;
+  seedEvalRoundOnSlot: (
+    questionId: string,
+    userAnswer: string,
+    durationSec: number
+  ) => void;
+  seedStreakProgressFixture: () => void;
 }
 
 declare global {
@@ -158,6 +169,7 @@ async function resetSandboxVault(): Promise<void> {
   plugin.controller.activeMockReport = null;
   plugin.controller.l2DraftsByQid = {};
   plugin.controller.l2UndoByQid = {};
+  plugin.controller.clearUnsavedDraftCache();
   plugin.controller.invalidateDailySprintPack();
   await plugin.saveData({ ...PREVIEW_DEFAULT_SETTINGS });
   await plugin.loadSettings();
@@ -351,6 +363,113 @@ const PreviewShell: React.FC = () => {
           (s) => s.question.id === questionId
         );
         return slot ? slot.draft : null;
+      },
+      getUnsavedDraftCacheSize: () =>
+        plugin.controller.unsavedDraftCacheSize,
+      startNewSessionBatch: (size?: number) => {
+        plugin.controller.startNewSession(size);
+      },
+      startRedDrillBatch: () => plugin.controller.startRedDrillSession(10),
+      startDailySprintBatch: () => plugin.controller.startDailySprintSession(),
+      loadRemediationBatch: (questionIds: string[]) =>
+        plugin.controller.loadQuestionsForRemediation(questionIds, "模考短板复刷"),
+      seedEvalRoundOnSlot: (
+        questionId: string,
+        userAnswer: string,
+        durationSec: number
+      ) => {
+        plugin.controller.jumpToQuestionId(questionId);
+        const slot = plugin.controller.sessionSlots.find(
+          (s) => s.question.id === questionId
+        );
+        if (!slot) return;
+        slot.evalRounds = [
+          {
+            round: 1,
+            isFollowUp: false,
+            promptQuestion: slot.question.question,
+            userAnswer,
+            durationSec,
+            engineLabel: "preview-mock",
+            timestamp: new Date().toISOString(),
+            evalResult: {
+              score: 8,
+              verdict: "green",
+              summary: "结构清晰，数据与边界交代到位。",
+              hit_points: ["核心结论先行"],
+              missing_points: [],
+              bonus_reminders: [],
+              red_flags: [],
+              corrections: [],
+              ideal_answer_zh: "核心结论 + 证据链 + 边界。",
+              ideal_answer_en: "Takeaway + Example + Trade-off.",
+              follow_up_question: "",
+              extracted_facts: []
+            }
+          }
+        ];
+        slot.status = "done";
+        plugin.controller.notify();
+      },
+      seedStreakProgressFixture: () => {
+        const now = new Date();
+        const localIso = (daysAgo: number) => {
+          const dt = new Date(
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate() - daysAgo,
+            12,
+            0,
+            0
+          );
+          return dt.toISOString();
+        };
+        const mkAttempt = (daysAgo: number, score: number) => ({
+          timestamp: localIso(daysAgo),
+          engine: "preview-mock",
+          userAnswer: "fixture answer",
+          score,
+          verdict:
+            score >= 8
+              ? ("green" as const)
+              : score >= 6
+              ? ("yellow" as const)
+              : ("red" as const),
+          summary: "fixture",
+          missingPoints: [],
+          redFlags: []
+        });
+        plugin.progressStore.items = {
+          "Q-001": {
+            id: "Q-001",
+            mastery: "green",
+            attemptsCount: 2,
+            bestScore: 8,
+            lastScore: 8,
+            avgScore: 6,
+            easeFactor: 2.5,
+            intervalDays: 3,
+            repetitions: 2,
+            nextReviewDate: "2027-01-03",
+            lastPracticedAt: localIso(0),
+            history: [mkAttempt(2, 4), mkAttempt(0, 8)]
+          },
+          "Q-002": {
+            id: "Q-002",
+            mastery: "green",
+            attemptsCount: 2,
+            bestScore: 9,
+            lastScore: 9,
+            avgScore: 7,
+            easeFactor: 2.5,
+            intervalDays: 3,
+            repetitions: 2,
+            nextReviewDate: "2027-01-03",
+            lastPracticedAt: localIso(1),
+            history: [mkAttempt(2, 5), mkAttempt(1, 9)]
+          }
+        };
+        plugin.controller.notify();
       }
     };
 

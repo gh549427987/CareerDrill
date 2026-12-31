@@ -5,8 +5,10 @@ import {
   Clock,
   FilePlus2,
   Languages,
+  MessageSquareText,
   Undo2
 } from "lucide-react";
+import { analyzeSpokenFluency } from "../fluencyAnalyzer";
 import {
   PACING_TARGETS,
   estimateSpeakingDuration,
@@ -33,6 +35,7 @@ export interface OralScaffoldBarProps {
   round?: number;
   compact?: boolean;
   initialLanguage?: ScaffoldLang;
+  elapsedSec?: number;
 }
 
 export const OralScaffoldBar: React.FC<OralScaffoldBarProps> = ({
@@ -44,7 +47,8 @@ export const OralScaffoldBar: React.FC<OralScaffoldBarProps> = ({
   onPersistTargetSec,
   round = 1,
   compact = false,
-  initialLanguage
+  initialLanguage,
+  elapsedSec
 }) => {
   const defaultLang: ScaffoldLang =
     initialLanguage ?? (isForeignL2QuestionId(questionId) ? "en" : "zh");
@@ -59,6 +63,7 @@ export const OralScaffoldBar: React.FC<OralScaffoldBarProps> = ({
     Partial<Record<SelfCheckId, boolean>>
   >({});
   const [activeHintId, setActiveHintId] = useState<SelfCheckId | null>(null);
+  const [fillerTipOpen, setFillerTipOpen] = useState(false);
 
   // Reset per-question ephemeral UI state
   useEffect(() => {
@@ -73,6 +78,7 @@ export const OralScaffoldBar: React.FC<OralScaffoldBarProps> = ({
     setStatusNote("");
     setManualChecks({});
     setActiveHintId(null);
+    setFillerTipOpen(false);
   }, [questionId, round, initialLanguage]);
 
   // Clear undo when draft is manually cleared
@@ -97,6 +103,27 @@ export const OralScaffoldBar: React.FC<OralScaffoldBarProps> = ({
     () => evaluateSelfChecks(draft, manualChecks),
     [draft, manualChecks]
   );
+
+  const fluency = useMemo(
+    () => analyzeSpokenFluency(draft, elapsedSec),
+    [draft, elapsedSec]
+  );
+
+  const topFillerTokens = useMemo(
+    () =>
+      fluency.fillerHits
+        .slice(0, 3)
+        .map((h) => h.token)
+        .join("、"),
+    [fluency.fillerHits]
+  );
+
+  const primaryFillerTip = fluency.fillerHits[0]?.tip ?? "";
+  const fillerStripId = `cd-fluency-tip-${questionId}-r${round}`;
+  const showFillerRow =
+    fluency.totalFillers > 0 ||
+    (!compact && fluency.effectiveUnits >= 8) ||
+    fluency.paceAvailable;
 
   const activeHintItem = useMemo(
     () => checks.find((c) => c.id === activeHintId) ?? null,
@@ -395,6 +422,59 @@ export const OralScaffoldBar: React.FC<OralScaffoldBarProps> = ({
         <div className="cd-selfcheck-hint is-warn" role="status">
           <AlertTriangle size={13} className="cd-shrink-0" />
           <span>{noBlameItem.hint}</span>
+        </div>
+      )}
+
+      {/* Gentle Non-Blocking Spoken Fluency & Filler Pill */}
+      {showFillerRow && (
+        <div className="cd-fluency-inline">
+          <div className="cd-row-gap-xs cd-wrap">
+            {fluency.totalFillers > 0 ? (
+              <button
+                type="button"
+                className="cd-fluency-pill is-warn"
+                data-testid="fluency-filler-pill"
+                aria-expanded={fillerTipOpen}
+                aria-controls={fillerStripId}
+                onClick={() => setFillerTipOpen((v) => !v)}
+              >
+                <MessageSquareText size={11} />
+                <span className="cd-mono cd-tabular">
+                  口头禅 {fluency.totalFillers} 处（{topFillerTokens}）
+                </span>
+              </button>
+            ) : !compact && fluency.effectiveUnits >= 8 ? (
+              <span
+                className="cd-fluency-pill is-clean"
+                data-testid="fluency-filler-pill"
+              >
+                <Check size={11} />
+                <span className="cd-mono cd-tabular">表达干净 · 0 口头禅</span>
+              </span>
+            ) : null}
+
+            {fluency.paceAvailable && (
+              <span
+                className={`cd-fluency-pill is-pace-${fluency.paceBand}`}
+                title={fluency.paceTip}
+              >
+                <span className="cd-mono cd-tabular">
+                  {fluency.primaryPaceLabel}
+                </span>
+                <span>{fluency.paceFeedback}</span>
+              </span>
+            )}
+          </div>
+
+          {fluency.totalFillers > 0 && (
+            <SmoothCollapse id={fillerStripId} open={fillerTipOpen}>
+              <div className="cd-fluency-tip" role="status">
+                <span>
+                  温和提示（不拦截提交）：{primaryFillerTip}
+                </span>
+              </div>
+            </SmoothCollapse>
+          )}
         </div>
       )}
     </div>

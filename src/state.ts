@@ -68,6 +68,15 @@ import { buildWeeklyReport } from "./weeklyReport";
 
 type Listener = () => void;
 
+export interface CachedUnsavedDraft {
+  draft: string;
+  followUpDraft: string;
+  followUpFromSubmittedRound?: boolean;
+  updatedAt: number;
+}
+
+export const MAX_UNSAVED_DRAFT_CACHE = 100;
+
 function makeSlot(question: DrillQuestion): SessionSlot {
   return {
     question,
@@ -91,6 +100,8 @@ export class DrillController {
   private writeChain: Promise<void> = Promise.resolve();
   // Keeps metadata for questions even if user switched to a new session while a task was running
   private questionCache = new Map<string, DrillQuestion>();
+  // Universal in-memory LRU vault for unsubmitted Studio drafts (never written to disk/vault)
+  private unsavedDraftCache = new Map<string, CachedUnsavedDraft>();
 
   version = 0;
   sectionFilter = "ALL";
@@ -290,17 +301,187 @@ export class DrillController {
     this.notify();
   }
 
+  get unsavedDraftCacheSize(): number {
+    return this.unsavedDraftCache.size;
+  }
+
+  clearUnsavedDraftCache(): void {
+    this.unsavedDraftCache.clear();
+    for (const s of this.sessionSlots) {
+      s.draftAutoRestored = false;
+    }
+  }
+
+  dismissDraftRestoredNotice(questionId: string): void {
+    const slot = this.findSlot(questionId);
+    if (!slot || !slot.draftAutoRestored) return;
+    slot.draftAutoRestored = false;
+    this.notify();
+  }
+
+  private hasUnsubmittedMainDraft(slot: SessionSlot): boolean {
+    const trimmed = slot.draft.trim();
+    if (!trimmed) return false;
+    // Ignore draft that matches an already-submitted in-flight main task
+    const inFlightSame = this.tasks.some(
+      (t) =>
+        (t.status === "queued" || t.status === "running") &&
+        !t.isFollowUp &&
+        (t.source ?? "studio") === "studio" &&
+        t.questionId === slot.question.id &&
+        t.answer.trim() === trimmed
+    );
+    if (inFlightSame) return false;
+    for (let i = slot.evalRounds.length - 1; i >= 0; i--) {
+      const round = slot.evalRounds[i];
+      if (!round.isFollowUp) {
+        return round.userAnswer.trim() !== trimmed;
+      }
+    }
+    return true;
+  }
+
+  private writeDraftCacheEntry(
+    questionId: string,
+    draft: string,
+    followUpDraft: string,
+    followUpFromSubmittedRound = false
+  ): boolean {
+    if (draft.trim().length === 0 && followUpDraft.trim().length === 0) {
+      return false;
+    }
+    this.unsavedDraftCache.delete(questionId);
+    this.unsavedDraftCache.set(questionId, {
+      draft,
+      followUpDraft,
+      followUpFromSubmittedRound:
+        followUpDraft.trim().length > 0 ? followUpFromSubmittedRound : false,
+      updatedAt: Date.now()
+    });
+    while (this.unsavedDraftCache.size > MAX_UNSAVED_DRAFT_CACHE) {
+      const oldestKey = this.unsavedDraftCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.unsavedDraftCache.delete(oldestKey);
+    }
+    return true;
+  }
+
+  private clearDraftCacheField(
+    questionId: string,
+    field: "main" | "followUp" | "all"
+  ): void {
+    if (field === "all") {
+      this.unsavedDraftCache.delete(questionId);
+      return;
+    }
+    const existing = this.unsavedDraftCache.get(questionId);
+    if (!existing) return;
+    const nextDraft = field === "main" ? "" : existing.draft;
+    const nextFollowUp = field === "followUp" ? "" : existing.followUpDraft;
+    if (nextDraft.trim().length === 0 && nextFollowUp.trim().length === 0) {
+      this.unsavedDraftCache.delete(questionId);
+      return;
+    }
+    this.writeDraftCacheEntry(
+      questionId,
+      nextDraft,
+      nextFollowUp,
+      field === "followUp" ? false : Boolean(existing.followUpFromSubmittedRound)
+    );
+  }
+
+  private stashSlotsToDraftCache(slots: SessionSlot[]): number {
+    let stashed = 0;
+    for (const s of slots) {
+      const qid = s.question.id;
+      const hasEval = s.evalRounds.length > 0;
+      const main = this.hasUnsubmittedMainDraft(s) ? s.draft : "";
+      const followUp = s.followUpDraft.trim().length > 0 ? s.followUpDraft : "";
+      if (!main && !followUp) continue;
+      const existing = this.unsavedDraftCache.get(qid);
+      // Do not carry forward stale cached main draft when main round is already submitted
+      const mergedDraft = hasEval ? main : main || existing?.draft || "";
+      const mergedFollowUp = followUp || existing?.followUpDraft || "";
+      const fromSubmitted =
+        followUp.trim().length > 0
+          ? hasEval
+          : Boolean(existing?.followUpFromSubmittedRound);
+      if (
+        this.writeDraftCacheEntry(
+          qid,
+          mergedDraft,
+          mergedFollowUp,
+          fromSubmitted
+        )
+      ) {
+        stashed++;
+      }
+    }
+    return stashed;
+  }
+
+  private hydrateSlotFromDraftCache(slot: SessionSlot): boolean {
+    const qid = slot.question.id;
+    const cached = this.unsavedDraftCache.get(qid);
+    if (!cached) return false;
+    // Touch entry to refresh LRU recency
+    this.unsavedDraftCache.delete(qid);
+    this.unsavedDraftCache.set(qid, cached);
+
+    let restoredMain = false;
+    let restoredFollowUp = false;
+    if (slot.draft.trim().length === 0 && cached.draft.trim().length > 0) {
+      slot.draft = cached.draft;
+      restoredMain = true;
+    }
+    // Never resurrect a submitted-round follow-up draft onto a fresh Round-1 slot
+    if (
+      (slot.evalRounds.length > 0 || !cached.followUpFromSubmittedRound) &&
+      slot.followUpDraft.trim().length === 0 &&
+      cached.followUpDraft.trim().length > 0
+    ) {
+      slot.followUpDraft = cached.followUpDraft;
+      restoredFollowUp = true;
+    }
+    // Only show main-composer restore banner when a main draft was actually restored
+    if (restoredMain) {
+      slot.draftAutoRestored = true;
+    }
+    return restoredMain || restoredFollowUp;
+  }
+
+  private formatDraftVaultNote(stashed: number, restored: number): string {
+    const parts: string[] = [];
+    if (stashed > 0) parts.push(`已暂存 ${stashed} 题`);
+    if (restored > 0) parts.push(`已恢复 ${restored} 题`);
+    if (parts.length === 0) return "";
+    return `（${parts.join(" · ")}未提交草稿）`;
+  }
+
   setSlotDraft(questionId: string, val: string): void {
     const slot = this.findSlot(questionId);
     if (!slot) return;
     slot.draft = val;
+    if (val.trim().length === 0) {
+      slot.draftAutoRestored = false;
+      this.clearDraftCacheField(questionId, "main");
+    } else if (slot.draftAutoRestored) {
+      // Once candidate actively edits, keep draft in sync if they later switch away
+      this.writeDraftCacheEntry(questionId, val, slot.followUpDraft);
+    }
     this.notify();
   }
 
   setL2Draft(questionId: string, val: string): void {
     this.l2DraftsByQid[questionId] = val;
     const slot = this.findSlot(questionId);
-    if (slot) slot.draft = val;
+    if (slot) {
+      slot.draft = val;
+      if (val.trim().length === 0) {
+        slot.draftAutoRestored = false;
+        this.clearDraftCacheField(questionId, "main");
+      }
+    }
     this.notify();
   }
 
@@ -313,6 +494,12 @@ export class DrillController {
     const slot = this.findSlot(questionId);
     if (!slot) return;
     slot.followUpDraft = val;
+    if (val.trim().length === 0) {
+      this.clearDraftCacheField(questionId, "followUp");
+      if (slot.draft.trim().length === 0) {
+        slot.draftAutoRestored = false;
+      }
+    }
     this.notify();
   }
 
@@ -469,6 +656,7 @@ export class DrillController {
       if (!silent) new Notice("当前筛选范围没有题目");
       return;
     }
+    const stashedCount = this.stashSlotsToDraftCache(this.sessionSlots);
     const exclude = new Set(this.sessionSlots.map((s) => s.question.id));
     const batch = pickQuestionBatch(
       pool,
@@ -478,12 +666,20 @@ export class DrillController {
       exclude
     );
     batch.forEach((q) => this.questionCache.set(q.id, q));
-    this.sessionSlots = batch.map(makeSlot);
+    let restoredCount = 0;
+    this.sessionSlots = batch.map((q) => {
+      const slot = makeSlot(q);
+      if (this.hydrateSlotFromDraftCache(slot)) restoredCount++;
+      return slot;
+    });
     this.activeSlotIndex = 0;
     this.stopStopwatch();
     this.stopwatchSec = 0;
     if (!silent) {
-      new Notice(`已生成 ${batch.length} 题新问卷，答完每题可立即切下一题`);
+      const vaultNote = this.formatDraftVaultNote(stashedCount, restoredCount);
+      new Notice(
+        `已生成 ${batch.length} 题新问卷，答完每题可立即切下一题${vaultNote}`
+      );
     }
     this.notify();
   }
@@ -498,21 +694,28 @@ export class DrillController {
       new Notice("🎉 当前暂无红题或黄题！可以先开启普通新问卷积累作答。");
       return false;
     }
+    const stashedCount = this.stashSlotsToDraftCache(this.sessionSlots);
     result.questions.forEach((q) => this.questionCache.set(q.id, q));
-    this.sessionSlots = result.questions.map(makeSlot);
+    let restoredCount = 0;
+    this.sessionSlots = result.questions.map((q) => {
+      const slot = makeSlot(q);
+      if (this.hydrateSlotFromDraftCache(slot)) restoredCount++;
+      return slot;
+    });
     this.activeSlotIndex = 0;
     this.sessionLabel = result.fellBackToYellow
       ? `黄题回退专卷（${result.questions.length}/${result.totalMatched}）`
       : `红题攻坚专卷（${result.questions.length}/${result.totalMatched}）`;
     this.stopStopwatch();
     this.stopwatchSec = 0;
+    const vaultNote = this.formatDraftVaultNote(stashedCount, restoredCount);
     if (result.fellBackToYellow) {
       new Notice(
-        `当前暂无红题，已回退打包 ${result.questions.length} 道黄题（按分数升序），已切到第 1 题`
+        `当前暂无红题，已回退打包 ${result.questions.length} 道黄题（按分数升序），已切到第 1 题${vaultNote}`
       );
     } else {
       new Notice(
-        `🔥 红题攻坚专卷已开启：已按分数升序打包 ${result.questions.length} 道红题（共 ${result.totalMatched} 题），已切到第 1 题`
+        `🔥 红题攻坚专卷已开启：已按分数升序打包 ${result.questions.length} 道红题（共 ${result.totalMatched} 题），已切到第 1 题${vaultNote}`
       );
     }
     this.notify();
@@ -596,26 +799,6 @@ export class DrillController {
     );
   }
 
-  private makeSlotPreservingDraft(
-    q: DrillQuestion,
-    prevById: Map<string, SessionSlot>
-  ): { slot: SessionSlot; preserved: boolean } {
-    const slot = makeSlot(q);
-    const prev = prevById.get(q.id);
-    let preserved = false;
-    if (prev) {
-      if (prev.draft.trim().length > 0) {
-        slot.draft = prev.draft;
-        preserved = true;
-      }
-      if (prev.followUpDraft.trim().length > 0) {
-        slot.followUpDraft = prev.followUpDraft;
-        preserved = true;
-      }
-    }
-    return { slot, preserved };
-  }
-
   private resolveUniqueQuestionsByIds(questionIds: string[]): DrillQuestion[] {
     const resolved: DrillQuestion[] = [];
     const seen = new Set<string>();
@@ -649,12 +832,12 @@ export class DrillController {
       return 0;
     }
 
-    const prevById = new Map(this.sessionSlots.map((s) => [s.question.id, s]));
-    let preservedCount = 0;
+    const stashedCount = this.stashSlotsToDraftCache(this.sessionSlots);
+    let restoredCount = 0;
     questions.forEach((q) => this.questionCache.set(q.id, q));
     this.sessionSlots = questions.map((q) => {
-      const { slot, preserved } = this.makeSlotPreservingDraft(q, prevById);
-      if (preserved) preservedCount++;
+      const slot = makeSlot(q);
+      if (this.hydrateSlotFromDraftCache(slot)) restoredCount++;
       return slot;
     });
 
@@ -686,8 +869,7 @@ export class DrillController {
     this.stopStopwatch();
     this.stopwatchSec = 0;
 
-    const draftNote =
-      preservedCount > 0 ? `（已保留 ${preservedCount} 题未提交草稿）` : "";
+    const draftNote = this.formatDraftVaultNote(stashedCount, restoredCount);
     new Notice(
       `已开启今日 15 分钟冲刺包（${questions.length} 题），已定位第 ${
         this.activeSlotIndex + 1
@@ -707,20 +889,19 @@ export class DrillController {
       return 0;
     }
 
-    const prevById = new Map(this.sessionSlots.map((s) => [s.question.id, s]));
-    let preservedCount = 0;
+    const stashedCount = this.stashSlotsToDraftCache(this.sessionSlots);
+    let restoredCount = 0;
     resolved.forEach((q) => this.questionCache.set(q.id, q));
     this.sessionSlots = resolved.map((q) => {
-      const { slot, preserved } = this.makeSlotPreservingDraft(q, prevById);
-      if (preserved) preservedCount++;
+      const slot = makeSlot(q);
+      if (this.hydrateSlotFromDraftCache(slot)) restoredCount++;
       return slot;
     });
     this.activeSlotIndex = 0;
     this.sessionLabel = `${label}（${resolved.length} 题）`;
     this.stopStopwatch();
     this.stopwatchSec = 0;
-    const draftNote =
-      preservedCount > 0 ? `（已保留 ${preservedCount} 题未提交草稿）` : "";
+    const draftNote = this.formatDraftVaultNote(stashedCount, restoredCount);
     new Notice(
       `已将 ${resolved.length} 道题目带入精练台，从第 1 题开始复刷${draftNote}`
     );
@@ -885,6 +1066,8 @@ export class DrillController {
     if (!slot) return false;
     slot.draft = "";
     slot.followUpDraft = "";
+    slot.draftAutoRestored = false;
+    this.clearDraftCacheField(questionId, "all");
     slot.status = "idle";
     slot.activeTaskId = undefined;
     slot.evalRounds = [];
@@ -1149,10 +1332,14 @@ export class DrillController {
       (s) => s.question.id === q.id
     );
     if (existingIdx !== -1) {
+      const existingSlot = this.sessionSlots[existingIdx];
+      this.hydrateSlotFromDraftCache(existingSlot);
       this.selectSlot(existingIdx);
       return;
     }
-    this.sessionSlots.push(makeSlot(q));
+    const slot = makeSlot(q);
+    this.hydrateSlotFromDraftCache(slot);
+    this.sessionSlots.push(slot);
     this.activeSlotIndex = this.sessionSlots.length - 1;
     this.stopStopwatch();
     this.stopwatchSec = 0;
@@ -1284,6 +1471,10 @@ export class DrillController {
     slot.errorMessage = undefined;
     if (isFollowUp) {
       slot.followUpDraft = "";
+      this.clearDraftCacheField(questionId, "followUp");
+    } else {
+      slot.draftAutoRestored = false;
+      this.clearDraftCacheField(questionId, "main");
     }
 
     // Move immediately to the next unanswered question so user never waits!
