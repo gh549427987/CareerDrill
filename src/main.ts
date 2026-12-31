@@ -9,6 +9,7 @@ import {
 } from "obsidian";
 import * as path from "path";
 import { normalizePersona } from "./engine";
+import { normalizeLanguageMode } from "./englishL2Coach";
 import { normalizeTargetDuration } from "./oralScaffold";
 import { parseQuestionBank } from "./parser";
 import {
@@ -280,6 +281,9 @@ export default class CareerDrillPlugin extends Plugin {
     );
     this.settings.defaultTargetDurationSec = normalizeTargetDuration(
       this.settings.defaultTargetDurationSec
+    );
+    this.settings.defaultLanguageMode = normalizeLanguageMode(
+      this.settings.defaultLanguageMode
     );
   }
 

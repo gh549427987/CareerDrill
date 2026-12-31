@@ -32,6 +32,7 @@ export interface OralScaffoldBarProps {
   onPersistTargetSec?: (sec: PacingTargetSec) => void;
   round?: number;
   compact?: boolean;
+  initialLanguage?: ScaffoldLang;
 }
 
 export const OralScaffoldBar: React.FC<OralScaffoldBarProps> = ({
@@ -42,15 +43,15 @@ export const OralScaffoldBar: React.FC<OralScaffoldBarProps> = ({
   defaultTargetSec = 60,
   onPersistTargetSec,
   round = 1,
-  compact = false
+  compact = false,
+  initialLanguage
 }) => {
-  const isL2 = isForeignL2QuestionId(questionId);
+  const defaultLang: ScaffoldLang =
+    initialLanguage ?? (isForeignL2QuestionId(questionId) ? "en" : "zh");
   const [targetSec, setTargetSec] = useState<PacingTargetSec>(() =>
     getSuggestedTargetDuration(questionText, questionId, round, defaultTargetSec)
   );
-  const [scaffoldLang, setScaffoldLang] = useState<ScaffoldLang>(
-    isL2 ? "en" : "zh"
-  );
+  const [scaffoldLang, setScaffoldLang] = useState<ScaffoldLang>(defaultLang);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [undoDraft, setUndoDraft] = useState<string | null>(null);
   const [statusNote, setStatusNote] = useState<string>("");
@@ -64,13 +65,15 @@ export const OralScaffoldBar: React.FC<OralScaffoldBarProps> = ({
     setTargetSec(
       getSuggestedTargetDuration(questionText, questionId, round, defaultTargetSec)
     );
-    setScaffoldLang(isForeignL2QuestionId(questionId) ? "en" : "zh");
+    setScaffoldLang(
+      initialLanguage ?? (isForeignL2QuestionId(questionId) ? "en" : "zh")
+    );
     setConfirmOpen(false);
     setUndoDraft(null);
     setStatusNote("");
     setManualChecks({});
     setActiveHintId(null);
-  }, [questionId, round]);
+  }, [questionId, round, initialLanguage]);
 
   // Clear undo when draft is manually cleared
   useEffect(() => {
@@ -172,7 +175,11 @@ export const OralScaffoldBar: React.FC<OralScaffoldBarProps> = ({
   if (pacing.zhChars > 0) countParts.push(`中文约 ${pacing.zhChars} 字`);
   if (pacing.enWords > 0) countParts.push(`英文约 ${pacing.enWords} 词`);
   const countSummary =
-    countParts.length > 0 ? countParts.join(" · ") : "中文 0 字";
+    countParts.length > 0
+      ? countParts.join(" · ")
+      : scaffoldLang === "en"
+      ? "英文 0 词"
+      : "中文 0 字";
 
   const confirmStripId = `cd-scaffold-confirm-${questionId}-r${round}`;
   const hintStripId = `cd-selfcheck-hint-${questionId}-r${round}`;

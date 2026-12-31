@@ -9,6 +9,7 @@ export type InterviewerPersona =
   | "deep-architect"
   | "bar-raiser";
 export type PacingTargetSec = 60 | 90 | 120;
+export type DrillLanguageMode = "zh" | "en-l2";
 
 export interface FollowUpHistoryDigestItem {
   round: number;
@@ -37,6 +38,7 @@ export interface SlotEvalRound {
   timestamp: string;
   nonBlind?: boolean;
   persona?: InterviewerPersona;
+  languageMode?: DrillLanguageMode;
 }
 
 export interface SessionSlot {
@@ -63,6 +65,7 @@ export interface GradingTask {
   conversationId?: string;
   followUpContext?: FollowUpPromptContext;
   persona?: InterviewerPersona;
+  languageMode?: DrillLanguageMode;
   source?: "studio" | "mock";
   mockSessionId?: string;
   nonBlind?: boolean;
@@ -260,6 +263,7 @@ export interface DrillAttempt {
   calibratedScore?: number;
   nonBlind?: boolean;
   persona?: InterviewerPersona;
+  languageMode?: DrillLanguageMode;
   followUpRound?: number;
 }
 
@@ -425,6 +429,7 @@ export interface CareerDrillSettings {
   autoWriteDailyLog: boolean;
   interviewerPersona: InterviewerPersona;
   defaultTargetDurationSec: PacingTargetSec;
+  defaultLanguageMode?: DrillLanguageMode;
 }
 
 export const DEFAULT_SETTINGS: CareerDrillSettings = {
@@ -452,5 +457,6 @@ export const DEFAULT_SETTINGS: CareerDrillSettings = {
   autoSyncDashboard: true,
   autoWriteDailyLog: true,
   interviewerPersona: "friendly-lead",
-  defaultTargetDurationSec: 60
+  defaultTargetDurationSec: 60,
+  defaultLanguageMode: "zh"
 };

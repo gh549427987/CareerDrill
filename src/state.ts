@@ -12,6 +12,7 @@ import {
   getMockTemplate,
   pickMockQuestions
 } from "./mockInterview";
+import { normalizeLanguageMode } from "./englishL2Coach";
 import { normalizeTargetDuration } from "./oralScaffold";
 import { rankProjectAmmoForQuestion } from "./projectAmmoParser";
 import {
@@ -32,6 +33,7 @@ import {
 } from "./store";
 import type {
   DiagnosticRescueEntry,
+  DrillLanguageMode,
   DrillQuestion,
   FollowUpHistoryDigestItem,
   FollowUpPromptContext,
@@ -92,6 +94,10 @@ export class DrillController {
 
   stopwatchSec = 0;
   stopwatchRunning = false;
+
+  // Ephemeral L2 coach drafts persisted across main tab switches
+  l2DraftsByQid: Record<string, string> = {};
+  l2UndoByQid: Record<string, string | null> = {};
 
   // Mock Interview state (kept separate from Studio session, sharing the async grading queue)
   mockSession: MockSessionState | null = null;
@@ -267,6 +273,18 @@ export class DrillController {
     const slot = this.findSlot(questionId);
     if (!slot) return;
     slot.draft = val;
+    this.notify();
+  }
+
+  setL2Draft(questionId: string, val: string): void {
+    this.l2DraftsByQid[questionId] = val;
+    const slot = this.findSlot(questionId);
+    if (slot) slot.draft = val;
+    this.notify();
+  }
+
+  setL2UndoDraft(questionId: string, prevDraft: string | null): void {
+    this.l2UndoByQid[questionId] = prevDraft;
     this.notify();
   }
 
@@ -630,6 +648,17 @@ export class DrillController {
     this.notify();
   }
 
+  async setDefaultLanguageMode(mode: DrillLanguageMode): Promise<void> {
+    const safe = normalizeLanguageMode(mode);
+    if (this.plugin.settings.defaultLanguageMode === safe) return;
+    this.plugin.settings.defaultLanguageMode = safe;
+    await this.plugin.saveSettings();
+    new Notice(
+      `已切换默认作答语言模式：${safe === "en-l2" ? "L2 外企英语" : "中文口述"}`
+    );
+    this.notify();
+  }
+
   submitMockSlot(
     questionId: string,
     isFollowUp = false,
@@ -924,7 +953,8 @@ export class DrillController {
   submitSlot(
     questionId: string,
     isFollowUp: boolean,
-    autoAdvance = true
+    autoAdvance = true,
+    languageMode?: DrillLanguageMode
   ): void {
     const slot = this.findSlot(questionId);
     if (!slot) return;
@@ -949,6 +979,9 @@ export class DrillController {
 
     const nextRound = reservedCount + 1;
     const persona = normalizePersona(this.plugin.settings.interviewerPersona);
+    const resolvedLanguageMode = normalizeLanguageMode(
+      languageMode ?? this.plugin.settings.defaultLanguageMode
+    );
     const followUpContext = isFollowUp
       ? this.buildFollowUpContext(slot, nextRound)
       : undefined;
@@ -969,6 +1002,7 @@ export class DrillController {
       conversationId: isFollowUp ? slot.conversationId : undefined,
       followUpContext,
       persona,
+      languageMode: resolvedLanguageMode,
       nonBlind: Boolean(slot.nonBlindRevealed),
       status: "queued",
       enqueuedAt: Date.now()
@@ -1079,6 +1113,9 @@ export class DrillController {
       const taskPersona = normalizePersona(
         task.persona ?? this.plugin.settings.interviewerPersona
       );
+      const taskLang = normalizeLanguageMode(
+        task.languageMode ?? this.plugin.settings.defaultLanguageMode
+      );
       const res = await runEvaluation(
         this.plugin.settings,
         question,
@@ -1089,7 +1126,8 @@ export class DrillController {
           conversationId: task.conversationId,
           followUpContext: task.followUpContext,
           softRules: this.getApplicableSoftRules(task.questionId),
-          persona: taskPersona
+          persona: taskPersona,
+          languageMode: taskLang
         }
       );
 
@@ -1104,7 +1142,8 @@ export class DrillController {
         durationSec: res.durationSec,
         timestamp: nowIso,
         nonBlind: task.nonBlind ? true : undefined,
-        persona: taskPersona
+        persona: taskPersona,
+        languageMode: taskLang
       };
 
       // Attach result to slot if still active in current Studio or Mock session
@@ -1148,6 +1187,7 @@ export class DrillController {
         idealEn: res.evalResult.ideal_answer_en,
         nonBlind: task.nonBlind ? true : undefined,
         persona: taskPersona,
+        languageMode: taskLang,
         followUpRound: task.round
       };
 

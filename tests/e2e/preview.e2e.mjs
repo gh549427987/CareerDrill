@@ -804,6 +804,181 @@ async function main() {
     });
     console.log("[e2e] Stage 2 GJ-04 (.cd-dock relief & collapse pill) passed.");
 
+    // =========================================================================
+    // Stage 3 Golden Journeys (004-foreign-l2-english-coach)
+    // =========================================================================
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.setTheme("light");
+      return window.__CAREER_DRILL_PREVIEW__.resetVault();
+    });
+    await page.waitForTimeout(250);
+
+    await page.getByRole("tab", { name: /外企英语/ }).click();
+    await page.getByTestId("english-l2-tab").waitFor({ timeout: 5000 });
+    assert.equal(await page.locator("select").count(), 0, "Zero naked <select> in EnglishL2Tab");
+
+    // Stage 3 GJ-01: Q-087 3-step progressive speaking mode (bilingual -> cue-cards -> blind)
+    await page.getByRole("button", { name: "外企行为面 Q-086~Q-100" }).click();
+    await page.waitForTimeout(150);
+    await page.locator(".cd-l2-deck-item", { hasText: "Q-087" }).click();
+    await page.waitForTimeout(200);
+
+    const bilingualTrigger = page.getByRole("button", { name: /双语逐句拆解/ });
+    const cueTrigger = page.getByRole("button", { name: /Cue-Cards 关键词提示/ });
+    assert.equal(await bilingualTrigger.getAttribute("aria-expanded"), "true");
+    assert.equal(await cueTrigger.getAttribute("aria-expanded"), "true");
+    const bilingualText = await page.getByTestId("l2-bilingual-lines").innerText();
+    assert.ok(bilingualText.includes("64-byte patch"), "Expected 64-byte patch in bilingual lines");
+    assert.ok(bilingualText.includes("libUE4.so"), "Expected intact libUE4.so in bilingual lines");
+    assert.ok(bilingualText.includes("中文思路对应"), "Expected Chinese idea hint label");
+
+    await page.locator('button[data-l2-step="cue-cards"]').click();
+    await page.waitForTimeout(300);
+    assert.equal(await bilingualTrigger.getAttribute("aria-expanded"), "false");
+    assert.equal(await cueTrigger.getAttribute("aria-expanded"), "true");
+    const cuesText = await page.getByTestId("l2-cue-cards").innerText();
+    assert.ok(cuesText.includes("64-byte"), "Expected 64-byte metric chip");
+    assert.ok(cuesText.includes("offline single-player"), "Expected l2Keywords phrase chip");
+
+    await page.locator('button[data-l2-step="blind"]').click();
+    await page.waitForTimeout(300);
+    assert.equal(await bilingualTrigger.getAttribute("aria-expanded"), "false");
+    assert.equal(await cueTrigger.getAttribute("aria-expanded"), "false");
+    console.log("[e2e] Stage 3 GJ-01 (Q-087 3-step progressive speaking mode) passed.");
+
+    // Stage 3 GJ-02: Survival buffer drawer, copy (ok + failure fallback), non-destructive insert & undo
+    await page.getByRole("button", { name: /L2 句式库与救命缓冲句/ }).click();
+    await page.waitForTimeout(280);
+    const frameItemsCount = await page.locator(".cd-l2-frame-item").count();
+    assert.equal(frameItemsCount, 5, `Expected 5 survival buffer lines, got ${frameItemsCount}`);
+
+    // Stub clipboard writeText success
+    await page.evaluate(() => {
+      window.__CD_COPIED__ = [];
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: async (text) => {
+            window.__CD_COPIED__.push(text);
+          }
+        }
+      });
+    });
+    const firstFrame = page.locator(".cd-l2-frame-item").first();
+    await firstFrame.getByRole("button", { name: "复制" }).click();
+    await page.waitForTimeout(150);
+    assert.ok(
+      (await firstFrame.innerText()).includes("已复制"),
+      "Expected inline 已复制 badge on successful copy"
+    );
+
+    // Non-destructive insert + custom text + second insert + undo
+    const l2Textarea = page.getByTestId("l2-answer-textarea");
+    await l2Textarea.fill("My intro.");
+    await firstFrame.getByRole("button", { name: "插入草稿" }).click();
+    await page.waitForTimeout(150);
+    const afterFirstInsert = await l2Textarea.inputValue();
+    assert.ok(afterFirstInsert.startsWith("My intro."), "Original draft must stay verbatim");
+    assert.ok(afterFirstInsert.includes("speak slowly and clearly"), "Expected inserted buffer line");
+    assert.ok((await firstFrame.innerText()).includes("已插入草稿"), "Expected inline 已插入草稿 badge");
+
+    // Duplicate insert must NOT duplicate
+    await firstFrame.getByRole("button", { name: "插入草稿" }).click();
+    await page.waitForTimeout(120);
+    assert.equal(await l2Textarea.inputValue(), afterFirstInsert, "Duplicate phrase must not append twice");
+
+    // Undo restores exact prior draft
+    await page.getByTestId("english-l2-tab").getByRole("button", { name: "撤销" }).click();
+    await page.waitForTimeout(120);
+    assert.equal(await l2Textarea.inputValue(), "My intro.", "Undo must restore exact original draft");
+
+    // Clipboard failure fallback (no alert, no console.error)
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: async () => {
+            throw new Error("denied");
+          }
+        }
+      });
+    });
+    await firstFrame.getByRole("button", { name: "复制" }).click();
+    await page.waitForTimeout(150);
+    await page.getByTestId("l2-copy-note").waitFor({ timeout: 2000 });
+    assert.ok(
+      (await page.getByTestId("l2-copy-note").innerText()).includes("Ctrl+C"),
+      "Expected graceful inline clipboard-failure guidance"
+    );
+    console.log("[e2e] Stage 3 GJ-02 (buffer lines, copy ok/fail, non-destructive insert & undo) passed.");
+
+    // Stage 3 GJ-03: Track B/D question lacking dedicated L2 paragraph renders safe fallback
+    await page.getByRole("button", { name: "Track D · AI Agent 英文" }).click();
+    await page.waitForTimeout(150);
+    await page.locator(".cd-l2-deck-item", { hasText: "Q-072" }).click();
+    await page.waitForTimeout(200);
+    const fbNotice = await page.getByTestId("l2-fallback-notice").innerText();
+    assert.ok(
+      fbNotice.includes("本题暂无专属 L2 英文范文"),
+      `Expected safe fallback notice for Q-072, got: ${fbNotice}`
+    );
+    console.log("[e2e] Stage 3 GJ-03 (Track D fallback without dedicated L2) passed.");
+
+    // Stage 3 GJ-04: 120-word WPM calculation (55-65s, sweet) + en-l2 calibrated grading submit
+    await page.getByRole("button", { name: "外企行为面 Q-086~Q-100" }).click();
+    await page.waitForTimeout(150);
+    await page.locator(".cd-l2-deck-item", { hasText: "Q-087" }).click();
+    await page.waitForTimeout(150);
+    const oneTwentyWords = Array.from({ length: 120 }, (_, i) =>
+      i === 0 ? "First," : i === 10 ? "64-byte" : i === 20 ? "PICO" : "word"
+    ).join(" ");
+    await l2Textarea.fill(oneTwentyWords);
+    await page.waitForTimeout(150);
+    const wpmReadout = await page.getByTestId("l2-wpm-readout").innerText();
+    assert.ok(wpmReadout.includes("120 words"), `Expected 120 words readout, got: ${wpmReadout}`);
+    assert.ok(wpmReadout.includes("55–65s"), `Expected 55–65s range, got: ${wpmReadout}`);
+    assert.ok(
+      (await page.getByTestId("english-l2-tab").innerText()).includes("黄金节奏"),
+      "Expected 黄金节奏 semantic band label"
+    );
+
+    await page.getByRole("button", { name: "按 L2 标准评分" }).click();
+    await page.getByTestId("english-l2-tab").locator(".cd-eval-card").first().waitFor({ timeout: 8000 });
+    const l2EvalText = await page.getByTestId("english-l2-tab").locator(".cd-eval-card").first().innerText();
+    assert.ok(l2EvalText.includes("en-l2 校准"), `Expected en-l2 marker in eval card, got: ${l2EvalText}`);
+    assert.ok(l2EvalText.includes("L2 英语校准"), "Expected L2 英语校准 badge");
+    const lastLangMode = await page.evaluate(() =>
+      window.__CAREER_DRILL_PREVIEW__.getLastTaskLanguageMode()
+    );
+    const lastPrompt = await page.evaluate(() =>
+      window.__CAREER_DRILL_PREVIEW__.getLastMockPrompt()
+    );
+    assert.equal(lastLangMode, "en-l2", "Expected task.languageMode === en-l2");
+    assert.ok(lastPrompt.includes("languageMode: en-l2"), "Expected en-l2 directive sent to grader");
+
+    // Stage 3 Overflow matrix: 1440x900 & 1024x768 x Light & Dark (with drawer expanded)
+    await page.locator('button[data-l2-step="bilingual"]').click();
+    await page.waitForTimeout(260);
+    for (const vp of viewports) {
+      await page.setViewportSize(vp);
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate((t) => window.__CAREER_DRILL_PREVIEW__.setTheme(t), theme);
+        await page.waitForTimeout(180);
+        const ovL2 = await page.evaluate(() => ({
+          sw: document.documentElement.scrollWidth,
+          iw: window.innerWidth
+        }));
+        assert.ok(
+          ovL2.sw <= ovL2.iw + 1,
+          `EnglishL2Tab overflow at ${vp.width}x${vp.height} ${theme}: ${ovL2.sw} > ${ovL2.iw}`
+        );
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.setTheme("light"));
+    console.log("[e2e] Stage 3 GJ-04 (120w WPM, en-l2 round-trip & 4-matrix overflow) passed.");
+
     // Stage 1 DDT-13: Strict read-only immutability on FixtureVault spoken guides & project reviews
     const roAfter = await page.evaluate(() => {
       const files = window.__CAREER_DRILL_PREVIEW__.getVaultSnapshot().files;
@@ -847,7 +1022,7 @@ async function main() {
       `Unexpected pageerror messages: ${JSON.stringify(pageErrors)}`
     );
 
-    console.log("[e2e] ALL Stage 0 + Stage 1 + Stage 2 checks PASSED (0 console.error, 0 pageerror, 0 external requests).");
+    console.log("[e2e] ALL Stage 0 + Stage 1 + Stage 2 + Stage 3 checks PASSED (0 console.error, 0 pageerror, 0 external requests).");
   } finally {
     if (browser) {
       await browser.close().catch(() => {});

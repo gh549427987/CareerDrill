@@ -28,6 +28,7 @@ import {
   getMockCallCount,
   getMockDelayMs,
   getMockLastError,
+  getMockLastPrompt,
   getMockMode,
   setMockDelayMs,
   setMockMode,
@@ -74,6 +75,8 @@ interface PreviewControlHandle {
     tasksBefore: number;
     tasksAfter: number;
   };
+  getLastMockPrompt: () => string;
+  getLastTaskLanguageMode: () => string | null;
 }
 
 declare global {
@@ -124,6 +127,8 @@ async function resetSandboxVault(): Promise<void> {
   plugin.controller.sessionLabel = null;
   plugin.controller.mockSession = null;
   plugin.controller.activeMockReport = null;
+  plugin.controller.l2DraftsByQid = {};
+  plugin.controller.l2UndoByQid = {};
   await plugin.saveData({ ...PREVIEW_DEFAULT_SETTINGS });
   await plugin.loadSettings();
   await plugin.reloadAllData();
@@ -256,7 +261,9 @@ const PreviewShell: React.FC = () => {
         plugin.controller.submitSlot(questionId, true, false);
         const tasksAfter = plugin.controller.tasks.length;
         return { tasksBefore, tasksAfter };
-      }
+      },
+      getLastMockPrompt: () => getMockLastPrompt(),
+      getLastTaskLanguageMode: () => plugin.controller.tasks[0]?.languageMode ?? null
     };
 
     return () => {

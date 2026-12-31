@@ -15,13 +15,18 @@ interface MockGraderState {
   listeners: Set<(mode: MockMode) => void>;
 }
 
-const mockState: MockGraderState = {
+const mockState: MockGraderState & { lastPrompt: string } = {
   mode: "normal",
   delayMs: 1800,
   lastError: null,
   callCount: 0,
+  lastPrompt: "",
   listeners: new Set()
 };
+
+export function getMockLastPrompt(): string {
+  return mockState.lastPrompt;
+}
 
 export function getMockMode(): MockMode {
   return mockState.mode;
@@ -523,6 +528,7 @@ function buildDeterministicEval(promptText: string) {
 
   const qIdMatch = promptText.match(/题号:\s*(Q-\d{3}|TEST-\d{3})/);
   const questionId = qIdMatch?.[1] ?? "Q-001";
+  const isEnglishL2Mode = promptText.includes("languageMode: en-l2");
 
   const hitKeywords = [
     { key: "等价类", label: "等价类划分覆盖核心输入域" },
@@ -571,6 +577,77 @@ function buildDeterministicEval(promptText: string) {
   const redFlags: string[] = [];
   if (userAnswer.includes("手动点")) {
     redFlags.push("表达偏初级：避免直接说“手动点”，请改用分层测试策略表述。");
+  }
+
+  if (isEnglishL2Mode) {
+    const words =
+      userAnswer.match(/[A-Za-z0-9]+(?:['’.-][A-Za-z0-9]+)*/g) ?? [];
+    const l2BonusSignals = [
+      { key: "pico", label: "真实真机证据（PICO devices）" },
+      { key: "64-byte", label: "量化最小改动（64-byte patch）" },
+      { key: "first", label: "结论/步骤清晰衔接（First, ...）" },
+      { key: "trade-off", label: "诚实边界与取舍表述（trade-off）" },
+      { key: "core", label: "优先保核心流程（core flow）" }
+    ];
+    const l2Hits = l2BonusSignals.filter((s) =>
+      lower.includes(s.key)
+    );
+    let l2Score = words.length >= 25 ? 7 : words.length >= 10 ? 6 : 4;
+    l2Score += Math.min(2, l2Hits.length);
+    l2Score = Math.max(0, Math.min(10, l2Score));
+    const l2Verdict: "green" | "yellow" | "red" =
+      l2Score >= 8 ? "green" : l2Score >= 6 ? "yellow" : "red";
+
+    return {
+      score: l2Score,
+      verdict: l2Verdict,
+      summary: `[预览 Mock · en-l2 校准 · ${questionId}] 本次英文作答约 ${words.length} 词，按 L2 实用短句标准评分（不惩罚简单高频词），当前判定：${
+        l2Verdict === "green"
+          ? "清晰顺口 · 稳妥过关"
+          : l2Verdict === "yellow"
+          ? "能听懂 · 建议再补 1 个真实动作"
+          : "偏短 · 建议用 3 句短句撑起结构"
+      }。`,
+      hit_points:
+        l2Hits.length > 0
+          ? l2Hits.map((m) => m.label)
+          : ["使用清晰高频词与短句表达（L2 友好不扣简单词分）"],
+      missing_points:
+        l2Score < 8
+          ? ["可再补 1 句真实动作或诚实边界（如时间紧先保核心流）"]
+          : [],
+      bonus_reminders: [
+        {
+          point: "学术/母语级高阶词汇（softRules 不扣分示例）",
+          user_note: "L2 实用口语不要求 GRE 词，绝对不扣分",
+          tip: "保持主谓宾短句，说完停半秒最稳。"
+        }
+      ],
+      red_flags: [],
+      corrections: [
+        {
+          original: userAnswer.slice(0, 60) || "(short spoken answer)",
+          improved:
+            "First, the problem was clear. I tested the core flow on real devices.",
+          reason: "L2 短句改写：高频词、<= 18 词、易听懂好停顿。"
+        }
+      ],
+      ideal_answer_zh: [
+        "**核心结论：用短句按“结论 → 动作 → 边界”说清楚就够用。**",
+        "- **开场**：一句话亮出你做了什么。",
+        "- **动作**：用真实项目或真机动作支撑，不编造未核实数字。",
+        "- **边界**：诚实说出取舍或未测范围。"
+      ].join("\n"),
+      ideal_answer_en: [
+        "**Core takeaway: short, clear sentences work best in real interviews.**",
+        "- **Action**: I checked the issue with logs and real devices.",
+        "- **Result**: I verified the core flow before release.",
+        "- **Trade-off**: I noted the risk for cases we did not test yet."
+      ].join("\n"),
+      follow_up_question:
+        "Why did you check the core flow first?（为什么先验核心主流程？）",
+      extracted_facts: []
+    };
   }
 
   return {
@@ -663,6 +740,7 @@ export async function requestUrl(
   }
 
   const promptText = extractPromptFromBody(param.body);
+  mockState.lastPrompt = promptText;
   const evalObj = buildDeterministicEval(promptText);
   const contentStr = JSON.stringify(evalObj);
 

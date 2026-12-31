@@ -6,6 +6,7 @@ import {
   normalizePersona,
   runEvaluation
 } from "./engine";
+import { normalizeLanguageMode } from "./englishL2Coach";
 import type CareerDrillPlugin from "./main";
 import { PACING_TARGETS, normalizeTargetDuration } from "./oralScaffold";
 import { DEFAULT_SETTINGS, type AgyEffort, type ApiFormat, type EngineMode } from "./types";
@@ -269,6 +270,35 @@ export class CareerDrillSettingTab extends PluginSettingTab {
       btn.setAttribute("aria-pressed", activeTarget === sec ? "true" : "false");
       btn.addEventListener("click", async () => {
         await this.plugin.controller.setDefaultTargetDuration(sec);
+        this.display();
+      });
+    }
+
+    const langSetting = new Setting(containerEl)
+      .setName("默认作答语言模式")
+      .setDesc(
+        "主工作台默认语言评分校准；「外企英语」专页始终按 L2 实用短句标准评分。"
+      );
+    const langGroup = langSetting.controlEl.createDiv({
+      cls: "cd-setting-pill-group"
+    });
+    langGroup.setAttribute("role", "group");
+    langGroup.setAttribute("aria-label", "默认作答语言模式");
+    const activeLang = normalizeLanguageMode(
+      this.plugin.settings.defaultLanguageMode
+    );
+    for (const item of [
+      { id: "zh" as const, label: "中文口述" },
+      { id: "en-l2" as const, label: "L2 外企英语" }
+    ]) {
+      const btn = langGroup.createEl("button", {
+        text: item.label,
+        cls: `cd-setting-pill ${activeLang === item.id ? "is-active" : ""}`
+      });
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", activeLang === item.id ? "true" : "false");
+      btn.addEventListener("click", async () => {
+        await this.plugin.controller.setDefaultLanguageMode(item.id);
         this.display();
       });
     }

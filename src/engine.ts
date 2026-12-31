@@ -3,9 +3,11 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { requestUrl } from "obsidian";
+import { normalizeLanguageMode } from "./englishL2Coach";
 import type {
   BonusReminder,
   CareerDrillSettings,
+  DrillLanguageMode,
   DrillQuestion,
   EvalResponseMeta,
   EvalResult,
@@ -85,15 +87,25 @@ export const SYSTEM_RUBRIC_PROMPT = [
   "8. 必须严格输出符合 JSON Schema 的单个 JSON 对象，不要附加多余解释。"
 ].join("\n");
 
+export const L2_ENGLISH_RUBRIC_DIRECTIVE = [
+  "=== 作答语言模式：外企 L2 实用英语校准（languageMode: en-l2） ===",
+  "1. 候选人定位：已过 CET-4，读文档与写 Bug 单流畅；现场口语严格按「L2 实用短句」（清晰主谓宾、高频词、每句说完停半秒）执行，不追求雅思/GRE 高级词汇。",
+  "2. 【L2 评分鼓励铁律】优先奖励「结论先行、结构清楚、真实项目/数据支撑、能听懂易跟上」；严禁因为词汇简单、句子短或轻微非阻断语法小瑕疵而扣分（严禁要求学术词汇或母语级修辞）。",
+  "3. 反馈语言约定：`summary` 用中文简洁点评、`hit_points` 与 `missing_points` 用中文；`corrections` 的 `improved` 给出更顺口的 L2 短句改写（单句 <= 18 词）；`ideal_answer_en` 严格按 L2 短句分行格式输出；`follow_up_question` 用简洁 L2 英文提问，并在括号内附简短中文提示（如 `Why did you pick those two devices?（为什么先选这两台设备？）`）。",
+  "4. 【最高优先级锁死】无论当前为 `en-l2` 模式还是同时搭配高压质疑人格（`bar-raiser`），上方「个人评分校准清单（仅了解 · 绝对不扣分 · 禁入 missing_points · 放入 bonus_reminders）」仍居最高优先级，绝对不得被覆盖扣分！"
+].join("\n");
+
 export function buildDrillPrompt(
   question: DrillQuestion,
   userAnswer: string,
   followUpContext?: FollowUpPromptContext,
   softRules: SoftPointRule[] = [],
-  persona?: InterviewerPersona
+  persona?: InterviewerPersona,
+  languageMode?: DrillLanguageMode
 ): string {
   const safePersona = normalizePersona(persona);
   const personaMeta = INTERVIEWER_PERSONAS[safePersona];
+  const safeLang = normalizeLanguageMode(languageMode);
 
   const parts: string[] = [
     SYSTEM_RUBRIC_PROMPT,
@@ -136,6 +148,10 @@ export function buildDrillPrompt(
     personaMeta.promptDirective,
     "【最高优先级提醒】无论使用何种人格（包括高压质疑 · Bar Raiser），均必须严格遵守去教科书化评分铁律以及「个人评分校准清单（仅了解 · 绝对不扣分 · 禁入 missing_points）」。"
   );
+
+  if (safeLang === "en-l2") {
+    parts.push("", L2_ENGLISH_RUBRIC_DIRECTIVE);
+  }
 
   if (followUpContext) {
     const maxRounds = followUpContext.maxRounds ?? MAX_ROUNDS_PER_SLOT;
@@ -525,6 +541,10 @@ export async function evaluateWithLlmApi(
   }
 
   // OpenAI-compatible chat/completions
+  // Avoid duplicating SYSTEM_RUBRIC_PROMPT verbatim in both system and user roles.
+  const userContent = prompt.startsWith(SYSTEM_RUBRIC_PROMPT)
+    ? prompt.slice(SYSTEM_RUBRIC_PROMPT.length).trimStart()
+    : prompt;
   const url = `${baseUrl}/chat/completions`;
   const resp = await requestUrl({
     url,
@@ -539,7 +559,7 @@ export async function evaluateWithLlmApi(
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: SYSTEM_RUBRIC_PROMPT },
-        { role: "user", content: prompt }
+        { role: "user", content: userContent }
       ]
     }),
     throw: false
@@ -572,6 +592,7 @@ export async function runEvaluation(
     followUpContext?: FollowUpPromptContext;
     softRules?: SoftPointRule[];
     persona?: InterviewerPersona;
+    languageMode?: DrillLanguageMode;
   }
 ): Promise<EvalResponseMeta> {
   const prompt = buildDrillPrompt(
@@ -579,7 +600,8 @@ export async function runEvaluation(
     userAnswer,
     options?.followUpContext,
     options?.softRules,
-    options?.persona ?? settings.interviewerPersona
+    options?.persona ?? settings.interviewerPersona,
+    options?.languageMode ?? settings.defaultLanguageMode
   );
   if (settings.engineMode === "llm-api") {
     return evaluateWithLlmApi(settings, prompt);

@@ -32,6 +32,7 @@ import type {
 import { FollowUpCompleteCard } from "./FollowUpChainBar";
 import { OralScaffoldBar } from "./OralScaffoldBar";
 import { Badge, Button, Card, CardContent, Separator } from "./primitives";
+import { isForeignL2QuestionId } from "./SpokenGuidePanel";
 
 export function useController(ctrl: DrillController): number {
   const [, setTick] = useState(ctrl.version);
@@ -281,7 +282,9 @@ export const EvalFeedbackCard: React.FC<{
   onOpenDiff,
   onRetryQuestion
 }) => {
-  const [idealLang, setIdealLang] = useState<"zh" | "en">("zh");
+  const [idealLang, setIdealLang] = useState<"zh" | "en">(
+    evalRound.languageMode === "en-l2" ? "en" : "zh"
+  );
   const [editingPoint, setEditingPoint] = useState<string | null>(null);
   const [softNote, setSoftNote] = useState("");
   const [softScope, setSoftScope] = useState<SoftPointScope>("question");
@@ -357,6 +360,9 @@ export const EvalFeedbackCard: React.FC<{
                   <Badge variant="secondary">
                     {INTERVIEWER_PERSONAS[normalizePersona(evalRound.persona)].shortLabel}
                   </Badge>
+                )}
+                {evalRound.languageMode === "en-l2" && (
+                  <Badge variant="default">L2 英语校准</Badge>
                 )}
                 {evalRound.engineLabel && (
                   <Badge variant="outline">{evalRound.engineLabel}</Badge>
@@ -802,6 +808,13 @@ export const EvalFeedbackCard: React.FC<{
                           void ctrl.setDefaultTargetDuration(sec)
                         }
                         round={(totalRoundsCompleted ?? evalRound.round) + 1}
+                        initialLanguage={
+                          evalRound.languageMode === "en-l2"
+                            ? "en"
+                            : isForeignL2QuestionId(questionId)
+                            ? "en"
+                            : "zh"
+                        }
                         compact
                       />
                       <textarea

@@ -19,6 +19,7 @@ import {
   GitCompare,
   Globe,
   History,
+  Languages,
   Lightbulb,
   Loader2,
   Plus,
@@ -53,6 +54,7 @@ import type { DrillAttempt, Mastery, PickMode } from "../types";
 import { AnswerDiffPanel } from "./AnswerDiffPanel";
 import { AttemptDetailView } from "./AttemptDetailView";
 import { EChartBox } from "./EChartBox";
+import { EnglishL2Tab } from "./EnglishL2Tab";
 import { FollowUpChainBar } from "./FollowUpChainBar";
 import { MockInterviewTab } from "./MockInterviewTab";
 import { OralFrameworkDrawer } from "./OralFrameworkDrawer";
@@ -84,7 +86,14 @@ import {
 } from "./shared";
 import { TaskQueueDock } from "./TaskQueueDock";
 
-type MainTab = "studio" | "mock" | "history" | "bank" | "analytics" | "inbox";
+type MainTab =
+  | "studio"
+  | "english"
+  | "mock"
+  | "history"
+  | "bank"
+  | "analytics"
+  | "inbox";
 
 const INBOX_FACT_CATEGORIES = [
   "工作经历细节",
@@ -532,6 +541,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
           onChange={(id) => setTab(id as MainTab)}
           items={[
             { id: "studio", label: "刷题工作台", icon: <Target size={14} /> },
+            { id: "english", label: "外企英语", icon: <Languages size={14} /> },
             {
               id: "mock",
               label: ctrl.mockSession ? "模拟面试 · 进行中" : "模拟面试",
@@ -563,6 +573,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
           <Button
             variant="ghost"
             size="icon"
+            aria-label="重载题库"
             title="重载题库"
             onClick={() => ctrl.reloadData()}
           >
@@ -571,6 +582,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
           <Button
             variant="ghost"
             size="icon"
+            aria-label="打开插件设置"
             title="打开插件设置"
             onClick={() => ctrl.openSettings()}
           >
@@ -1107,6 +1119,8 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
               )}
             </div>
           )}
+
+          {tab === "english" && <EnglishL2Tab ctrl={ctrl} />}
 
           {tab === "mock" && <MockInterviewTab ctrl={ctrl} />}
 
