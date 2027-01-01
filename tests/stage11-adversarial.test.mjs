@@ -469,8 +469,13 @@ test("S11-ADV-05: useDialogFocusTrap stabilizes restoreFocusRef via ref holder (
 
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
-  assert.equal(pkg.version, "4.2.5");
-  assert.equal(manifest.version, "4.2.5");
+  assert.equal(pkg.version, manifest.version, "package.json and manifest.json versions must stay in sync");
+  const parts = String(pkg.version).split(".").map(Number);
+  assert.equal(parts.length, 3, "Version must be SemVer x.y.z");
+  assert.ok(
+    parts[0] > 4 || (parts[0] === 4 && (parts[1] > 2 || (parts[1] === 2 && parts[2] >= 5))),
+    `Expected version >= 4.2.5, got ${pkg.version}`
+  );
 });
 
 test("S11-ADV-06: engine.ts rule #5 keeps L2 English concise bounds without breaking other rules", () => {

@@ -45,7 +45,7 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     keys: "Esc",
     label: "按层级关闭最顶层浮层",
     group: "助手与弹窗",
-    note: "速查弹窗 → 演进对比 → AI 教练面板"
+    note: "速查弹窗 → 考前一页纸 → 演进对比 → AI 教练面板"
   },
   {
     id: "submit",
@@ -129,6 +129,7 @@ export interface ShortcutKeyInput {
 export interface ShortcutContext {
   availableTabs?: readonly string[];
   shortcutDialogOpen?: boolean;
+  cheatSheetDialogOpen?: boolean;
   diffDialogOpen?: boolean;
   coachOrbOpen?: boolean;
 }
@@ -136,7 +137,10 @@ export interface ShortcutContext {
 export type ShortcutAction =
   | { type: "toggle-shortcuts" }
   | { type: "toggle-coach-orb" }
-  | { type: "close-top-layer"; layer: "shortcuts" | "diff" | "coach-orb" }
+  | {
+      type: "close-top-layer";
+      layer: "shortcuts" | "cheat-sheet" | "diff" | "coach-orb";
+    }
   | { type: "submit-active" }
   | { type: "next-question" }
   | { type: "toggle-blind-hint" }
@@ -203,6 +207,9 @@ export function resolveShortcutAction(
   if (key === "Escape") {
     if (ctx.shortcutDialogOpen) {
       return { type: "close-top-layer", layer: "shortcuts" };
+    }
+    if (ctx.cheatSheetDialogOpen) {
+      return { type: "close-top-layer", layer: "cheat-sheet" };
     }
     if (ctx.diffDialogOpen) {
       return { type: "close-top-layer", layer: "diff" };

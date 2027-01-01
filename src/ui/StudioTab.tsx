@@ -15,6 +15,7 @@ import {
   Send,
   Settings,
   Shuffle,
+  Sparkles,
   Trash2
 } from "lucide-react";
 import {
@@ -87,6 +88,8 @@ export interface StudioTabProps {
     questionText: string,
     attempts: DrillAttempt[]
   ) => void;
+  onOpenCheatSheet?: () => void;
+  cheatSheetBtnRef?: React.RefObject<HTMLButtonElement>;
 }
 
 export const StudioTab: React.FC<StudioTabProps> = ({
@@ -112,7 +115,9 @@ export const StudioTab: React.FC<StudioTabProps> = ({
   stepperRef,
   historyDetailsRef,
   onScrollToAnchor,
-  onOpenDiff
+  onOpenDiff,
+  onOpenCheatSheet,
+  cheatSheetBtnRef
 }) => {
   const [showQRules, setShowQRules] = useState(false);
   const [showFrameworkDrawer, setShowFrameworkDrawer] = useState(false);
@@ -226,12 +231,26 @@ export const StudioTab: React.FC<StudioTabProps> = ({
           </Button>
           <Button
             variant={showFrameworkDrawer ? "secondary" : "outline"}
+            aria-expanded={showFrameworkDrawer}
             onClick={() => setShowFrameworkDrawer((v) => !v)}
             title="展开 / 折叠 P7 口语框架速查抽屉"
           >
             <BookMarked size={14} />
             口语框架
           </Button>
+          {onOpenCheatSheet && (
+            <Button
+              ref={cheatSheetBtnRef}
+              type="button"
+              variant="outline"
+              onClick={onOpenCheatSheet}
+              title="打开考前 10 分钟黄金一页纸速览卡"
+              data-testid="studio-open-cheatsheet-btn"
+            >
+              <Sparkles size={14} />
+              考前速览
+            </Button>
+          )}
           <Button onClick={() => ctrl.startNewSession(ctrl.sessionSize)}>
             <Shuffle size={14} /> 开启新问卷
           </Button>
@@ -242,6 +261,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
       <OralFrameworkDrawer
         open={showFrameworkDrawer}
         onClose={() => setShowFrameworkDrawer(false)}
+        onOpenCheatSheet={onOpenCheatSheet}
       />
 
       {/* 1c. Daily 15-Minute Sprint Pack Compact Card */}

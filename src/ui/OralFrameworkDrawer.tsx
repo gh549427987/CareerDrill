@@ -1,12 +1,13 @@
 import React from "react";
-import { BookMarked, ChevronUp } from "lucide-react";
+import { BookMarked, ChevronUp, Sparkles } from "lucide-react";
 import { ORAL_FRAMEWORK_CARDS } from "../cheatSheet";
 import { Badge, Button, Card, CardContent } from "./primitives";
 
 export const OralFrameworkDrawer: React.FC<{
   open: boolean;
   onClose: () => void;
-}> = ({ open, onClose }) => {
+  onOpenCheatSheet?: () => void;
+}> = ({ open, onClose, onOpenCheatSheet }) => {
   if (!open) return null;
 
   return (
@@ -18,9 +19,22 @@ export const OralFrameworkDrawer: React.FC<{
             <span className="cd-section-label">P7 口语框架速查卡</span>
             <Badge variant="outline">默认折叠 · 扫一眼再开口</Badge>
           </div>
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            <ChevronUp size={14} /> 收起
-          </Button>
+          <div className="cd-row-gap-xs">
+            {onOpenCheatSheet && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onOpenCheatSheet}
+                data-testid="drawer-open-cheatsheet-btn"
+              >
+                <Sparkles size={13} /> 考前一页纸
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              <ChevronUp size={14} /> 收起
+            </Button>
+          </div>
         </div>
 
         <div className="cd-framework-grid">

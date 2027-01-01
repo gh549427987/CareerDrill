@@ -19,8 +19,8 @@
 | Stage 10 (Wave 2) | 用例 8 维雷达 & 手撕代码 Think-Aloud | [011-case-matrix-and-code-tear-mode/spec.md](./011-case-matrix-and-code-tear-mode/spec.md) | `Done` | Gate 1 + Gate 2 PASS (`286/286` + WCAG 2.1.2 `Esc`) · `v4.2.0` 已热部署 |
 | Stage 11 (Wave 3) | `WorkspaceApp` 模块拆分 & 弹窗焦点陷阱 | [012-workspace-modular-refactor-and-focus-trap/spec.md](./012-workspace-modular-refactor-and-focus-trap/spec.md) | `Done` | Gate 1 + Gate 2 PASS (`316/316` + 888行瘦身 + A/B 100% L2短句) · `v4.2.5` 已热部署 |
 | Stage 12 (Wave 4) | 12 题真实 `agy.exe` 多维评分校准基准 | [013-live-agy-12case-rubric-benchmark/spec.md](./013-live-agy-12case-rubric-benchmark/spec.md) | `Done` | `12/12` PASS · A/B 复测 `ideal_answer_en` `1/12 → 12/12` (`longSentWarn 11→0`) |
-| Stage 13 (Wave 5) | 考前 10min 黄金一页纸 & Chaos Monkey E2E | [014-pre-interview-onepager-and-chaos-e2e/spec.md](./014-pre-interview-onepager-and-chaos-e2e/spec.md) | `Active` | 目标 `v4.4.0` |
-| Stage 14 (Wave 6) | 3 轮对抗追问链深度基准 & 全景 `README.md` | [015-followup-chain-eval-and-readme-v4.5/spec.md](./015-followup-chain-eval-and-readme-v4.5/spec.md) | `Queued` | 目标 `v4.5.0` |
+| Stage 13 (Wave 5) | 考前 10min 黄金一页纸 & Chaos Monkey E2E | [014-pre-interview-onepager-and-chaos-e2e/spec.md](./014-pre-interview-onepager-and-chaos-e2e/spec.md) | `Done` | Gate 1 + Gate 2 PASS (`Chaos` 双种子 0 报错/0 漂移) · `v4.4.0`→`v4.5.0` |
+| Stage 14 (Wave 6) | 3 轮对抗追问链深度基准 & 全景 `README.md` | [015-followup-chain-eval-and-readme-v4.5/spec.md](./015-followup-chain-eval-and-readme-v4.5/spec.md) | `Done` | `12/12` 续接 PASS（非重复 `0.06–0.49`、真实误扣 `0/12`）· `v4.5.0` 已热部署 |
 
 ## 二、已替代 / 已废弃条款台账
 

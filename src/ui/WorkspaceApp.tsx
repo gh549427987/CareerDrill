@@ -30,6 +30,7 @@ import { AiCoachOrb } from "./AiCoachOrb";
 import { appendL2PhraseSafe } from "./aiCoachHelpers";
 import { AnalyticsTab } from "./AnalyticsTab";
 import { AnswerDiffPanel } from "./AnswerDiffPanel";
+import { CheatSheetModal } from "./CheatSheetModal";
 import { EnglishL2Tab } from "./EnglishL2Tab";
 import { FactInboxTab } from "./FactInboxTab";
 import { HistoryReviewTab } from "./HistoryReviewTab";
@@ -71,6 +72,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const appRef = useRef<HTMLDivElement | null>(null);
   const orbButtonRef = useRef<HTMLButtonElement | null>(null);
   const shortcutBtnRef = useRef<HTMLButtonElement | null>(null);
+  const cheatSheetBtnRef = useRef<HTMLButtonElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const stepperRef = useRef<HTMLDivElement | null>(null);
   const historyDetailsRef = useRef<HTMLDetailsElement | null>(null);
@@ -87,6 +89,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const [tab, setTab] = useState<WorkspaceTab>("studio");
   const [coachOrbOpen, setCoachOrbOpen] = useState(false);
   const [shortcutDialogOpen, setShortcutDialogOpen] = useState(false);
+  const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [dockOpen, setDockOpen] = useState(false);
   const [hintToggleSignal, setHintToggleSignal] = useState(0);
   const [showFloatingSwitcher, setShowFloatingSwitcher] = useState(false);
@@ -457,6 +460,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
         {
           availableTabs: ALT_TAB_ORDER,
           shortcutDialogOpen,
+          cheatSheetDialogOpen: cheatSheetOpen,
           diffDialogOpen: diffTarget !== null,
           coachOrbOpen
         }
@@ -467,6 +471,8 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
         e.preventDefault();
         if (action.layer === "shortcuts") {
           setShortcutDialogOpen(false);
+        } else if (action.layer === "cheat-sheet") {
+          setCheatSheetOpen(false);
         } else if (action.layer === "diff") {
           setDiffTarget(null);
         } else if (action.layer === "coach-orb") {
@@ -536,6 +542,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
     slot,
     hasNextIdle,
     shortcutDialogOpen,
+    cheatSheetOpen,
     diffTarget,
     coachOrbOpen,
     toggleCoachOrb,
@@ -755,6 +762,8 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                 historyDetailsRef={historyDetailsRef}
                 onScrollToAnchor={scrollToAnchor}
                 onOpenDiff={openDiffForQuestion}
+                onOpenCheatSheet={() => setCheatSheetOpen(true)}
+                cheatSheetBtnRef={cheatSheetBtnRef}
               />
             )}
 
@@ -872,6 +881,21 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
           open={shortcutDialogOpen}
           onClose={() => setShortcutDialogOpen(false)}
           restoreFocusRef={shortcutBtnRef}
+        />
+
+        {/* Pre-Interview 10-Minute One-Pager Cheat Sheet Modal */}
+        <CheatSheetModal
+          open={cheatSheetOpen}
+          onClose={() => setCheatSheetOpen(false)}
+          restoreFocusRef={cheatSheetBtnRef}
+          questions={questions}
+          progressMap={items}
+          ammoCards={ctrl.plugin.projectAmmoBundle.cards}
+          guidesById={ctrl.plugin.spokenGuideBundle.guidesById}
+          diagnosticsById={ctrl.plugin.spokenGuideBundle.diagnosticsById}
+          vaultBufferLines={ctrl.plugin.spokenGuideBundle.l2BufferLines}
+          softRules={allSoftRules}
+          snapshotVersion={ctrl.version}
         />
 
         {/* Red-to-Green Attempt Evolution Diff Dialog (Studio & History entry) */}
