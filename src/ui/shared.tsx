@@ -70,7 +70,8 @@ function readThemeSnapshot(hostEl?: Element | null): ThemeSnapshot {
       document.documentElement.getAttribute("data-theme") ??
       document.body.getAttribute("data-theme")
   );
-  let tokenSignature = `${preset}:${isDark ? "dark" : "light"}`;
+  const paletteAttr = document.documentElement.getAttribute("data-palette") ?? "";
+  let tokenSignature = `${preset}:${paletteAttr}:${isDark ? "dark" : "light"}`;
   if (typeof getComputedStyle === "function" && host) {
     const cs = getComputedStyle(host);
     tokenSignature += `|${cs.getPropertyValue("--background").trim()}|${cs
@@ -106,7 +107,7 @@ export function useThemeSnapshot(
     });
     const opts: MutationObserverInit = {
       attributes: true,
-      attributeFilter: ["class", "data-theme", "data-redesign"]
+      attributeFilter: ["class", "data-theme", "data-redesign", "data-palette"]
     };
     obs.observe(document.body, opts);
     obs.observe(document.documentElement, opts);
@@ -130,7 +131,7 @@ export function useIsDark(): boolean {
     const obs = new MutationObserver(() => setDark(read()));
     const opts: MutationObserverInit = {
       attributes: true,
-      attributeFilter: ["class", "data-theme", "data-redesign"]
+      attributeFilter: ["class", "data-theme", "data-redesign", "data-palette"]
     };
     obs.observe(document.body, opts);
     obs.observe(document.documentElement, opts);

@@ -341,14 +341,15 @@ export function buildRadarOption(
     },
     radar: {
       indicator: indicators,
-      radius: "64%",
+      radius: "56%",
       center: ["50%", "53%"],
       splitNumber: 4,
+      axisNameGap: 8,
       axisName: {
         color: p.muted,
         fontSize: 11,
         overflow: "truncate",
-        width: 78
+        width: 68
       },
       splitLine: { lineStyle: { color: p.border } },
       splitArea: {

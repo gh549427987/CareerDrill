@@ -91,7 +91,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const [tab, setTab] = useState<WorkspaceTab>("studio");
   const [focusMode, setFocusMode] = useState<boolean>(() => {
     const r = typeof document !== "undefined" ? document.documentElement.getAttribute("data-redesign") : null;
-    return r === "atelier-zen" || r === "atelier-gallery";
+    return Boolean(r?.startsWith("atelier"));
   });
   const [coachOrbOpen, setCoachOrbOpen] = useState(false);
   const [shortcutDialogOpen, setShortcutDialogOpen] = useState(false);
@@ -115,7 +115,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
     if (typeof document === "undefined") return;
     const sync = () => {
       const r = document.documentElement.getAttribute("data-redesign");
-      setFocusMode(r === "atelier-zen" || r === "atelier-gallery");
+      setFocusMode(Boolean(r?.startsWith("atelier")));
     };
     const obs = new MutationObserver(sync);
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-redesign"] });

@@ -1714,6 +1714,9 @@
 .cd-table td.cd-muted-xs {
   display: table-cell;
 }
+.cd-table td:first-child {
+  white-space: nowrap;
+}
 
 /* Explicit text selection across all readable content panels */
 .cd-q-headline,

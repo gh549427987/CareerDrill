@@ -154,7 +154,7 @@ export const FactInboxTab: React.FC<FactInboxTabProps> = ({
           <CardContent className="cd-empty-state">暂无待审经验</CardContent>
         </Card>
       ) : (
-        <div className="cd-two-col">
+        <div className={pendingFacts.length === 1 ? "cd-stack-md" : "cd-two-col"}>
           {pendingFacts.map((fact) => (
             <Card key={fact.id}>
               <CardHeader>

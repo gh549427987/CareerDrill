@@ -57,39 +57,44 @@ const PREVIEW_DEFAULT_SETTINGS: Partial<CareerDrillSettings> = {
 
 export type RedesignEdition =
   | "classic"
-  | "precision"
-  | "atelier"
   | "atelier-zen"
-  | "atelier-gallery"
-  | "apple";
+  | "atelier-glass"
+  | "atelier-3d"
+  | "atelier-spatial";
 
-export type PreviewPalette = "linen" | "matcha" | "twilight" | "rose" | "ink";
+export type PreviewPalette =
+  | "linen"
+  | "matcha"
+  | "twilight"
+  | "aurora"
+  | "rose"
+  | "ink";
 
 const REDESIGN_EDITIONS: ReadonlyArray<{
   id: RedesignEdition;
   label: string;
   title: string;
 }> = [
-  { id: "classic", label: "原版 v4.6", title: "当前线上 Obsidian v4.6.0 样式" },
-  {
-    id: "atelier",
-    label: "Atelier",
-    title: "Atelier 基础版（暖亚麻纸本 · 已修边距/抖动/左竖线）"
-  },
+  { id: "classic", label: "原版", title: "当前线上 Obsidian v4.6.0 样式" },
   {
     id: "atelier-zen",
-    label: "禅意书房",
-    title: "候选 A（Atelier Zen）：无边框静谧纸本 · 默认专注作答模式"
+    label: "Atelier 基准",
+    title: "Atelier 静谧纸本（当前布局基准）"
   },
   {
-    id: "atelier-gallery",
-    label: "现代画廊",
-    title: "候选 B（Atelier Gallery）：建筑线框 + 分区底色 · 默认专注作答模式"
+    id: "atelier-glass",
+    label: "毛玻璃流光",
+    title: "方案一 · Aurora Glass：氛围极光画布 + 通透毛玻璃面板 + 镜面高光"
   },
   {
-    id: "apple",
-    label: "Apple HIG",
-    title: "Apple macOS 双层 Liquid Glass"
+    id: "atelier-3d",
+    label: "3D 软浮雕",
+    title: "方案二 · Tactile 3D：立体双层阴影 + 物理按压3D按钮 + 凹陷书写槽"
+  },
+  {
+    id: "atelier-spatial",
+    label: "空间景深",
+    title: "方案三 · Spatial Vision：悬浮空间玻璃窗 + 凝视微抬升 + 悬浮胶囊导航"
   }
 ];
 
@@ -98,22 +103,25 @@ const PREVIEW_PALETTES: ReadonlyArray<{
   label: string;
   swatch: string;
 }> = [
-  { id: "linen", label: "暖亚麻 · 朱砂陶", swatch: "#b5462a" },
-  { id: "matcha", label: "青瓷抹茶 · 深松绿", swatch: "#1f6b52" },
-  { id: "twilight", label: "暮光蓝纸 · 普鲁士蓝", swatch: "#2553a8" },
-  { id: "rose", label: "烟粉陶釉 · 梅子红", swatch: "#9d3454" },
-  { id: "ink", label: "玄墨宣纸 · 纯墨", swatch: "#18181b" }
+  { id: "linen", label: "暖亚麻", swatch: "#b5462a" },
+  { id: "matcha", label: "青瓷抹茶", swatch: "#1f6b52" },
+  { id: "twilight", label: "暮光靛蓝", swatch: "#2553a8" },
+  { id: "aurora", label: "极光紫青", swatch: "#6d28d9" },
+  { id: "rose", label: "烟粉陶釉", swatch: "#9d3454" },
+  { id: "ink", label: "玄墨黑金", swatch: "#18181b" }
 ];
 
 function normalizeRedesign(raw: string | null | undefined): RedesignEdition {
   if (
-    raw === "precision" ||
-    raw === "atelier" ||
     raw === "atelier-zen" ||
-    raw === "atelier-gallery" ||
-    raw === "apple"
+    raw === "atelier-glass" ||
+    raw === "atelier-3d" ||
+    raw === "atelier-spatial"
   ) {
     return raw;
+  }
+  if (raw === "atelier" || raw === "atelier-gallery") {
+    return "atelier-zen";
   }
   return "classic";
 }
@@ -122,6 +130,7 @@ function normalizePalette(raw: string | null | undefined): PreviewPalette {
   if (
     raw === "matcha" ||
     raw === "twilight" ||
+    raw === "aurora" ||
     raw === "rose" ||
     raw === "ink"
   ) {
@@ -191,6 +200,8 @@ interface PreviewControlHandle {
   getThemePreset: () => UiThemePreset;
   setRedesign: (edition: RedesignEdition) => void;
   getRedesign: () => RedesignEdition;
+  setPalette: (palette: PreviewPalette) => void;
+  getPalette: () => PreviewPalette;
   setEngineMode: (mode: EngineMode) => void;
   getEngineMode: () => EngineMode;
   getPersona: () => string;
@@ -340,6 +351,7 @@ const PreviewShell: React.FC = () => {
     readInitialPalette()
   );
   const redesignRef = React.useRef<RedesignEdition>(redesign);
+  const paletteRef = React.useRef<PreviewPalette>(palette);
   const setRedesign = (edition: RedesignEdition) => {
     const safe = normalizeRedesign(edition);
     redesignRef.current = safe;
@@ -348,6 +360,7 @@ const PreviewShell: React.FC = () => {
   };
   const setPalette = (next: PreviewPalette) => {
     const safe = normalizePalette(next);
+    paletteRef.current = safe;
     setPaletteState(safe);
     applyPaletteAttr(safe);
   };
@@ -440,6 +453,8 @@ const PreviewShell: React.FC = () => {
         normalizeUiThemePreset(plugin.settings.uiThemePreset),
       setRedesign: (edition: RedesignEdition) => setRedesign(edition),
       getRedesign: () => redesignRef.current,
+      setPalette: (p: PreviewPalette) => setPalette(p),
+      getPalette: () => paletteRef.current,
       setEngineMode: (mode: EngineMode) => {
         void plugin.controller.setEngineModeExplicit(mode);
       },
@@ -670,28 +685,34 @@ const PreviewShell: React.FC = () => {
               );
             })}
           </div>
-          <div
-            className="preview-palette-group"
-            role="group"
-            aria-label="Atelier 主题配色切换"
-          >
-            {PREVIEW_PALETTES.map((p) => {
-              const active = palette === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  data-palette-opt={p.id}
-                  aria-label={`配色：${p.label}`}
-                  aria-pressed={active}
-                  title={`配色：${p.label}`}
-                  className={`preview-palette-dot ${active ? "is-active" : ""}`}
-                  style={{ backgroundColor: p.swatch }}
-                  onClick={() => setPalette(p.id)}
-                />
-              );
-            })}
-          </div>
+          {redesign !== "classic" && (
+            <div
+              className="preview-palette-group"
+              role="group"
+              aria-label="Atelier 主题配色切换"
+            >
+              <span className="preview-palette-label">
+                配色 ·{" "}
+                {PREVIEW_PALETTES.find((p) => p.id === palette)?.label ?? "暖亚麻"}
+              </span>
+              {PREVIEW_PALETTES.map((p) => {
+                const active = palette === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    data-palette-opt={p.id}
+                    aria-label={`配色：${p.label}`}
+                    aria-pressed={active}
+                    title={`配色：${p.label}`}
+                    className={`preview-palette-dot ${active ? "is-active" : ""}`}
+                    style={{ backgroundColor: p.swatch }}
+                    onClick={() => setPalette(p.id)}
+                  />
+                );
+              })}
+            </div>
+          )}
           {ready && (
             <span className="preview-stat-pill" aria-label="夹具数据统计">
               {statsSummary.questions} 题 · {statsSummary.attempts} 条记录
