@@ -2310,6 +2310,150 @@ async function main() {
     });
     console.log("[e2e] Stage 10 GJ-03 (manual override/reset, XSS inert, 3 themes × Light/Dark × 2 viewports) passed.");
 
+    // Stage 11 (Wave 3): Focus Trap cycling & restore on ShortcutCheatDialog + AnswerDiffPanel + Cross-view tab sync
+    // 1) ShortcutCheatDialog focus trap (Tab x5, Shift+Tab x5, Esc returns focus to trigger button)
+    const s11ShortcutTrigger = page.getByRole("button", { name: "快捷键速查 (?)" });
+    await s11ShortcutTrigger.click();
+    const s11ShortcutDialog = page.locator(".cd-shortcut-dialog");
+    await s11ShortcutDialog.waitFor({ state: "visible", timeout: 3000 });
+    await page.waitForTimeout(80);
+    assert.equal(
+      await page.evaluate(() =>
+        Boolean(document.querySelector(".cd-shortcut-dialog")?.contains(document.activeElement))
+      ),
+      true,
+      "ShortcutCheatDialog must auto-focus inside dialog on open"
+    );
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press("Tab");
+      const inside = await page.evaluate(() =>
+        Boolean(document.querySelector(".cd-shortcut-dialog")?.contains(document.activeElement))
+      );
+      assert.equal(inside, true, `ShortcutCheatDialog Tab #${i + 1} leaked focus outside dialog`);
+    }
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press("Shift+Tab");
+      const inside = await page.evaluate(() =>
+        Boolean(document.querySelector(".cd-shortcut-dialog")?.contains(document.activeElement))
+      );
+      assert.equal(inside, true, `ShortcutCheatDialog Shift+Tab #${i + 1} leaked focus outside dialog`);
+    }
+    await page.keyboard.press("Escape");
+    await s11ShortcutDialog.waitFor({ state: "hidden", timeout: 3000 });
+    await page.waitForTimeout(60);
+    assert.equal(
+      await s11ShortcutTrigger.evaluate((el) => document.activeElement === el),
+      true,
+      "Closing ShortcutCheatDialog via Escape must restore focus to opener button"
+    );
+
+    // 2) AnswerDiffPanel focus trap (Tab wrap, Shift+Tab wrap, Esc returns focus & leaves AiCoachOrb open)
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.seedStreakProgressFixture();
+      window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-001");
+    });
+    await page.waitForTimeout(150);
+    const s11DiffTrigger = page.getByRole("button", { name: /对比历史演进/ });
+    await s11DiffTrigger.waitFor({ state: "visible", timeout: 3000 });
+
+    // Open AiCoachOrb underneath to verify Escape only closes the top-most dialog
+    const s11OrbBtn = page.locator('button[aria-controls="cd-ai-coach-panel"]').first();
+    await s11OrbBtn.click();
+    await page.waitForTimeout(150);
+    const s11CoachPanel = page.locator("#cd-ai-coach-panel");
+    await s11CoachPanel.waitFor({ state: "visible", timeout: 3000 });
+
+    // Open AnswerDiffPanel on top
+    await s11DiffTrigger.click();
+    const s11DiffPanel = page.getByTestId("answer-diff-panel");
+    await s11DiffPanel.waitFor({ state: "visible", timeout: 3000 });
+    await page.waitForTimeout(80);
+    assert.equal(
+      await page.evaluate(() =>
+        Boolean(document.querySelector('[data-testid="answer-diff-panel"]')?.contains(document.activeElement))
+      ),
+      true,
+      "AnswerDiffPanel must auto-focus inside dialog on open"
+    );
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Tab");
+      const inside = await page.evaluate(() =>
+        Boolean(document.querySelector('[data-testid="answer-diff-panel"]')?.contains(document.activeElement))
+      );
+      assert.equal(inside, true, `AnswerDiffPanel Tab #${i + 1} leaked focus outside dialog`);
+    }
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Shift+Tab");
+      const inside = await page.evaluate(() =>
+        Boolean(document.querySelector('[data-testid="answer-diff-panel"]')?.contains(document.activeElement))
+      );
+      assert.equal(inside, true, `AnswerDiffPanel Shift+Tab #${i + 1} leaked focus outside dialog`);
+    }
+    await page.keyboard.press("Escape");
+    await s11DiffPanel.waitFor({ state: "hidden", timeout: 3000 });
+    await page.waitForTimeout(80);
+    assert.equal(
+      await s11CoachPanel.isVisible(),
+      true,
+      "Pressing Escape on AnswerDiffPanel must NOT close underlying AiCoachOrb"
+    );
+    assert.equal(
+      await s11DiffTrigger.evaluate((el) => document.activeElement === el),
+      true,
+      "Closing AnswerDiffPanel via Escape must restore focus to opener button"
+    );
+    // Cleanly close AiCoachOrb
+    await page.keyboard.press("Escape");
+    await s11CoachPanel.waitFor({ state: "hidden", timeout: 3000 });
+    console.log("[e2e] Stage 11 Focus Trap (ShortcutCheatDialog + AnswerDiffPanel + layered Esc) passed.");
+
+    // 3) Cross-view Tab sync Scenario A: Sidebar sprint badge -> Workspace switches to studio & clears request
+    await page.getByRole("tab", { name: "数据仪表盘" }).click();
+    await page.getByTestId("analytics-streak-card").waitFor({ state: "visible", timeout: 3000 });
+    await page.locator('.preview-mode-btn[data-view="sidebar"]').click();
+    await page.getByTestId("sidebar-app").waitFor({ state: "visible", timeout: 3000 });
+    const s11SprintBadge = page.locator(".cd-sb-sprint-badge");
+    await s11SprintBadge.waitFor({ state: "visible", timeout: 3000 });
+    await s11SprintBadge.click();
+    await page.locator(".cd-workspace-shell").waitFor({ state: "visible", timeout: 3000 });
+    await page.waitForTimeout(120);
+    assert.equal(
+      await page.getByRole("tab", { name: "刷题工作台" }).getAttribute("aria-selected"),
+      "true",
+      "Clicking Sidebar sprint badge must switch Workspace to studio tab"
+    );
+    assert.equal(
+      await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.getRequestedWorkspaceTab()),
+      null,
+      "requestedWorkspaceTab must be consumed and cleared to null"
+    );
+
+    // 4) Cross-view Tab sync Scenario B: Live dual-pane request while Workspace stays mounted
+    await page.getByRole("tab", { name: "数据仪表盘" }).click();
+    await page.getByTestId("analytics-streak-card").waitFor({ state: "visible", timeout: 3000 });
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.requestWorkspaceTab("studio");
+    });
+    await page.waitForTimeout(120);
+    assert.equal(
+      await page.getByRole("tab", { name: "刷题工作台" }).getAttribute("aria-selected"),
+      "true",
+      "Live requestWorkspaceTab('studio') must immediately switch mounted Workspace to studio"
+    );
+    assert.equal(
+      await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.getRequestedWorkspaceTab()),
+      null
+    );
+    // User switching to Bank afterwards MUST NOT be pulled back to Studio
+    await page.getByRole("tab", { name: "题库总览" }).click();
+    await page.waitForTimeout(150);
+    assert.equal(
+      await page.getByRole("tab", { name: "题库总览" }).getAttribute("aria-selected"),
+      "true",
+      "User must stay on bank tab after requestedWorkspaceTab has been consumed"
+    );
+    console.log("[e2e] Stage 11 Cross-view Tab Sync (Scenario A & B) passed.");
+
     // Final global invariants
     assert.deepEqual(dialogs, [], `Unexpected native dialogs: ${JSON.stringify(dialogs)}`);
     assert.deepEqual(

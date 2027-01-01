@@ -17,9 +17,10 @@
 | Stage 8 | 真实百题全库契约压测 & `v4.0.0` RC 封版 | [009-real-vault-contract-and-v4-release-candidate/spec.md](./009-real-vault-contract-and-v4-release-candidate/spec.md) | `Done` | Gate 1 + Gate 2 PASS (`224/224` + 30 份真库 `byteDrift=0` + `v4.0.0` 已热部署) |
 | Stage 9 (Wave 1) | 口语口癖/实测语速 / 练习连击 / 草稿保险箱 | [010-spoken-fluency-filler-and-streak/spec.md](./010-spoken-fluency-filler-and-streak/spec.md) | `Done` | Gate 1 + Gate 2 PASS (`253/253` + E2E) · `v4.1.0` 已热部署 |
 | Stage 10 (Wave 2) | 用例 8 维雷达 & 手撕代码 Think-Aloud | [011-case-matrix-and-code-tear-mode/spec.md](./011-case-matrix-and-code-tear-mode/spec.md) | `Done` | Gate 1 + Gate 2 PASS (`286/286` + WCAG 2.1.2 `Esc`) · `v4.2.0` 已热部署 |
-| Stage 11 (Wave 3) | `WorkspaceApp` 模块拆分 & 弹窗焦点陷阱 | [012-workspace-modular-refactor-and-focus-trap/spec.md](./012-workspace-modular-refactor-and-focus-trap/spec.md) | `Active` | 目标 `v4.2.5` |
-| Stage 12 (Wave 4) | 12 题真实 `agy.exe` 多维评分校准基准 | [013-live-agy-12case-rubric-benchmark/spec.md](./013-live-agy-12case-rubric-benchmark/spec.md) | `Done` | `12/12` PASS · `6/6` 单调 (`avg Δ=6.83`) · `softRules` `0%` 误扣 |
-| Stage 13 (Wave 5) | 考前 10min 黄金一页纸 & Chaos Monkey E2E | [014-pre-interview-onepager-and-chaos-e2e/spec.md](./014-pre-interview-onepager-and-chaos-e2e/spec.md) | `Queued` | 目标 `v4.4.0` |
+| Stage 11 (Wave 3) | `WorkspaceApp` 模块拆分 & 弹窗焦点陷阱 | [012-workspace-modular-refactor-and-focus-trap/spec.md](./012-workspace-modular-refactor-and-focus-trap/spec.md) | `Done` | Gate 1 + Gate 2 PASS (`316/316` + 888行瘦身 + A/B 100% L2短句) · `v4.2.5` 已热部署 |
+| Stage 12 (Wave 4) | 12 题真实 `agy.exe` 多维评分校准基准 | [013-live-agy-12case-rubric-benchmark/spec.md](./013-live-agy-12case-rubric-benchmark/spec.md) | `Done` | `12/12` PASS · A/B 复测 `ideal_answer_en` `1/12 → 12/12` (`longSentWarn 11→0`) |
+| Stage 13 (Wave 5) | 考前 10min 黄金一页纸 & Chaos Monkey E2E | [014-pre-interview-onepager-and-chaos-e2e/spec.md](./014-pre-interview-onepager-and-chaos-e2e/spec.md) | `Active` | 目标 `v4.4.0` |
+| Stage 14 (Wave 6) | 3 轮对抗追问链深度基准 & 全景 `README.md` | [015-followup-chain-eval-and-readme-v4.5/spec.md](./015-followup-chain-eval-and-readme-v4.5/spec.md) | `Queued` | 目标 `v4.5.0` |
 
 ## 二、已替代 / 已废弃条款台账
 

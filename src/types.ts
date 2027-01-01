@@ -11,6 +11,31 @@ export type InterviewerPersona =
 export type PacingTargetSec = 60 | 90 | 120;
 export type DrillLanguageMode = "zh" | "en-l2";
 export type UiThemePreset = "porcelain" | "sage" | "azure";
+export type WorkspaceTab =
+  | "studio"
+  | "english"
+  | "mock"
+  | "history"
+  | "bank"
+  | "analytics"
+  | "inbox";
+
+export const WORKSPACE_TABS: readonly WorkspaceTab[] = [
+  "studio",
+  "english",
+  "mock",
+  "history",
+  "bank",
+  "analytics",
+  "inbox"
+];
+
+export function isWorkspaceTab(value: unknown): value is WorkspaceTab {
+  return (
+    typeof value === "string" &&
+    (WORKSPACE_TABS as readonly string[]).includes(value)
+  );
+}
 
 export const UI_THEME_PRESETS: readonly UiThemePreset[] = [
   "porcelain",

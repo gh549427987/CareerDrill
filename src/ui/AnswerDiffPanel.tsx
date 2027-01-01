@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -18,6 +18,7 @@ import {
 } from "../answerDiff";
 import type { DrillAttempt } from "../types";
 import { Badge, Button, Card, CardContent, CustomSelect } from "./primitives";
+import { useDialogFocusTrap } from "./useDialogFocusTrap";
 
 function formatAttemptScoreValue(raw: unknown): string {
   if (raw === null || raw === undefined || raw === "") return "—";
@@ -70,6 +71,9 @@ export const AnswerDiffPanel: React.FC<AnswerDiffPanelProps> = ({
   );
   const [viewMode, setViewMode] = useState<"merged" | "split">("merged");
 
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+
   // Reset indices whenever panel opens or question changes
   useEffect(() => {
     if (!open) return;
@@ -79,18 +83,12 @@ export const AnswerDiffPanel: React.FC<AnswerDiffPanelProps> = ({
     }
   }, [open, questionId, defaultPair]);
 
-  // Close on Escape key
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  useDialogFocusTrap({
+    open,
+    containerRef: dialogRef,
+    initialFocusRef: closeBtnRef,
+    onClose
+  });
 
   const diff = useMemo(() => {
     if (attempts.length < 2) return null;
@@ -145,6 +143,8 @@ export const AnswerDiffPanel: React.FC<AnswerDiffPanelProps> = ({
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="cd-diff-dialog"
         role="dialog"
         aria-modal="true"
@@ -162,6 +162,7 @@ export const AnswerDiffPanel: React.FC<AnswerDiffPanelProps> = ({
             <div className="cd-muted-xs cd-diff-qstem">{questionText}</div>
           </div>
           <Button
+            ref={closeBtnRef}
             type="button"
             variant="ghost"
             size="icon"

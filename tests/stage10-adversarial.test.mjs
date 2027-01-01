@@ -354,11 +354,12 @@ test("S10-ADV-11: XSS payloads stay inert across archetype, 8D eval, insert, and
   assert.equal(rep.value, "  ");
 });
 
-test("S10-ADV-12: jhua-ui-ux static compliance & 4.2.0 version parity across package.json/manifest.json", () => {
+test("S10-ADV-12: jhua-ui-ux static compliance & version parity >= 4.2.0 across package.json/manifest.json", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
-  assert.equal(pkg.version, "4.2.0");
-  assert.equal(manifest.version, "4.2.0");
+  assert.equal(pkg.version, manifest.version);
+  const [maj, min] = String(pkg.version).split(".").map(Number);
+  assert.ok(maj > 4 || (maj === 4 && min >= 2), `Expected version >= 4.2.0, got ${pkg.version}`);
 
   for (const rel of ["src/caseAndCodeScaffold.ts", "src/ui/CaseCodeAssistBar.tsx"]) {
     const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
@@ -381,14 +382,14 @@ test("S10-ADV-12: jhua-ui-ux static compliance & 4.2.0 version parity across pac
   assert.ok(!/#fff\b|#ffffff\b|#000\b|#000000\b/i.test(assistCss), "Stage 10 CSS must not hardcode #fff/#000");
 });
 
-test("S10-ADV-13: WorkspaceApp Tab handler guards modifier keys & avoids stale pendingSelectionRef on no-op Shift+Tab", () => {
-  const ws = fs.readFileSync(path.join(ROOT, "src", "ui", "WorkspaceApp.tsx"), "utf8");
+test("S10-ADV-13: StudioTab Tab handler guards modifier keys & avoids stale pendingSelectionRef on no-op Shift+Tab", () => {
+  const ws = fs.readFileSync(path.join(ROOT, "src", "ui", "StudioTab.tsx"), "utf8");
   assert.ok(ws.includes('if (tabIndentEnabled && e.key === "Escape")'));
   assert.ok(ws.includes("e.nativeEvent.stopPropagation()"));
 
   // QA10-02: Ctrl+Tab / Meta+Tab / Alt+Tab MUST NOT be swallowed or mutate draft
-  const tabBranch = ws.match(/if\s*\(tabIndentEnabled\s*&&\s*e\.key\s*===\s*"Tab"[^)]*\)/);
-  assert.ok(tabBranch, "Expected Tab indent handler branch in WorkspaceApp.tsx");
+  const tabBranch = ws.match(/if\s*\(\s*tabIndentEnabled\s*&&\s*e\.key\s*===\s*"Tab"[\s\S]*?\)/);
+  assert.ok(tabBranch, "Expected Tab indent handler branch in StudioTab.tsx");
   assert.ok(
     /!e\.ctrlKey/.test(tabBranch[0]) && /!e\.metaKey/.test(tabBranch[0]) && /!e\.altKey/.test(tabBranch[0]),
     `QA10-02: Tab indent handler must ignore Ctrl/Meta/Alt modifiers, got: ${tabBranch[0]}`

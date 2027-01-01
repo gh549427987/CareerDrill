@@ -140,6 +140,7 @@ export const CustomSelect: React.FC<{
 }> = ({ value, options, onChange, placeholder = "请选择", className }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -149,7 +150,12 @@ export const CustomSelect: React.FC<{
       }
     };
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") setOpen(false);
+      if (ev.key === "Escape" && !ev.isComposing) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     };
     document.addEventListener("mousedown", onClickOutside);
     document.addEventListener("keydown", onKey);
@@ -164,6 +170,7 @@ export const CustomSelect: React.FC<{
   return (
     <div ref={ref} className={cn("cd-select-wrap", className)}>
       <button
+        ref={triggerRef}
         type="button"
         className={cn("cd-select-trigger", open && "is-open")}
         aria-expanded={open}

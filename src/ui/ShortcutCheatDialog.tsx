@@ -1,32 +1,24 @@
-import React, { useEffect, useRef } from "react";
+import React, { useRef } from "react";
 import { Keyboard, X } from "lucide-react";
 import { SHORTCUT_DEFINITIONS } from "../shortcuts";
 import { Button } from "./primitives";
+import { useDialogFocusTrap } from "./useDialogFocusTrap";
 
 export const ShortcutCheatDialog: React.FC<{
   open: boolean;
   onClose: () => void;
   restoreFocusRef?: React.RefObject<HTMLElement>;
 }> = ({ open, onClose, restoreFocusRef }) => {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
-  const prevFocusedRef = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    if (open) {
-      prevFocusedRef.current =
-        (document.activeElement as HTMLElement | null) ?? null;
-      const timer = window.setTimeout(() => {
-        closeBtnRef.current?.focus();
-      }, 0);
-      return () => window.clearTimeout(timer);
-    } else if (prevFocusedRef.current || restoreFocusRef?.current) {
-      const target = prevFocusedRef.current ?? restoreFocusRef?.current ?? null;
-      prevFocusedRef.current = null;
-      if (target && typeof target.focus === "function" && target.isConnected) {
-        target.focus();
-      }
-    }
-  }, [open, restoreFocusRef]);
+  useDialogFocusTrap({
+    open,
+    containerRef: dialogRef,
+    initialFocusRef: closeBtnRef,
+    restoreFocusRef,
+    onClose
+  });
 
   if (!open) return null;
 
@@ -45,6 +37,8 @@ export const ShortcutCheatDialog: React.FC<{
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="cd-shortcut-dialog jhua-dialog-in"
         role="dialog"
         aria-modal="true"

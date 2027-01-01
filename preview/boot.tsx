@@ -336,6 +336,10 @@ const PreviewShell: React.FC = () => {
       getLastTaskLanguageMode: () => plugin.controller.tasks[0]?.languageMode ?? null,
       setViewMode: (mode: "workspace" | "sidebar") => setViewMode(mode),
       getViewMode: () => viewModeRef.current,
+      requestWorkspaceTab: (tab: string) => {
+        plugin.controller.requestWorkspaceTab(tab as never);
+      },
+      getRequestedWorkspaceTab: () => plugin.controller.requestedWorkspaceTab,
       patchSpokenGuide: (
         questionId: string,
         patch: Partial<SpokenGuideEntry>

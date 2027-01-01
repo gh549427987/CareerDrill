@@ -40,6 +40,7 @@ import {
   syncDashboardMarkdown
 } from "./store";
 import {
+  isWorkspaceTab,
   normalizeUiThemePreset,
   type DiagnosticRescueEntry,
   type DrillLanguageMode,
@@ -62,7 +63,8 @@ import {
   type SoftPointRule,
   type SoftPointScope,
   type SpokenGuideEntry,
-  type UiThemePreset
+  type UiThemePreset,
+  type WorkspaceTab
 } from "./types";
 import { buildWeeklyReport } from "./weeklyReport";
 
@@ -115,6 +117,7 @@ export class DrillController {
   dockCollapsed = false;
   unreadTaskNoticeCount = 0;
   coachOrbOpen = false;
+  requestedWorkspaceTab: WorkspaceTab | null = null;
 
   stopwatchSec = 0;
   stopwatchRunning = false;
@@ -182,6 +185,19 @@ export class DrillController {
   notify(): void {
     this.version++;
     for (const fn of this.listeners) fn();
+  }
+
+  requestWorkspaceTab(tab: WorkspaceTab): void {
+    if (!isWorkspaceTab(tab)) return;
+    this.requestedWorkspaceTab = tab;
+    this.notify();
+  }
+
+  consumeRequestedWorkspaceTab(): WorkspaceTab | null {
+    const raw = this.requestedWorkspaceTab;
+    if (raw === null) return null;
+    this.requestedWorkspaceTab = null;
+    return isWorkspaceTab(raw) ? raw : null;
   }
 
   private enqueueWrite(fn: () => Promise<void>): Promise<void> {

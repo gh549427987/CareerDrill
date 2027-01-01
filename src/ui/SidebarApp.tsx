@@ -221,6 +221,11 @@ export const SidebarApp: React.FC<{
     }
   };
 
+  const handleOpenSprintWorkspace = () => {
+    ctrl.requestWorkspaceTab("studio");
+    handleOpenWorkspace();
+  };
+
   return (
     <div
       ref={rootRef}
@@ -293,7 +298,7 @@ export const SidebarApp: React.FC<{
             }`}
             aria-label={`今日冲刺 ${sprintProgress.doneCount}/${sprintProgress.totalCount}，点击前往大屏工作台`}
             title="前往大屏工作台查看今日 15 分钟冲刺包"
-            onClick={handleOpenWorkspace}
+            onClick={handleOpenSprintWorkspace}
           >
             <Flame size={11} />
             今日冲刺 {sprintProgress.doneCount}/{sprintProgress.totalCount}

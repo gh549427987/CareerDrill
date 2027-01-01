@@ -263,17 +263,17 @@ test("DDT-17 & code-tear steps: 4 ordered steps and WCAG 2.1.2 Escape exit wirin
     ]
   );
 
-  const workspaceSrc = fs.readFileSync(
-    path.join(ROOT, "src", "ui", "WorkspaceApp.tsx"),
+  const studioSrc = fs.readFileSync(
+    path.join(ROOT, "src", "ui", "StudioTab.tsx"),
     "utf8"
   );
-  assert.ok(workspaceSrc.includes('tabIndentEnabled && e.key === "Escape"'));
-  assert.ok(workspaceSrc.includes("e.stopPropagation()"));
-  assert.ok(workspaceSrc.includes("setTabIndentEnabled(false)"));
-  assert.ok(workspaceSrc.includes("已退出 Tab 缩进模式"));
-  assert.ok(workspaceSrc.includes("!e.ctrlKey && !e.metaKey && !e.altKey"));
-  assert.ok(workspaceSrc.includes("next.value !== el.value"));
-  assert.ok(workspaceSrc.includes("onBlur={() => {"));
+  assert.ok(studioSrc.includes('tabIndentEnabled && e.key === "Escape"'));
+  assert.ok(studioSrc.includes("e.stopPropagation()"));
+  assert.ok(studioSrc.includes("setTabIndentEnabled(false)"));
+  assert.ok(studioSrc.includes("已退出 Tab 缩进模式"));
+  assert.ok(studioSrc.includes("!e.ctrlKey && !e.metaKey && !e.altKey"));
+  assert.ok(studioSrc.includes("next.value !== el.value"));
+  assert.ok(studioSrc.includes("onBlur={() => {"));
 
   const assistSrc = fs.readFileSync(
     path.join(ROOT, "src", "ui", "CaseCodeAssistBar.tsx"),
@@ -314,9 +314,10 @@ test("DDT-19: 20KB draft scans under 10ms without ReDoS backtracking", () => {
   );
 });
 
-test("Version bumped to 4.2.0 in package.json and manifest.json", () => {
+test("Version parity >= 4.2.0 in package.json and manifest.json", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
-  assert.equal(pkg.version, "4.2.0");
-  assert.equal(manifest.version, "4.2.0");
+  assert.equal(pkg.version, manifest.version);
+  const [maj, min] = String(pkg.version).split(".").map(Number);
+  assert.ok(maj > 4 || (maj === 4 && min >= 2), `Expected version >= 4.2.0, got ${pkg.version}`);
 });
