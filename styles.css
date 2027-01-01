@@ -5994,6 +5994,217 @@
   text-align: right;
 }
 
+/* Wave 7 / Stage 15: CheatSheet interactive Q-ID jump & englishHook */
+.cd-cheatsheet-qid-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+  transition:
+    background-color var(--jhua-dur-fast) var(--jhua-ease-out),
+    border-color var(--jhua-dur-fast) var(--jhua-ease-out),
+    transform 120ms var(--jhua-ease-out);
+}
+
+.cd-cheatsheet-qid-btn:hover {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 16%, var(--accent));
+}
+
+.cd-cheatsheet-qid-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.cd-cheatsheet-qid-btn-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--font-sans, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+.cd-cheatsheet-ammo-hook {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--accent-foreground);
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+  border-left: 2px solid var(--primary);
+}
+
+/* Wave 7 / Stage 15: AnalyticsTab Mock Readiness card */
+.cd-text-right {
+  text-align: right;
+}
+
+.cd-mock-readiness-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px dashed var(--border);
+  background: var(--muted);
+}
+
+.cd-mock-readiness-empty-text {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  line-height: 1.5;
+}
+
+.cd-mock-readiness-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cd-mock-readiness-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.cd-mock-readiness-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  min-width: 0;
+}
+
+.cd-mock-readiness-val {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--foreground);
+}
+
+.cd-mock-readiness-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 960px) {
+  .cd-mock-readiness-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cd-mock-readiness-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  min-width: 0;
+}
+
+.cd-mock-readiness-panel-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.cd-mock-readiness-table-wrap {
+  overflow-x: auto;
+}
+
+.cd-mock-readiness-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.cd-mock-readiness-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.cd-mock-readiness-table td {
+  padding: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  color: var(--foreground);
+}
+
+.cd-mock-readiness-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.cd-mock-readiness-tpl-name {
+  overflow-wrap: anywhere;
+}
+
+.cd-mock-readiness-clean {
+  padding: 12px 10px;
+  border-radius: 6px;
+  border: 1px dashed var(--border);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-align: center;
+}
+
+.cd-mock-readiness-flag-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cd-mock-readiness-flag-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  min-width: 0;
+}
+
+.cd-mock-readiness-flag-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cd-mock-readiness-flag-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
 /* Global Reduced Motion respect scoped inside .cd-app */
 @media (prefers-reduced-motion: reduce) {
   .cd-app,

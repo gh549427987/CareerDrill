@@ -1751,6 +1751,15 @@ async function main() {
     // Stage 6 overflow matrix on Studio / Analytics / Mock report across Light/Dark x 1440x900 & 1024x768
     for (const tabName of [/刷题工作台/, /数据仪表盘/, /模拟面试/]) {
       await page.getByRole("tab", { name: tabName }).click();
+      if (tabName.source.includes("数据仪表盘")) {
+        const populatedCard = page.getByTestId("analytics-mock-readiness-card");
+        await populatedCard.waitFor({ state: "visible", timeout: 3000 });
+        const popText = await populatedCard.innerText();
+        assert.ok(
+          popText.includes("Mock Readiness") && popText.includes("总场次") && popText.includes("按模板统计"),
+          `Expected populated Mock Readiness card in Stage 6, got: ${popText.slice(0, 140)}`
+        );
+      }
       for (const vp of viewports) {
         await page.setViewportSize(vp);
         for (const theme of ["light", "dark"]) {
@@ -2453,6 +2462,61 @@ async function main() {
       "User must stay on bank tab after requestedWorkspaceTab has been consumed"
     );
     console.log("[e2e] Stage 11 Cross-view Tab Sync (Scenario A & B) passed.");
+
+    // Stage 15 (Wave 7): AnalyticsTab Mock Readiness empty state + onGoMock + CheatSheetModal Q-ID jump to Studio
+    await page.getByRole("tab", { name: "数据仪表盘" }).click();
+    const mockReadinessCard = page.getByTestId("analytics-mock-readiness-card");
+    await mockReadinessCard.waitFor({ state: "visible", timeout: 3000 });
+    const mrText = await mockReadinessCard.innerText();
+    assert.ok(
+      mrText.includes("Mock Readiness") && mrText.includes("还没有模拟面试记录"),
+      `Expected Mock Readiness empty-state guidance, got: ${mrText.slice(0, 140)}`
+    );
+    const mrOverflow = await page.evaluate(() => ({
+      sw: document.documentElement.scrollWidth,
+      iw: window.innerWidth
+    }));
+    assert.ok(
+      mrOverflow.sw <= mrOverflow.iw + 1,
+      `Stage 15 AnalyticsTab overflow: ${mrOverflow.sw} > ${mrOverflow.iw}`
+    );
+    await page.getByTestId("mock-readiness-go-mock").click();
+    await page.waitForTimeout(100);
+    assert.equal(
+      await page.getByRole("tab", { name: /模拟面试/ }).getAttribute("aria-selected"),
+      "true",
+      "Clicking mock-readiness-go-mock must navigate to mock tab"
+    );
+
+    // Restore fixture vault (which contains real red questions) before testing CheatSheetModal Q-ID jump
+    await page.evaluate(() => window.__CAREER_DRILL_PREVIEW__.resetVault());
+    await page.waitForTimeout(150);
+
+    // Jump back to Studio and test CheatSheetModal red pitfall Q-ID jump button
+    await page.getByRole("tab", { name: "刷题工作台" }).click();
+    await page.getByTestId("studio-open-cheatsheet-btn").waitFor({ state: "visible", timeout: 3000 });
+    await page.getByTestId("studio-open-cheatsheet-btn").click();
+    const cheatModal = page.getByTestId("cheat-sheet-modal");
+    await cheatModal.waitFor({ state: "visible", timeout: 3000 });
+    const firstJumpBtn = cheatModal.locator('[data-testid^="cheat-sheet-jump-"]').first();
+    const jumpCount = await cheatModal.locator('[data-testid^="cheat-sheet-jump-"]').count();
+    assert.ok(jumpCount >= 1, "Expected at least 1 clickable red pitfall Q-ID button in CheatSheetModal");
+    const targetQid = (await firstJumpBtn.getAttribute("data-testid")).replace("cheat-sheet-jump-", "");
+    await firstJumpBtn.focus();
+    await page.keyboard.press("Enter");
+    await cheatModal.waitFor({ state: "hidden", timeout: 3000 });
+    await page.waitForTimeout(120);
+    assert.equal(
+      await page.getByRole("tab", { name: "刷题工作台" }).getAttribute("aria-selected"),
+      "true",
+      "Jumping from CheatSheetModal must keep/switch to studio tab"
+    );
+    const studioText = await page.locator(".cd-main").innerText();
+    assert.ok(
+      studioText.includes(targetQid),
+      `Expected Studio to load jumped question ${targetQid}`
+    );
+    console.log(`[e2e] Stage 15 (Mock Readiness empty+populated + onGoMock + CheatSheetModal jump ${targetQid} via Enter) passed.`);
 
     // Final global invariants
     assert.deepEqual(dialogs, [], `Unexpected native dialogs: ${JSON.stringify(dialogs)}`);

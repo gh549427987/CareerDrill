@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Calendar, FileText, RefreshCw } from "lucide-react";
+import { AlertTriangle, Calendar, FileText, RefreshCw, Timer } from "lucide-react";
 import {
   buildActivityDays,
   buildDonutOption,
@@ -10,11 +10,16 @@ import {
   type ChartThemeTokens,
   type ModuleStatRow
 } from "../chartOptions";
+import {
+  computeMockReadiness,
+  formatDurationPerQuestion
+} from "../mockAnalytics";
 import type { DrillController } from "../state";
 import { computeStreakStats } from "../streakTracker";
 import { DailySprintAnalyticsBanner } from "./DailySprintCard";
 import { EChartBox } from "./EChartBox";
 import {
+  Badge,
   Button,
   Card,
   CardContent,
@@ -44,6 +49,7 @@ export interface AnalyticsTabProps {
   isDark: boolean;
   chartTokens: ChartThemeTokens;
   onGoStudio: () => void;
+  onGoMock?: () => void;
 }
 
 export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
@@ -52,12 +58,32 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   approvedCount,
   isDark,
   chartTokens,
-  onGoStudio
+  onGoStudio,
+  onGoMock
 }) => {
   const streakStats = useMemo(
     () => computeStreakStats(ctrl.plugin.progressStore),
     [ctrl.plugin.progressStore, ctrl.version]
   );
+
+  const mockReports = ctrl.plugin.mockReportStore?.reports ?? [];
+  const mockReadiness = useMemo(
+    () => computeMockReadiness(mockReports, { topRedFlags: 5 }),
+    [mockReports, ctrl.version]
+  );
+
+  const trendLabel =
+    mockReadiness.recentTrendDelta === null
+      ? "—"
+      : `${mockReadiness.recentTrendDelta > 0 ? "+" : ""}${mockReadiness.recentTrendDelta.toFixed(1)}`;
+  const trendTone =
+    mockReadiness.recentTrendDelta === null
+      ? ""
+      : mockReadiness.recentTrendDelta > 0
+      ? "cd-color-green"
+      : mockReadiness.recentTrendDelta < 0
+      ? "cd-color-red"
+      : "cd-color-accent";
 
   return (
     <div className="cd-stack-md">
@@ -130,6 +156,190 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
           </div>
         </CardContent>
       </Card>
+
+      <Card
+        className="cd-mock-readiness-card"
+        data-testid="analytics-mock-readiness-card"
+        aria-label="模拟面试就绪度汇总（Mock Readiness）"
+      >
+        <CardHeader>
+          <div className="cd-row-between cd-wrap">
+            <div>
+              <CardTitle className="cd-row-gap-xs">
+                <Timer size={15} className="cd-color-accent cd-shrink-0" />
+                模拟面试就绪度 · Mock Readiness
+              </CardTitle>
+              <CardDescription>
+                跨模板通过分布、最近场次趋势与高频重复 red flag 汇总
+              </CardDescription>
+            </div>
+            {mockReadiness.totalSessions > 0 && (
+              <div className="cd-row-gap-xs cd-wrap">
+                <Badge variant="green" className="cd-mono cd-tabular">
+                  稳过 {mockReadiness.verdictCounts.pass}
+                </Badge>
+                <Badge variant="amber" className="cd-mono cd-tabular">
+                  边缘 {mockReadiness.verdictCounts.borderline}
+                </Badge>
+                <Badge variant="red" className="cd-mono cd-tabular">
+                  需加强 {mockReadiness.verdictCounts.needsWork}
+                </Badge>
+              </div>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          {mockReadiness.totalSessions === 0 ? (
+            <div className="cd-mock-readiness-empty">
+              <div className="cd-mock-readiness-empty-text">
+                还没有模拟面试记录，去「模拟面试」跑完一场即可查看就绪度趋势与高频踩坑。
+              </div>
+              {onGoMock && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onGoMock}
+                  data-testid="mock-readiness-go-mock"
+                >
+                  <Timer size={14} /> 去模拟面试
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="cd-mock-readiness-body">
+              <div className="cd-mock-readiness-summary">
+                <div className="cd-mock-readiness-metric">
+                  <span className="cd-streak-metric-lbl">总场次</span>
+                  <span className="cd-mock-readiness-val cd-mono cd-tabular">
+                    {mockReadiness.totalSessions}
+                    <span className="cd-streak-metric-unit"> 场</span>
+                  </span>
+                </div>
+                <div className="cd-mock-readiness-metric">
+                  <span className="cd-streak-metric-lbl">总均分 / 最高</span>
+                  <span className="cd-mock-readiness-val cd-mono cd-tabular cd-color-accent">
+                    {mockReadiness.overallAvgScore !== null
+                      ? mockReadiness.overallAvgScore.toFixed(1)
+                      : "—"}
+                    <span className="cd-streak-metric-unit">
+                      {" "}
+                      /{" "}
+                      {mockReadiness.bestScore !== null
+                        ? mockReadiness.bestScore.toFixed(1)
+                        : "—"}
+                    </span>
+                  </span>
+                </div>
+                <div className="cd-mock-readiness-metric">
+                  <span className="cd-streak-metric-lbl">最近趋势 Delta</span>
+                  <span
+                    className={`cd-mock-readiness-val cd-mono cd-tabular ${trendTone}`}
+                  >
+                    {trendLabel}
+                    <span className="cd-streak-metric-unit">
+                      {" "}
+                      {mockReadiness.latestScore !== null
+                        ? `（最新 ${mockReadiness.latestScore.toFixed(1)}）`
+                        : ""}
+                    </span>
+                  </span>
+                </div>
+                <div className="cd-mock-readiness-metric">
+                  <span className="cd-streak-metric-lbl">每题平均耗时</span>
+                  <span className="cd-mock-readiness-val cd-mono cd-tabular">
+                    {formatDurationPerQuestion(mockReadiness.avgSecPerQuestion)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="cd-mock-readiness-grid">
+                <div className="cd-mock-readiness-panel">
+                  <div className="cd-mock-readiness-panel-title">
+                    按模板统计
+                  </div>
+                  <div className="cd-mock-readiness-table-wrap">
+                    <table className="cd-mock-readiness-table">
+                      <thead>
+                        <tr>
+                          <th>模板</th>
+                          <th className="cd-text-right">场次</th>
+                          <th className="cd-text-right">均分</th>
+                          <th className="cd-text-right">最高</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {mockReadiness.byTemplate.map((row) => (
+                          <tr key={row.templateId}>
+                            <td className="cd-mock-readiness-tpl-name">
+                              {row.templateName}
+                            </td>
+                            <td className="cd-text-right cd-mono cd-tabular">
+                              {row.sessionsCount}
+                            </td>
+                            <td className="cd-text-right cd-mono cd-tabular">
+                              {row.avgScore !== null
+                                ? row.avgScore.toFixed(1)
+                                : "—"}
+                            </td>
+                            <td className="cd-text-right cd-mono cd-tabular">
+                              {row.bestScore !== null
+                                ? row.bestScore.toFixed(1)
+                                : "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="cd-mock-readiness-panel">
+                  <div className="cd-mock-readiness-panel-title cd-row-gap-xs">
+                    <AlertTriangle
+                      size={13}
+                      className="cd-color-red cd-shrink-0"
+                    />
+                    高频重复 Red Flag（Top 5）
+                  </div>
+                  {mockReadiness.topRedFlags.length === 0 ? (
+                    <div className="cd-mock-readiness-clean">
+                      暂无重复 red flag，保持稳健！
+                    </div>
+                  ) : (
+                    <ul className="cd-mock-readiness-flag-list">
+                      {mockReadiness.topRedFlags.map((flag) => (
+                        <li
+                          key={flag.normalizedKey}
+                          className="cd-mock-readiness-flag-item"
+                        >
+                          <div className="cd-mock-readiness-flag-main">
+                            <span className="cd-mock-readiness-flag-label">
+                              {flag.label}
+                            </span>
+                            {flag.questionIds.length > 0 && (
+                              <span className="cd-muted-xs cd-mono cd-tabular">
+                                {flag.questionIds.join("、")}
+                              </span>
+                            )}
+                          </div>
+                          <Badge
+                            variant="red"
+                            className="cd-mono cd-tabular cd-shrink-0"
+                          >
+                            {flag.count} 次
+                          </Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <div className="cd-kpi-grid">
         <Card>
           <CardContent className="cd-kpi">

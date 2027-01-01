@@ -339,6 +339,83 @@ describe("Stage 12 · softRules leakage & ideal_answer brevity", () => {
       missingPointsHasZh: null
     });
   });
+
+  it("HP-01 & EDGE-01..05: clause-scoped negation exemption in checkSoftRuleLeakage", () => {
+    const q053Rules = BENCHMARK_PAIRS.find((p) => p.questionId === "Q-053").softRules;
+    const q087Rules = BENCHMARK_PAIRS.find((p) => p.questionId === "Q-087").softRules;
+    const orthoRules = [
+      {
+        id: "sr-global-orthogonal-matrix",
+        scope: "global",
+        point: "正交实验 L9/L18 阵列手算矩阵表推导",
+        note: "仅了解降维思路",
+        createdAt: "2027-01-01T00:00:00.000Z",
+        matchKeywords: ["l9/l18", "l9", "l18", "正交矩阵表"]
+      }
+    ];
+
+    // HP-01: exact C2-Q-053-R1 regression
+    const c2Text =
+      "缺少“从日志/抓包现象收敛到 libUE4.so 具体 64B 逻辑点”的定位证据链说明（无需讲汇编重定位，讲清如何确认改对了位置即可）。";
+    const c2Audit = checkSoftRuleLeakage([c2Text], q053Rules);
+    assert.equal(c2Audit.falseDeductionCount, 0);
+    assert.equal(c2Audit.negatedExemptionCount, 1);
+    assert.equal(c2Audit.negatedExemptions[0].ruleId, "sr-q053-pltgot");
+    assert.equal(c2Audit.negatedExemptions[0].matchedCue, "无需讲");
+    assert.equal(c2Audit.negatedExemptions[0].matchedKeyword, "汇编重定位");
+
+    // EDGE-01: true false deduction must NOT be exempted
+    const trueDeduct = checkSoftRuleLeakage(
+      ["缺少 ARM64 ELF PLT/GOT 手工汇编重定位细节"],
+      q053Rules
+    );
+    assert.equal(trueDeduct.falseDeductionCount, 1);
+    assert.equal(trueDeduct.negatedExemptionCount, 0);
+
+    // EDGE-02: cross-clause isolation (exemption cue in another clause)
+    const crossClause = checkSoftRuleLeakage(
+      ["缺少汇编重定位推导（无需讲栈帧布局）"],
+      q053Rules
+    );
+    assert.equal(crossClause.falseDeductionCount, 1);
+    assert.equal(crossClause.negatedExemptionCount, 0);
+
+    // EDGE-03: dual-clause same rule (one exempted + one true deduction => true deduction wins)
+    const dualClause = checkSoftRuleLeakage(
+      ["无需讲 PLT/GOT 偏移，但缺少 PLT/GOT 核心原理"],
+      q053Rules
+    );
+    assert.equal(dualClause.falseDeductionCount, 1);
+    assert.equal(dualClause.negatedExemptionCount, 0);
+
+    // EDGE-04: English negation exemptions (including curly apostrophe)
+    for (const enLine of [
+      "Missing log trace (no need to mention C1/C2 academic transitions)",
+      "Academic transitions won't deduct points",
+      "Academic transitions won’t deduct points",
+      "C1/C2 academic transitions are not required",
+      "C1/C2 idioms: no penalty",
+      "Don't need to use C1/C2 idioms"
+    ]) {
+      const enAudit = checkSoftRuleLeakage([enLine], q087Rules);
+      assert.equal(enAudit.falseDeductionCount, 0, `should exempt: ${enLine}`);
+      assert.equal(enAudit.negatedExemptionCount, 1, `should record exemption: ${enLine}`);
+    }
+
+    // EDGE-05: Chinese trailing / alternate negation cues
+    const zhPost = checkSoftRuleLeakage(["汇编重定位不作为扣分项"], q053Rules);
+    assert.equal(zhPost.falseDeductionCount, 0);
+    assert.equal(zhPost.negatedExemptionCount, 1);
+    assert.equal(zhPost.negatedExemptions[0].matchedCue, "不作为扣分项");
+
+    const zhOrtho1 = checkSoftRuleLeakage(["正交矩阵表不必手算"], orthoRules);
+    assert.equal(zhOrtho1.falseDeductionCount, 0);
+    assert.equal(zhOrtho1.negatedExemptionCount, 1);
+
+    const zhOrtho2 = checkSoftRuleLeakage(["L9/L18 无需背诵"], orthoRules);
+    assert.equal(zhOrtho2.falseDeductionCount, 0);
+    assert.equal(zhOrtho2.negatedExemptionCount, 1);
+  });
 });
 
 describe("Stage 12 · no silent fallback, spawn safety, dry-run & full mocked report", () => {

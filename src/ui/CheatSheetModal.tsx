@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowUpRight,
   Check,
   Copy,
   Flame,
@@ -40,6 +41,7 @@ export interface CheatSheetModalProps {
   vaultBufferLines: readonly L2BufferLine[];
   softRules: readonly SoftPointRule[];
   snapshotVersion?: number;
+  onJumpToQuestion?: (questionId: string) => void;
 }
 
 const SOFT_RULES_VISIBLE_LIMIT = 12;
@@ -55,7 +57,8 @@ export const CheatSheetModal: React.FC<CheatSheetModalProps> = ({
   diagnosticsById,
   vaultBufferLines,
   softRules,
-  snapshotVersion
+  snapshotVersion,
+  onJumpToQuestion
 }) => {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -290,10 +293,27 @@ export const CheatSheetModal: React.FC<CheatSheetModalProps> = ({
                 <ul className="cd-cheatsheet-list">
                   {sheet.redPitfalls.map((item) => (
                     <li key={item.questionId} className="cd-cheatsheet-item">
-                      <div className="cd-cheatsheet-item-top">
-                        <span className="cd-cheatsheet-qid cd-mono cd-tabular">
-                          {item.questionId}
-                        </span>
+                      <div className="cd-cheatsheet-item-top cd-wrap">
+                        {onJumpToQuestion ? (
+                          <button
+                            type="button"
+                            className="cd-cheatsheet-qid-btn cd-mono cd-tabular"
+                            data-testid={`cheat-sheet-jump-${item.questionId}`}
+                            aria-label={`将 ${item.questionId} 带入精练台`}
+                            title={`点击关闭一页纸并将 ${item.questionId} 带入精练台`}
+                            onClick={() => onJumpToQuestion(item.questionId)}
+                          >
+                            <span>{item.questionId}</span>
+                            <span className="cd-cheatsheet-qid-btn-hint">
+                              带入精练台
+                              <ArrowUpRight size={11} />
+                            </span>
+                          </button>
+                        ) : (
+                          <span className="cd-cheatsheet-qid cd-mono cd-tabular">
+                            {item.questionId}
+                          </span>
+                        )}
                         <Badge variant="red" className="cd-mono cd-tabular">
                           {item.score} / 10
                         </Badge>
@@ -370,6 +390,11 @@ export const CheatSheetModal: React.FC<CheatSheetModalProps> = ({
                       {card.honestBoundary && (
                         <div className="cd-cheatsheet-ammo-boundary">
                           边界：{card.honestBoundary}
+                        </div>
+                      )}
+                      {card.englishHook && card.englishHook.trim() && (
+                        <div className="cd-cheatsheet-ammo-hook">
+                          英文开场：{card.englishHook}
                         </div>
                       )}
                     </li>

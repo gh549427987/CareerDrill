@@ -21,6 +21,7 @@
 | Stage 12 (Wave 4) | 12 题真实 `agy.exe` 多维评分校准基准 | [013-live-agy-12case-rubric-benchmark/spec.md](./013-live-agy-12case-rubric-benchmark/spec.md) | `Done` | `12/12` PASS · A/B 复测 `ideal_answer_en` `1/12 → 12/12` (`longSentWarn 11→0`) |
 | Stage 13 (Wave 5) | 考前 10min 黄金一页纸 & Chaos Monkey E2E | [014-pre-interview-onepager-and-chaos-e2e/spec.md](./014-pre-interview-onepager-and-chaos-e2e/spec.md) | `Done` | Gate 1 + Gate 2 PASS (`Chaos` 双种子 0 报错/0 漂移) · `v4.4.0`→`v4.5.0` |
 | Stage 14 (Wave 6) | 3 轮对抗追问链深度基准 & 全景 `README.md` | [015-followup-chain-eval-and-readme-v4.5/spec.md](./015-followup-chain-eval-and-readme-v4.5/spec.md) | `Done` | `12/12` 续接 PASS（非重复 `0.06–0.49`、真实误扣 `0/12`）· `v4.5.0` 已热部署 |
+| Stage 15 (Wave 7) | 否定豁免修复 / 模考就绪度看板 / 一页纸直达精练台 | [016-mock-readiness-analytics-and-cheatsheet-jump/spec.md](./016-mock-readiness-analytics-and-cheatsheet-jump/spec.md) | `Active` | 目标 `v4.6.0` · 修复 `C2-Q-053-R1` 豁免盲区 + `mockAnalytics.ts` + `englishHook` & 红题跳转 |
 
 ## 二、已替代 / 已废弃条款台账
 

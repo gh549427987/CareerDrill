@@ -533,6 +533,9 @@ export function formatCheatSheetMarkdown(
       if (card.honestBoundary) {
         lines.push(`  - 诚实边界：${sanitizeMarkdownText(card.honestBoundary)}`);
       }
+      if (card.englishHook && card.englishHook.trim()) {
+        lines.push(`  - 英文开场：${sanitizeMarkdownText(card.englishHook)}`);
+      }
     }
   }
 

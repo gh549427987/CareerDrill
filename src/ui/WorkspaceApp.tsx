@@ -13,6 +13,7 @@ import {
   Timer,
   Zap
 } from "lucide-react";
+import { Notice } from "obsidian";
 import { readChartThemeTokens, type ModuleStatRow } from "../chartOptions";
 import { buildQuestionMocItems } from "../moc";
 import { ALT_TAB_ORDER, resolveShortcutAction } from "../shortcuts";
@@ -814,6 +815,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                 isDark={isDark}
                 chartTokens={chartTokens}
                 onGoStudio={() => jumpToStudio(true)}
+                onGoMock={() => setTab("mock")}
               />
             )}
 
@@ -896,6 +898,21 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
           vaultBufferLines={ctrl.plugin.spokenGuideBundle.l2BufferLines}
           softRules={allSoftRules}
           snapshotVersion={ctrl.version}
+          onJumpToQuestion={(qid) => {
+            setCheatSheetOpen(false);
+            if (ctrl.jumpToQuestionId(qid)) {
+              setTab("studio");
+              window.requestAnimationFrame(() => {
+                scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+              });
+            } else {
+              try {
+                new Notice(`未在当前题库中找到 ${qid}`);
+              } catch {
+                // Ignore in environments without Obsidian Notice
+              }
+            }
+          }}
         />
 
         {/* Red-to-Green Attempt Evolution Diff Dialog (Studio & History entry) */}

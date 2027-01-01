@@ -23,7 +23,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, "..");
 
-export const FOLLOWUP_BENCHMARK_VERSION = "4.5.0";
+export const FOLLOWUP_BENCHMARK_VERSION = "4.6.0";
 export const DEFAULT_FOLLOWUP_REPORT_PATH =
   "docs/exploration/2027-01-01-agy三轮追问链深度基准报告.md";
 export const DEFAULT_FOLLOWUP_CONCURRENCY = 2;
@@ -925,7 +925,7 @@ export async function runSingleFollowUpChain(chain, context) {
       log(
         `[ok] ${stepId} persona=${roundPlan.persona} score=${evalResult.score} (${evalResult.verdict}) wall=${wallDurationMs}ms cid=${
           resumedConversationId ? "resumed" : "new"
-        } digest=${historyDigest.length} falseDeduct=${softRuleAudit.falseDeductionCount}`
+        } digest=${historyDigest.length} falseDeduct=${softRuleAudit.falseDeductionCount} exempt=${softRuleAudit.negatedExemptionCount ?? 0}`
       );
     } catch (err) {
       const wallDurationMs = Math.round(performance.now() - startedWall);
@@ -1028,17 +1028,21 @@ export function aggregateFollowUpReport({ runMeta, chains }) {
 
   let softRuleChecksTotal = 0;
   let softRuleFalseDeductionCount = 0;
+  let softRuleNegatedExemptionCount = 0;
   let bonusReminderHitCount = 0;
   let r3BarRaiserRoundsChecked = 0;
   let r3BarRaiserChecksTotal = 0;
   let r3BarRaiserFalseDeductionCount = 0;
   const falseDeductions = [];
+  const negatedExemptions = [];
 
   for (const r of completedRounds) {
     const audit = r.softRuleAudit ?? {
       checksTotal: r.softRules?.length ?? 0,
       falseDeductions: [],
       falseDeductionCount: 0,
+      negatedExemptions: [],
+      negatedExemptionCount: 0,
       bonusHitCount: 0
     };
     const isR3BarRaiser = r.round === MAX_ROUNDS_PER_CHAIN && r.persona === "bar-raiser";
@@ -1049,6 +1053,8 @@ export function aggregateFollowUpReport({ runMeta, chains }) {
     }
     softRuleChecksTotal += audit.checksTotal;
     softRuleFalseDeductionCount += audit.falseDeductionCount;
+    softRuleNegatedExemptionCount +=
+      audit.negatedExemptionCount ?? (audit.negatedExemptions?.length ?? 0);
     bonusReminderHitCount += audit.bonusHitCount;
     for (const fd of audit.falseDeductions ?? []) {
       falseDeductions.push({
@@ -1059,6 +1065,17 @@ export function aggregateFollowUpReport({ runMeta, chains }) {
         persona: r.persona,
         languageMode: r.languageMode,
         ...fd
+      });
+    }
+    for (const ne of audit.negatedExemptions ?? []) {
+      negatedExemptions.push({
+        stepId: r.stepId,
+        chainId: r.chainId,
+        questionId: r.questionId,
+        round: r.round,
+        persona: r.persona,
+        languageMode: r.languageMode,
+        ...ne
       });
     }
   }
@@ -1133,6 +1150,7 @@ export function aggregateFollowUpReport({ runMeta, chains }) {
         softRuleChecksTotal > 0
           ? Number((softRuleFalseDeductionCount / softRuleChecksTotal).toFixed(4))
           : 0,
+      softRuleNegatedExemptionCount,
       r3BarRaiserRoundsChecked,
       r3BarRaiserChecksTotal,
       r3BarRaiserFalseDeductionCount,
@@ -1156,6 +1174,7 @@ export function aggregateFollowUpReport({ runMeta, chains }) {
       overallPass
     },
     falseDeductions,
+    negatedExemptions,
     chains: chainList,
     errors
   };
@@ -1167,6 +1186,11 @@ function fmtNum(v, suffix = "") {
 
 export function renderFollowUpMarkdown(report) {
   const { runMeta, summary, falseDeductions, chains, errors } = report;
+  const negatedExemptions = Array.isArray(report.negatedExemptions)
+    ? report.negatedExemptions
+    : [];
+  const negatedExemptionCount =
+    summary.softRuleNegatedExemptionCount ?? negatedExemptions.length;
   const g = summary.hardGates;
 
   const lines = [
@@ -1206,6 +1230,7 @@ export function renderFollowUpMarkdown(report) {
     `| 无超时失败 | Hard | ${errors.filter((e) => /超时|timeout/i.test(e.error)).length} 超时 | 0 超时 | ${
       g.noTimeoutFailures ? "PASS" : "FAIL"
     } |`,
+    `| softRules 否定豁免 (Advisory) | Advisory | ${negatedExemptionCount} / ${summary.softRuleChecksTotal} | 观测指标（不计误扣） | INFO |`,
     `| 追问深度递进 (Advisory) | Advisory | ${summary.depthProgressedCount} / ${summary.totalChains} | 观测指标 | INFO |`,
     `| bonus_reminders 命中率 | Advisory | ${summary.bonusReminderHitCount} / ${summary.softRuleChecksTotal} (${(
       summary.bonusReminderHitRate * 100
@@ -1319,6 +1344,29 @@ export function renderFollowUpMarkdown(report) {
           fd.rulePoint
         )} | ${escapeTableCell(fd.matchedMissingPoint)} | ${escapeTableCell(
           fd.matchedKeyword
+        )} |`
+      );
+    }
+  }
+
+  lines.push(
+    "",
+    `- **softRules 否定豁免提醒（不计误扣）**：共 **${negatedExemptionCount}** 条。`
+  );
+  if (negatedExemptions.length > 0) {
+    lines.push(
+      "",
+      "| Step | 人格 | 语言 | 规则 | 豁免词 | 命中子句原文 |",
+      "| --- | --- | --- | --- | --- | --- |"
+    );
+    for (const ne of negatedExemptions) {
+      lines.push(
+        `| ${escapeTableCell(ne.stepId)} | ${escapeTableCell(
+          ne.persona
+        )} | ${escapeTableCell(ne.languageMode)} | ${escapeTableCell(
+          ne.rulePoint
+        )} | ${escapeTableCell(ne.matchedCue)} | ${escapeTableCell(
+          ne.matchedClause
         )} |`
       );
     }

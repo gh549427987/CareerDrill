@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { describe, it } from "node:test";
 import {
+  FOLLOWUP_BENCHMARK_VERSION,
   FOLLOWUP_CHAINS,
   SIMILARITY_DUPLICATE_THRESHOLD,
   aggregateFollowUpReport,
@@ -661,5 +662,94 @@ describe("Stage 14 · CLI safety guards, dry-run & markdown escaping", () => {
 
     assert.ok(md.includes("含 \\| 竖线<br>与 ``` 代码块"));
     assert.ok(md.includes("````json"));
+    assert.ok(md.includes("softRules 否定豁免 (Advisory)"));
+    assert.ok(md.includes("softRules 否定豁免提醒（不计误扣）"));
+  });
+
+  it("tracks FOLLOWUP_BENCHMARK_VERSION 4.6.0 and aggregates negatedExemptions separately from falseDeductions", () => {
+    assert.equal(FOLLOWUP_BENCHMARK_VERSION, "4.6.0");
+
+    const report = aggregateFollowUpReport({
+      runMeta: {
+        version: FOLLOWUP_BENCHMARK_VERSION,
+        timestamp: "2027-01-01T00:00:00.000Z",
+        gitBranch: "feat/v4-studio",
+        gitCommit: "1234567",
+        agyPath: "mock",
+        effort: "low",
+        model: "",
+        concurrency: 2,
+        timeoutSec: 120,
+        statelessRounds: false,
+        tmpDirCleaned: true
+      },
+      chains: [
+        {
+          chainId: "C2",
+          questionId: "Q-053",
+          archetype: "Track B 王牌",
+          languageMode: "zh",
+          question: "无源码怎么定位闭源三方 SDK 故障？",
+          personas: ["deep-architect"],
+          softRules: [{ id: "sr-q053-pltgot", scope: "question", point: "ARM64 ELF PLT/GOT 手工汇编重定位细节" }],
+          resumedMode: "stateful-r",
+          conversationIdChain: ["cid-1"],
+          allCompleted: true,
+          distinctness: {
+            sim12: null,
+            sim23: null,
+            r3ClosingEmpty: true,
+            distinctnessPass: true,
+            reasons: [],
+            depths: { r1: { level: 2 }, r2: { level: 0 }, r3: { level: 0 } },
+            depthStatus: "progressed"
+          },
+          rounds: [
+            {
+              stepId: "C2-Q-053-R1",
+              chainId: "C2",
+              questionId: "Q-053",
+              round: 1,
+              status: "ok",
+              persona: "deep-architect",
+              languageMode: "zh",
+              wallDurationMs: 1200,
+              agyDurationSec: 1.1,
+              historyDigestCount: 0,
+              promptChars: 500,
+              evalResult: { score: 8, follow_up_question: "怎么确认改对了？" },
+              softRuleAudit: {
+                checksTotal: 1,
+                falseDeductions: [],
+                falseDeductionCount: 0,
+                negatedExemptions: [
+                  {
+                    ruleId: "sr-q053-pltgot",
+                    scope: "question",
+                    rulePoint: "ARM64 ELF PLT/GOT 手工汇编重定位细节",
+                    matchedMissingPoint: "定位说明（无需讲汇编重定位）",
+                    matchedKeyword: "汇编重定位",
+                    matchedClause: "无需讲汇编重定位",
+                    matchedCue: "无需讲"
+                  }
+                ],
+                negatedExemptionCount: 1,
+                bonusHitCount: 0
+              }
+            }
+          ]
+        }
+      ]
+    });
+
+    assert.equal(report.summary.softRuleFalseDeductionCount, 0);
+    assert.equal(report.summary.softRuleNegatedExemptionCount, 1);
+    assert.equal(report.summary.hardGates.softRuleZeroFalseDeduction, true);
+    assert.equal(report.negatedExemptions.length, 1);
+    assert.equal(report.negatedExemptions[0].matchedCue, "无需讲");
+
+    const md = renderFollowUpMarkdown(report);
+    assert.ok(md.includes("| softRules 否定豁免 (Advisory) | Advisory | 1 / 1 |"));
+    assert.ok(md.includes("无需讲汇编重定位"));
   });
 });

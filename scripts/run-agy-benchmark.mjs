@@ -549,9 +549,59 @@ export function computePercentile(values, p) {
 function normalizeMatchText(value) {
   return String(value ?? "")
     .normalize("NFKC")
+    .replace(/[\u2018\u2019]/g, "'")
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();
+}
+
+const NEGATION_EXEMPTION_CUES = [
+  // Chinese negation / exemption cues
+  "无需背诵",
+  "不作为扣分项",
+  "无需展开",
+  "无需手算",
+  "不必手算",
+  "无需掌握",
+  "无需讲",
+  "不必背",
+  "不扣分",
+  "不用讲",
+  "不需要",
+  "不要求",
+  // English negation / exemption cues
+  "don't need to",
+  "do not need to",
+  "won't deduct",
+  "will not deduct",
+  "not expected to",
+  "not penalized",
+  "not required",
+  "no need to",
+  "no penalty"
+];
+
+function splitMissingPointClauses(rawText) {
+  const text = String(rawText ?? "").trim();
+  if (!text) return [];
+  return text
+    .split(/[（()）\[\]【】；;。！!？?，,、—]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+function findNegationExemptionCue(normalizedClause) {
+  if (!normalizedClause) return null;
+  for (const cue of NEGATION_EXEMPTION_CUES) {
+    const isAscii = /^[a-z0-9' -]+$/.test(cue);
+    if (isAscii) {
+      const re = new RegExp(`(?<![a-z0-9])${escapeRegExp(cue)}(?![a-z0-9])`);
+      if (re.test(normalizedClause)) return cue;
+    } else if (normalizedClause.includes(cue)) {
+      return cue;
+    }
+  }
+  return null;
 }
 
 function escapeRegExp(str) {
@@ -578,6 +628,7 @@ function keywordMatchesText(normalizedText, rawKeyword) {
 
 /**
  * Detect softRule leakage into missing_points (NFKC + case-insensitive)
+ * with clause/parenthesis-scoped negation exemption awareness,
  * and observe bonus_reminders hit rate.
  */
 export function checkSoftRuleLeakage(
@@ -590,6 +641,7 @@ export function checkSoftRuleLeakage(
   const bonuses = Array.isArray(bonusReminders) ? bonusReminders : [];
 
   const falseDeductions = [];
+  const negatedExemptions = [];
   const matchedBonusRuleIds = new Set();
 
   for (const rule of rules) {
@@ -599,22 +651,65 @@ export function checkSoftRuleLeakage(
     ];
 
     for (const mp of missing) {
-      const normalizedMp = normalizeMatchText(mp);
-      if (!normalizedMp) continue;
-      let hitKeyword = null;
-      for (const kw of candidateKeywords) {
-        if (keywordMatchesText(normalizedMp, kw)) {
-          hitKeyword = String(kw);
+      const mpRaw = String(mp ?? "");
+      if (!normalizeMatchText(mpRaw)) continue;
+
+      const clauses = splitMissingPointClauses(mpRaw);
+      const clausesToCheck = clauses.length > 0 ? clauses : [mpRaw.trim()];
+
+      let unexemptedHit = null;
+      let exemptedHit = null;
+
+      for (const clause of clausesToCheck) {
+        const normalizedClause = normalizeMatchText(clause);
+        if (!normalizedClause) continue;
+
+        let hitKeyword = null;
+        for (const kw of candidateKeywords) {
+          if (keywordMatchesText(normalizedClause, kw)) {
+            hitKeyword = String(kw);
+            break;
+          }
+        }
+        if (!hitKeyword) continue;
+
+        const cue = findNegationExemptionCue(normalizedClause);
+        if (cue) {
+          if (!exemptedHit) {
+            exemptedHit = {
+              matchedKeyword: hitKeyword,
+              matchedClause: clause,
+              matchedCue: cue
+            };
+          }
+        } else {
+          if (!unexemptedHit) {
+            unexemptedHit = {
+              matchedKeyword: hitKeyword,
+              matchedClause: clause
+            };
+          }
           break;
         }
       }
-      if (hitKeyword) {
+
+      if (unexemptedHit) {
         falseDeductions.push({
           ruleId: rule.id,
           scope: rule.scope,
           rulePoint: rule.point,
-          matchedMissingPoint: String(mp),
-          matchedKeyword: hitKeyword
+          matchedMissingPoint: mpRaw,
+          matchedKeyword: unexemptedHit.matchedKeyword
+        });
+      } else if (exemptedHit) {
+        negatedExemptions.push({
+          ruleId: rule.id,
+          scope: rule.scope,
+          rulePoint: rule.point,
+          matchedMissingPoint: mpRaw,
+          matchedKeyword: exemptedHit.matchedKeyword,
+          matchedClause: exemptedHit.matchedClause,
+          matchedCue: exemptedHit.matchedCue
         });
       }
     }
@@ -635,6 +730,8 @@ export function checkSoftRuleLeakage(
     checksTotal: rules.length,
     falseDeductions,
     falseDeductionCount: falseDeductions.length,
+    negatedExemptions,
+    negatedExemptionCount: negatedExemptions.length,
     bonusHitCount: matchedBonusRuleIds.size,
     bonusHitRuleIds: Array.from(matchedBonusRuleIds)
   };
