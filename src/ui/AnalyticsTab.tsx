@@ -232,7 +232,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                   </span>
                 </div>
                 <div className="cd-mock-readiness-metric">
-                  <span className="cd-streak-metric-lbl">最近趋势 Delta</span>
+                  <span className="cd-streak-metric-lbl">较上一场变化</span>
                   <span
                     className={`cd-mock-readiness-val cd-mono cd-tabular ${trendTone}`}
                   >
@@ -262,10 +262,11 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                     <table className="cd-mock-readiness-table">
                       <thead>
                         <tr>
-                          <th>模板</th>
-                          <th className="cd-text-right">场次</th>
-                          <th className="cd-text-right">均分</th>
-                          <th className="cd-text-right">最高</th>
+                          <th scope="col">模板</th>
+                          <th scope="col" className="cd-text-right">场次</th>
+                          <th scope="col" className="cd-text-right">稳过</th>
+                          <th scope="col" className="cd-text-right">均分</th>
+                          <th scope="col" className="cd-text-right">最高</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -276,6 +277,9 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                             </td>
                             <td className="cd-text-right cd-mono cd-tabular">
                               {row.sessionsCount}
+                            </td>
+                            <td className="cd-text-right cd-mono cd-tabular">
+                              {row.passCount}
                             </td>
                             <td className="cd-text-right cd-mono cd-tabular">
                               {row.avgScore !== null

@@ -581,24 +581,62 @@ const NEGATION_EXEMPTION_CUES = [
   "no penalty"
 ];
 
+const DOUBLE_NEGATION_PREFIX_RE =
+  /(?:并非|并不是|不是|绝非|不能说|并非是)\s*$/;
+const EN_DOUBLE_NEGATION_PREFIX_RE = /\b(?:not\s+that|never|hardly)\s+$/i;
+const AFFIRMATIVE_DEDUCTION_CUE_RE =
+  /(?:缺少|缺失|未说明|未交代|未覆盖|未提及|遗漏|缺乏|必须补充|必须说明|需要补充|(?<![a-z0-9])(?:missing|lacks?|lacking|omits?|omitted|must\s+include|must\s+explain)(?![a-z0-9]))/i;
+
 function splitMissingPointClauses(rawText) {
   const text = String(rawText ?? "").trim();
   if (!text) return [];
-  return text
-    .split(/[（()）\[\]【】；;。！!？?，,、—]+/)
+  const rawParts = text
+    .split(
+      /(?:[（()）\[\]【】；;。！!？?，,、—|]+|\r?\n+|\s+[-–]\s+|(?<![a-z0-9])(?:but|however|yet|while)(?![a-z0-9])|(?:但是|并且|然而|可是|却|且))/i
+    )
     .map((part) => part.trim())
     .filter(Boolean);
+
+  const clauses = [];
+  for (const part of rawParts) {
+    if (part.includes(":") || part.includes("：")) {
+      const colonParts = part
+        .split(/[：:]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const shouldSplitColon =
+        AFFIRMATIVE_DEDUCTION_CUE_RE.test(colonParts[0] || "") ||
+        /^(?:注|备注|说明|note|ps|btw)$/i.test(colonParts[1] || "");
+      if (shouldSplitColon && colonParts.length > 1) {
+        clauses.push(...colonParts);
+        continue;
+      }
+    }
+    clauses.push(part);
+  }
+  return clauses;
 }
 
 function findNegationExemptionCue(normalizedClause) {
   if (!normalizedClause) return null;
+  if (AFFIRMATIVE_DEDUCTION_CUE_RE.test(normalizedClause)) return null;
   for (const cue of NEGATION_EXEMPTION_CUES) {
     const isAscii = /^[a-z0-9' -]+$/.test(cue);
     if (isAscii) {
       const re = new RegExp(`(?<![a-z0-9])${escapeRegExp(cue)}(?![a-z0-9])`);
-      if (re.test(normalizedClause)) return cue;
-    } else if (normalizedClause.includes(cue)) {
-      return cue;
+      const m = re.exec(normalizedClause);
+      if (m) {
+        const before = normalizedClause.slice(0, m.index);
+        if (EN_DOUBLE_NEGATION_PREFIX_RE.test(before)) continue;
+        return cue;
+      }
+    } else {
+      const idx = normalizedClause.indexOf(cue);
+      if (idx !== -1) {
+        const before = normalizedClause.slice(0, idx);
+        if (DOUBLE_NEGATION_PREFIX_RE.test(before)) continue;
+        return cue;
+      }
     }
   }
   return null;

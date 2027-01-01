@@ -1326,7 +1326,23 @@ export function renderFollowUpMarkdown(report) {
 
   lines.push("## 5. softRules 误扣审计", "");
   if (falseDeductions.length === 0) {
-    lines.push("- **softRules 误扣审计**：0 条误扣（全部 12 轮及 R3 `bar-raiser` 收官轮均未把豁免项塞入 `missing_points`）。");
+    const scopeText =
+      summary.completedRounds === summary.totalRounds
+        ? `全部 ${summary.completedRounds} 轮`
+        : `已完成 ${summary.completedRounds}/${summary.totalRounds} 轮`;
+    const r3Note =
+      summary.r3BarRaiserRoundsChecked > 0
+        ? `（含 ${summary.r3BarRaiserRoundsChecked} 轮 R3 \`bar-raiser\`）`
+        : "";
+    if (negatedExemptionCount === 0) {
+      lines.push(
+        `- **softRules 误扣审计**：0 条误扣（${scopeText}${r3Note}均未把豁免项作为扣分项写入 \`missing_points\`）。`
+      );
+    } else {
+      lines.push(
+        `- **softRules 误扣审计**：0 条真实误扣（${scopeText}${r3Note}无实质扣分；另有 **${negatedExemptionCount}** 条 \`missing_points\` 否定豁免提醒按豁免项放行，见下表）。`
+      );
+    }
   } else {
     lines.push(
       `- **softRules 误扣审计**：检测到 **${falseDeductions.length}** 条误扣证据：`
