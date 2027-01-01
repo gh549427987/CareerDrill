@@ -76,19 +76,19 @@ const PRACTICE_STEPS: ReadonlyArray<{
     id: "bilingual",
     stepNum: "1",
     label: "双语拆句对照",
-    shortDesc: "看清短句结构、停顿节奏与中文思路对应"
+    shortDesc: "短句与中文对照"
   },
   {
     id: "cue-cards",
     stepNum: "2",
-    label: "关键词提示盲说 Cue-Cards",
-    shortDesc: "收起范文，只看高频动词/数字/短语脱稿讲"
+    label: "关键词盲说",
+    shortDesc: "仅看线索脱稿讲"
   },
   {
     id: "blind",
     stepNum: "3",
     label: "全盲自由作答",
-    shortDesc: "贴近真实外企面试，收起全部提示直接开口"
+    shortDesc: "零提示实战开口"
   }
 ];
 
@@ -1128,7 +1128,7 @@ export const EnglishL2Tab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
               <CardHeader className="cd-stack-sm">
                 <div className="cd-row-between cd-wrap cd-gap-xs">
                   <CardTitle className="cd-row-gap-xs">
-                    <Globe size={16} /> 英文口述作答区（提交自动启用 L2 评分校准）
+                    <Globe size={16} /> 英文口述作答
                   </CardTitle>
                   <Badge variant="default">en-l2 校准模式</Badge>
                 </div>

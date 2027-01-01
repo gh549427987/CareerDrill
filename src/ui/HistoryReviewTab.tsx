@@ -27,6 +27,7 @@ import {
   CardTitle,
   CustomSelect
 } from "./primitives";
+import { SmoothCollapse } from "./SmoothCollapse";
 import { MasteryBadge } from "./shared";
 
 export interface HistoryReviewTabProps {
@@ -99,15 +100,11 @@ export const HistoryReviewTab: React.FC<HistoryReviewTabProps> = ({
       <Card>
         <CardHeader className="cd-stack-md">
           <div className="cd-row-between cd-wrap">
-            <div>
+            <div className="cd-row-gap-xs cd-wrap">
               <CardTitle>作答记录与复盘回看</CardTitle>
-              <CardDescription>
-                共 {allHistory.length} 次作答（覆盖 {doneCount} 题）· 全部数据保存在 OB 库{" "}
-                <code className="cd-ideal-code">
-                  {ctrl.plugin.settings.dataFolder}
-                </code>
-                ，自动随 Syncthing 多设备同步
-              </CardDescription>
+              <Badge variant="outline" className="cd-mono cd-tabular">
+                {allHistory.length} 次 · {doneCount} 题
+              </Badge>
             </div>
             <div className="cd-row-gap-sm cd-wrap">
               <Button
@@ -317,7 +314,7 @@ export const HistoryReviewTab: React.FC<HistoryReviewTabProps> = ({
                   </div>
                 </div>
 
-                {isExpanded && (
+                <SmoothCollapse id={`cd-hist-body-${rec.uid}`} open={isExpanded}>
                   <div className="cd-history-body">
                     <AttemptDetailView
                       ctrl={ctrl}
@@ -327,7 +324,7 @@ export const HistoryReviewTab: React.FC<HistoryReviewTabProps> = ({
                       showManualFactButton
                     />
                   </div>
-                )}
+                </SmoothCollapse>
               </Card>
             );
           })}

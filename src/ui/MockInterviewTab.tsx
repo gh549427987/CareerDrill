@@ -43,8 +43,10 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle
+  CardTitle,
+  CollapsibleSectionCard
 } from "./primitives";
+import { SmoothCollapse } from "./SmoothCollapse";
 import { EvalFeedbackCard, MasteryBadge, useController } from "./shared";
 
 const MockVerdictBadge: React.FC<{
@@ -394,9 +396,6 @@ const MockReportDetailPanel: React.FC<{
               <li key={i}>{a}</li>
             ))}
           </ul>
-          <div className="cd-muted-xs cd-mt-xs">
-            Syncthing 同步路径：<code className="cd-ideal-code">{report.markdownPath}</code>
-          </div>
         </div>
       </CardContent>
     </Card>
@@ -843,14 +842,7 @@ export const MockInterviewTab: React.FC<{
 
       <Card>
         <CardHeader>
-          <CardTitle>模拟整场面试模式</CardTitle>
-          <CardDescription>
-            从只读 TOP 100 题库智能抽题（优先覆盖真实红/黄薄弱题），整场倒计时可暂停/提前交卷，复用后台异步批改队列；完卷自动生成结构化 JSON + Markdown 评估报告写入{" "}
-            <code className="cd-ideal-code">
-              {ctrl.plugin.settings.dataFolder}
-            </code>
-            ，100% 随 Syncthing 同步。
-          </CardDescription>
+          <CardTitle>模拟整场面试</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="cd-mock-tpl-grid">
@@ -881,106 +873,107 @@ export const MockInterviewTab: React.FC<{
       </Card>
 
       {/* History Reports List */}
-      <Card>
-        <CardHeader>
-          <div className="cd-row-between cd-wrap">
-            <div>
-              <CardTitle>历次模拟面试报告（{reports.length}）</CardTitle>
-              <CardDescription>
-                JSON：<code className="cd-ideal-code">mock-reports.json</code> · Markdown：
-                <code className="cd-ideal-code">模拟面试报告/YYYY-MM-DD-HHmm-*.md</code>
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="cd-stack-sm">
-          {reports.length === 0 ? (
-            <div className="cd-empty-state">
-              暂无模拟面试报告，点击上方任意模板即可开始第一场计时模考。
-            </div>
-          ) : (
-            reports.map((rep) => {
-              const isExpanded = Boolean(expandedReportIds[rep.id]);
-              const toggle = () =>
-                setExpandedReportIds((prev) => ({
-                  ...prev,
-                  [rep.id]: !prev[rep.id]
-                }));
+      <CollapsibleSectionCard
+        id="cd-mock-history-list"
+        title="历次模拟面试报告"
+        badges={
+          <Badge variant="outline" className="cd-mono cd-tabular">
+            {reports.length} 场
+          </Badge>
+        }
+        defaultOpen={true}
+        bodyClassName="cd-stack-sm"
+      >
+        {reports.length === 0 ? (
+          <div className="cd-empty-state">暂无模拟面试报告</div>
+        ) : (
+          reports.map((rep) => {
+            const isExpanded = Boolean(expandedReportIds[rep.id]);
+            const toggle = () =>
+              setExpandedReportIds((prev) => ({
+                ...prev,
+                [rep.id]: !prev[rep.id]
+              }));
 
-              return (
-                <div key={rep.id} className="cd-mock-hist-item">
-                  <div className="cd-mock-hist-btn">
+            return (
+              <div key={rep.id} className="cd-mock-hist-item">
+                <div className="cd-mock-hist-btn">
+                  <button
+                    type="button"
+                    className="cd-mock-hist-main cd-history-toggle-main"
+                    aria-expanded={isExpanded}
+                    onClick={toggle}
+                  >
+                    <div className="cd-row-gap-xs cd-wrap">
+                      <MockVerdictBadge
+                        verdict={rep.verdict}
+                        label={rep.verdictLabel}
+                      />
+                      <Badge variant="outline" className="cd-mono cd-tabular">
+                        {rep.gradedCount > 0 ? `${rep.avgScore}/10` : "—"}
+                      </Badge>
+                      {rep.weaknesses.length > 0 && (
+                        <Badge variant="red" className="cd-mono cd-tabular">
+                          短板 {rep.weaknesses.length}
+                        </Badge>
+                      )}
+                      <span className="cd-muted-xs cd-mono cd-tabular">
+                        <Clock size={11} />{" "}
+                        {rep.finishedAt.slice(0, 16).replace("T", " ")} · 用时{" "}
+                        {formatDurationMmSs(rep.durationUsedSec)}
+                      </span>
+                    </div>
+                    <div className="cd-mock-hist-title">
+                      {rep.templateName}
+                    </div>
+                  </button>
+
+                  <div className="cd-history-head-actions">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => ctrl.openMockReportMarkdown(rep)}
+                    >
+                      <FileText size={13} /> 打开 MD
+                    </Button>
                     <button
                       type="button"
-                      className="cd-mock-hist-main cd-history-toggle-main"
+                      className="cd-history-chevron"
+                      aria-label={isExpanded ? "收起报告" : "展开完整报告"}
                       aria-expanded={isExpanded}
                       onClick={toggle}
+                      title={isExpanded ? "收起报告" : "展开完整报告"}
                     >
-                      <div className="cd-row-gap-xs cd-wrap">
-                        <MockVerdictBadge
-                          verdict={rep.verdict}
-                          label={rep.verdictLabel}
-                        />
-                        <Badge variant="outline" className="cd-mono cd-tabular">
-                          {rep.gradedCount > 0 ? `${rep.avgScore}/10` : "—"}
-                        </Badge>
-                        {rep.weaknesses.length > 0 && (
-                          <Badge variant="red" className="cd-mono cd-tabular">
-                            短板 {rep.weaknesses.length}
-                          </Badge>
-                        )}
-                        <span className="cd-muted-xs cd-mono cd-tabular">
-                          <Clock size={11} />{" "}
-                          {rep.finishedAt.slice(0, 16).replace("T", " ")} · 用时{" "}
-                          {formatDurationMmSs(rep.durationUsedSec)}
-                        </span>
-                      </div>
-                      <div className="cd-mock-hist-title">
-                        {rep.templateName}
-                      </div>
+                      <span
+                        className="cd-collapse-chevron"
+                        data-open={isExpanded ? "true" : "false"}
+                        style={{ transform: isExpanded ? "rotate(90deg)" : "none" }}
+                      >
+                        <ChevronDown size={15} />
+                      </span>
                     </button>
-
-                    <div className="cd-history-head-actions">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => ctrl.openMockReportMarkdown(rep)}
-                      >
-                        <FileText size={13} /> 打开 MD
-                      </Button>
-                      <button
-                        type="button"
-                        className="cd-history-chevron"
-                        aria-label={isExpanded ? "收起报告" : "展开完整报告"}
-                        aria-expanded={isExpanded}
-                        onClick={toggle}
-                        title={isExpanded ? "收起报告" : "展开完整报告"}
-                      >
-                        {isExpanded ? (
-                          <ChevronUp size={15} />
-                        ) : (
-                          <ChevronDown size={15} />
-                        )}
-                      </button>
-                    </div>
                   </div>
-
-                  {isExpanded && (
-                    <div className="cd-mock-hist-body">
-                      <MockReportDetailPanel
-                        report={rep}
-                        ctrl={ctrl}
-                        onJumpToStudio={onJumpToStudio}
-                      />
-                    </div>
-                  )}
                 </div>
-              );
-            })
-          )}
-        </CardContent>
-      </Card>
+
+                <SmoothCollapse
+                  id={`cd-mock-hist-${rep.id}`}
+                  open={isExpanded}
+                  unmountWhenClosed
+                >
+                  <div className="cd-mock-hist-body">
+                    <MockReportDetailPanel
+                      report={rep}
+                      ctrl={ctrl}
+                      onJumpToStudio={onJumpToStudio}
+                    />
+                  </div>
+                </SmoothCollapse>
+              </div>
+            );
+          })
+        )}
+      </CollapsibleSectionCard>
     </div>
   );
 };

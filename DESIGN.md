@@ -56,13 +56,19 @@ motion:
 - 分数、倒计时、进度、字数、预估口述时长、版本号统一使用 `font-mono tabular-nums`。
 - `success`（稳/绿题）、`warning`（边缘/黄题）、`destructive`（红题/雷区）仅作语义状态并必须附带中文文字标签。
 
-## 3. 组件与动效约束
+## 3. 文案克制三原则（全局硬规则）
+1. **第一，默认不加说明**：卡片、表格、工具栏与图表默认不附带解释性副标题、底层存储路径或显而易见的引导废话。
+2. **第二，必要时保留**：仅在涉及风险警示、防误操作边界（如「非盲答」标记、「严禁引用」红线）或关键方法论提示时保留一句克制微文案。
+3. **第三，交付前再审查**：交付前逐页通检全部 7 个 Tab 与弹窗，清理冗余 `<CardDescription>`、说明条与重复文案。
+
+## 4. 组件、折叠卡片与动效约束
 - 严禁裸露 `<select>`、`alert()`、`confirm()`、`prompt()`；图标统一 `lucide-react` SVG，禁用 Emoji 充当操作按钮图标。
-- 所有折叠/展开使用 `SmoothCollapse`（`grid-template-rows: 0fr -> 1fr`，280ms，`cubic-bezier(0.22, 1, 0.36, 1)`），触发器带 `aria-expanded`。
+- **统一可折叠信息卡片规范（`CollapsibleSectionCard`）**：仿照「`30–60s 口语标准详答`」—— 独立浅色背景标题栏（`.cd-collapsible-head`）+ 左侧平滑旋转箭头（`.cd-collapse-chevron`）+ `SmoothCollapse` 平滑展开/折叠，辅助操作按钮置于标题栏右侧兄弟容器（严禁嵌套 `<button>`）。
+- **全局平滑展开/折叠铁律**：所有前端元素展开/折叠必须使用 `SmoothCollapse`（`grid-template-rows: 0fr -> 1fr`，280ms，`cubic-bezier(0.22, 1, 0.36, 1)`），**严禁无动效原生 `<details>` 瞬切或生硬 `open && <div />` 突兀弹出**，触发器必须带 `aria-expanded` 与 `aria-controls`。
 - 可点击卡片使用 `.jhua-clickable-card`；运行中长任务按钮使用 `.jhua-btn-glow-running`（同时显示文字与计时）。
 - 强制尊重 `@media (prefers-reduced-motion: reduce)`。
 
-## 4. 签名交互与避让布局
+## 5. 签名交互与避让布局
 - **右下角 AI 教练悬浮球**（`AiCoachOrb`）：`fixed bottom-5 right-5 z-50`，`Ctrl+K` / `Cmd+K` 展开、`Esc` 关闭；主内容滚动区底部预留 `pb-24` 避免遮挡。展示当前题目上下文、非剧透破题提示、L2 短句速查、CLI 引擎健康状态与手动切换入口（严禁静默降级）。
 - **左下角浮动任务卡**（`TaskQueueDock`）：`fixed bottom-4 left-4 z-30`；运行中展示任务名与等宽已耗时；完成后悬停暂停 TTL 自动收起（成功 15s / 失败 30s）。
 - **快捷键速查弹窗**：按 `?` 弹出（`jhua-dialog-in`，`Esc` 关闭）。

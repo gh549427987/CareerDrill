@@ -2469,7 +2469,7 @@ async function main() {
     await mockReadinessCard.waitFor({ state: "visible", timeout: 3000 });
     const mrText = await mockReadinessCard.innerText();
     assert.ok(
-      mrText.includes("Mock Readiness") && mrText.includes("还没有模拟面试记录"),
+      mrText.includes("Mock Readiness") && mrText.includes("暂无模拟面试记录"),
       `Expected Mock Readiness empty-state guidance, got: ${mrText.slice(0, 140)}`
     );
     const mrOverflow = await page.evaluate(() => ({

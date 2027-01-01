@@ -1832,6 +1832,114 @@
   color: var(--cd-primary);
   background: color-mix(in srgb, var(--cd-primary) 10%, transparent);
 }
+
+/* Unified Collapsible Section Card (matching 30-60s Spoken Guide header band) */
+.cd-collapsible-card {
+  overflow: hidden;
+}
+
+.cd-collapsible-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  background: var(--cd-card-muted);
+  border-bottom: 1px solid transparent;
+  transition: background-color 160ms ease, border-color 180ms ease;
+}
+
+.cd-collapsible-head.is-open {
+  border-bottom-color: var(--cd-border);
+}
+
+.cd-collapsible-head:hover {
+  background: color-mix(in srgb, var(--cd-card-muted) 80%, var(--cd-border));
+}
+
+.cd-app .cd-collapsible-toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 4px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--cd-fg);
+  font-size: 13.5px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cd-collapsible-title {
+  line-height: 1.35;
+}
+
+.cd-collapsible-badges {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cd-collapsible-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cd-collapsible-body {
+  padding: 14px 18px 18px;
+}
+
+.cd-timeline-head-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border: none;
+  background: transparent;
+  color: var(--cd-fg);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.cd-timeline-head-btn:hover {
+  background: color-mix(in srgb, var(--cd-card-muted) 65%, transparent);
+}
+
+.cd-timeline-item-card {
+  border: 1px solid var(--cd-border);
+  border-radius: var(--cd-radius-sm);
+  background: var(--cd-bg);
+  overflow: hidden;
+}
+
+.cd-jd-card .cd-jd-shell {
+  padding: 0;
+}
+
+.cd-jd-card .cd-jd-header {
+  padding: 10px 14px;
+  background: var(--cd-card-muted);
+  border-bottom: 1px solid transparent;
+  transition: border-color 180ms ease;
+}
+
+.cd-jd-card .cd-jd-body {
+  margin-top: 0;
+  padding: 14px 16px 16px;
+}
 .cd-table-row {
   cursor: pointer;
   transition: background 0.12s ease;

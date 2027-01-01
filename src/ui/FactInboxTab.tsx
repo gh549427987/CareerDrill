@@ -9,8 +9,10 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle
+  CardTitle,
+  CollapsibleSectionCard
 } from "./primitives";
+import { SmoothCollapse } from "./SmoothCollapse";
 
 const INBOX_FACT_CATEGORIES = [
   "工作经历细节",
@@ -48,23 +50,21 @@ export const FactInboxTab: React.FC<FactInboxTabProps> = ({
       <Card>
         <CardHeader className="cd-stack-sm">
           <div className="cd-row-between cd-wrap">
-            <div>
+            <div className="cd-row-gap-xs cd-wrap">
               <CardTitle>新工作经验待审池</CardTitle>
-              <CardDescription>
-                待确认 {pendingFacts.length} 条 · 已沉淀 {approvedCount} 条。数据保存在 OB 库{" "}
-                <code className="cd-ideal-code">
-                  {ctrl.plugin.settings.dataFolder}
-                </code>
-                （<code>fact-inbox.json</code> &{" "}
-                <code>rubric-overrides.json</code>），随 Syncthing 多设备同步。只有你点确认，才会追加到《_原话与细节采集池.md》。
-              </CardDescription>
+              <Badge variant="amber" className="cd-mono cd-tabular">
+                待审 {pendingFacts.length}
+              </Badge>
+              <Badge variant="outline" className="cd-mono cd-tabular">
+                已沉淀 {approvedCount}
+              </Badge>
             </div>
             <Button size="sm" onClick={() => setManualInboxOpen((v) => !v)}>
               <Plus size={14} /> 手动录入经验
             </Button>
           </div>
 
-          {manualInboxOpen && (
+          <SmoothCollapse id="cd-manual-fact-collapse" open={manualInboxOpen}>
             <div className="cd-manual-fact-form">
               <div className="cd-row-between cd-wrap">
                 <span className="cd-callout-title">
@@ -145,15 +145,13 @@ export const FactInboxTab: React.FC<FactInboxTabProps> = ({
                 </Button>
               </div>
             </div>
-          )}
+          </SmoothCollapse>
         </CardHeader>
       </Card>
 
       {pendingFacts.length === 0 ? (
         <Card>
-          <CardContent className="cd-empty-state">
-            暂无待审新经验。在刷题时顺口提及真实项目细节，AI 会自动抽取到这里等待你把关。
-          </CardContent>
+          <CardContent className="cd-empty-state">暂无待审经验</CardContent>
         </Card>
       ) : (
         <div className="cd-two-col">
@@ -195,50 +193,49 @@ export const FactInboxTab: React.FC<FactInboxTabProps> = ({
         </div>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>个人评分校准清单（仅了解 · 不扣分）</CardTitle>
-          <CardDescription>
-            共 {allSoftRules.length} 条规则（保存在 _drill_data/rubric-overrides.json）。这些点在下次批改时不会扣分，只会进入「提分提醒区」。
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {allSoftRules.length === 0 ? (
-            <div className="cd-empty-state">
-              暂无校准规则。在刷题评分卡片中点击任意「遗漏关键点」即可设为仅了解并添加备注。
-            </div>
-          ) : (
-            <div className="cd-bonus-list">
-              {allSoftRules.map((r) => (
-                <div key={r.id} className="cd-bonus-item">
-                  <div className="cd-row-between cd-wrap">
-                    <div className="cd-row-gap-xs cd-wrap">
-                      <Badge
-                        variant={r.scope === "global" ? "default" : "outline"}
-                      >
-                        {r.scope === "global"
-                          ? "全局同类题"
-                          : r.questionId ?? "单题"}
-                      </Badge>
-                      <span className="cd-bonus-point">{r.point}</span>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => ctrl.removeSoftRule(r.id)}
+      <CollapsibleSectionCard
+        id="cd-soft-rules-list"
+        title="个人评分校准清单"
+        badges={
+          <Badge variant="outline" className="cd-mono cd-tabular">
+            {allSoftRules.length} 条
+          </Badge>
+        }
+        defaultOpen={true}
+      >
+        {allSoftRules.length === 0 ? (
+          <div className="cd-empty-state">暂无校准规则</div>
+        ) : (
+          <div className="cd-bonus-list">
+            {allSoftRules.map((r) => (
+              <div key={r.id} className="cd-bonus-item">
+                <div className="cd-row-between cd-wrap">
+                  <div className="cd-row-gap-xs cd-wrap">
+                    <Badge
+                      variant={r.scope === "global" ? "default" : "outline"}
                     >
-                      <Trash2 size={13} /> 取消忽略
-                    </Button>
+                      {r.scope === "global"
+                        ? "全局同类题"
+                        : r.questionId ?? "单题"}
+                    </Badge>
+                    <span className="cd-bonus-point">{r.point}</span>
                   </div>
-                  {r.note && (
-                    <div className="cd-bonus-note">你的备注：{r.note}</div>
-                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => ctrl.removeSoftRule(r.id)}
+                  >
+                    <Trash2 size={13} /> 取消忽略
+                  </Button>
                 </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                {r.note && (
+                  <div className="cd-bonus-note">你的备注：{r.note}</div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </CollapsibleSectionCard>
     </div>
   );
 };

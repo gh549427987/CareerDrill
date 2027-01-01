@@ -76,7 +76,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const cheatSheetBtnRef = useRef<HTMLButtonElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const stepperRef = useRef<HTMLDivElement | null>(null);
-  const historyDetailsRef = useRef<HTMLDetailsElement | null>(null);
+  const historyDetailsRef = useRef<HTMLDivElement | null>(null);
   const prevSlotKeyRef = useRef<string | null>(null);
   const lastCtrlEnterAtRef = useRef(0);
 
@@ -400,8 +400,11 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const scrollToAnchor = useCallback((id: string) => {
     const container = scrollRef.current;
     if (!container) return;
-    if (id === "anchor-history" && historyDetailsRef.current) {
-      historyDetailsRef.current.open = true;
+    if (id === "anchor-history") {
+      const btn = container.querySelector<HTMLButtonElement>(
+        '[data-moc-id="anchor-history"] .cd-collapsible-toggle[aria-expanded="false"]'
+      );
+      btn?.click();
     }
     window.requestAnimationFrame(() => {
       const target = container.querySelector<HTMLElement>(
@@ -678,7 +681,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
           <div>
             <div className="cd-logo-title">Career Drill · 面试精练台</div>
             <div className="cd-logo-sub">
-              只读题库 · 异步问卷 · 已刷 {stats.done}/{stats.total}
+              已刷 {stats.done} / {stats.total}
             </div>
           </div>
         </div>

@@ -68,6 +68,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CollapsibleSectionCard,
   CustomSelect
 } from "./primitives";
 import { EvalFeedbackCard, MasteryBadge, StopwatchPill } from "./shared";
@@ -93,7 +94,7 @@ export interface StudioTabProps {
   isInitialPending: boolean;
   isFollowUpPending: boolean;
   stepperRef: React.RefObject<HTMLDivElement>;
-  historyDetailsRef: React.RefObject<HTMLDetailsElement>;
+  historyDetailsRef: React.RefObject<HTMLDivElement>;
   onScrollToAnchor: (id: string) => void;
   onOpenDiff: (
     questionId: string,
@@ -145,6 +146,8 @@ export const StudioTab: React.FC<StudioTabProps> = ({
   const [manualReveal, setManualReveal] = useState(false);
   const [relatedDocsOpen, setRelatedDocsOpen] = useState(false);
   const [copiedAskAi, setCopiedAskAi] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [expandedTimelineIdx, setExpandedTimelineIdx] = useState<number | null>(null);
 
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const pendingSelectionRef = useRef<{ start: number; end: number } | null>(
@@ -160,6 +163,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
       setManualReveal(false);
       setRelatedDocsOpen(false);
       setCopiedAskAi(false);
+      setExpandedTimelineIdx(null);
     }
     prevQKeyRef.current = key;
   }, [ctrl.activeSlotIndex, q?.id]);
@@ -537,7 +541,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
         <>
           {onToggleFocusMode && (
             <div className="cd-row-between cd-wrap">
-              <span className="cd-muted-xs">当前为全景工作台视图</span>
+              <span />
               <Button
                 type="button"
                 variant="ghost"
@@ -759,7 +763,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
               <div className="cd-row-between cd-wrap">
                 <CardTitle>我的作答</CardTitle>
                 <span className="cd-muted-xs cd-mono cd-tabular">
-                  {slot.draft.trim().length} 字 · 提交即入后台队列，无需等待
+                  {slot.draft.trim().length} 字
                 </span>
               </div>
               {!focusMode ? (
@@ -815,7 +819,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
                     aria-expanded={focusScaffoldOpen}
                     onClick={() => setFocusScaffoldOpen((v) => !v)}
                   >
-                    <span>辅助脚手架（面试官人格 · 口述节奏 · 骨架）</span>
+                    <span>辅助脚手架</span>
                     <ChevronDown size={13} />
                   </button>
                   <SmoothCollapse id={`cd-focus-scaffold-${q.id}`} open={focusScaffoldOpen}>
@@ -1017,7 +1021,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
       {/* 5b. Spoken Standard Guide & Project Ammo Cards (Focus-gated until submit/reveal) */}
       {slot && q && !showReviewPanels && (
         <div className="cd-focus-review-gate" data-testid="studio-focus-gate">
-          <span>专注作答中：提交后自动解锁详答解析、得分锚点、项目弹药与历史复盘。</span>
+          <span>专注作答中 · 提交后解锁解析与弹药</span>
           <Button
             type="button"
             variant="outline"
@@ -1053,53 +1057,77 @@ export const StudioTab: React.FC<StudioTabProps> = ({
         </>
       )}
 
-      {/* 6. Collapsible History Timeline (Expandable Full Review!) */}
+      {/* 6. Smooth Collapsible History Timeline (zero native <details> snap!) */}
       {showReviewPanels && qProg && qProg.history.length > 0 && (
-        <details
+        <div
           ref={historyDetailsRef}
           data-moc-id="anchor-history"
-          className="cd-card cd-history-details cd-moc-anchor"
+          className="cd-moc-anchor"
         >
-          <summary className="cd-history-summary">
-            <span className="cd-row-gap-xs">
-              <History size={15} /> 本题历史作答（{qProg.history.length} 次 · 最高{" "}
-              {qProg.bestScore}/10）
-            </span>
-          </summary>
-          <CardContent className="cd-timeline">
-            {[...qProg.history].reverse().map((h, i) => (
-              <details key={i} className="cd-timeline-details">
-                <summary className="cd-timeline-summary">
-                  <div className="cd-row-gap-xs cd-wrap">
-                    <MasteryBadge
-                      mastery={h.verdict}
-                      label={`${h.score}/10`}
-                    />
-                    {h.nonBlind && <Badge variant="amber">非盲答</Badge>}
-                    {h.isFollowUp && <Badge variant="default">追问</Badge>}
-                    <span className="cd-timeline-preview">
-                      {h.userAnswer.replace(/\s+/g, " ").slice(0, 60)}
-                      {h.userAnswer.length > 60 ? "…" : ""}
+          <CollapsibleSectionCard
+            id={`cd-studio-history-${q!.id}`}
+            title="本题历史作答"
+            icon={<History size={15} className="cd-color-accent" />}
+            badges={
+              <Badge variant="outline" className="cd-mono cd-tabular">
+                {qProg.history.length} 次 · 最高 {qProg.bestScore}/10
+              </Badge>
+            }
+            open={historyOpen}
+            onOpenChange={setHistoryOpen}
+            bodyClassName="cd-timeline"
+          >
+            {[...qProg.history].reverse().map((h, i) => {
+              const rowOpen = expandedTimelineIdx === i;
+              const rowId = `cd-timeline-row-${q!.id}-${i}`;
+              return (
+                <div key={i} className="cd-timeline-item-card">
+                  <button
+                    type="button"
+                    className="cd-timeline-head-btn"
+                    aria-expanded={rowOpen}
+                    aria-controls={rowId}
+                    onClick={() => setExpandedTimelineIdx(rowOpen ? null : i)}
+                  >
+                    <div className="cd-row-gap-xs cd-wrap">
+                      <span
+                        className="cd-collapse-chevron"
+                        data-open={rowOpen ? "true" : "false"}
+                      >
+                        <ChevronRight size={13} />
+                      </span>
+                      <MasteryBadge
+                        mastery={h.verdict}
+                        label={`${h.score}/10`}
+                      />
+                      {h.nonBlind && <Badge variant="amber">非盲答</Badge>}
+                      {h.isFollowUp && <Badge variant="default">追问</Badge>}
+                      <span className="cd-timeline-preview">
+                        {h.userAnswer.replace(/\s+/g, " ").slice(0, 60)}
+                        {h.userAnswer.length > 60 ? "…" : ""}
+                      </span>
+                    </div>
+                    <span className="cd-muted-xs cd-mono cd-tabular">
+                      <Clock size={11} />{" "}
+                      {h.timestamp.slice(0, 16).replace("T", " ")}
                     </span>
-                  </div>
-                  <span className="cd-muted-xs">
-                    <Clock size={11} />{" "}
-                    {h.timestamp.slice(0, 16).replace("T", " ")}
-                  </span>
-                </summary>
-                <div className="cd-timeline-body">
-                  <AttemptDetailView
-                    ctrl={ctrl}
-                    questionId={q!.id}
-                    questionText={q!.question}
-                    attempt={h}
-                    showManualFactButton
-                  />
+                  </button>
+                  <SmoothCollapse id={rowId} open={rowOpen}>
+                    <div className="cd-timeline-body">
+                      <AttemptDetailView
+                        ctrl={ctrl}
+                        questionId={q!.id}
+                        questionText={q!.question}
+                        attempt={h}
+                        showManualFactButton
+                      />
+                    </div>
+                  </SmoothCollapse>
                 </div>
-              </details>
-            ))}
-          </CardContent>
-        </details>
+              );
+            })}
+          </CollapsibleSectionCard>
+        </div>
       )}
     </div>
   );

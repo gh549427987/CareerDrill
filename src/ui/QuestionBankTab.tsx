@@ -103,9 +103,6 @@ export const QuestionBankTab: React.FC<QuestionBankTabProps> = ({
           <div className="cd-row-between cd-wrap">
             <div>
               <CardTitle>TOP {stats.total} 高频题库总览</CardTitle>
-              <CardDescription>
-                点击任意一行加入当前问卷并立即跳转；左侧只读源文档永不被修改。
-              </CardDescription>
             </div>
             <div className="cd-row-gap-sm">
               <div className="cd-search-box">

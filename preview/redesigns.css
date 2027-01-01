@@ -956,6 +956,23 @@ html[data-redesign="atelier-zen"] .cd-app .cd-focus-strip {
   box-shadow: var(--cd-shadow);
 }
 
+html[data-redesign^="atelier"] .cd-app .cd-collapsible-head,
+html[data-redesign^="atelier"] .cd-app .cd-guide-head,
+html[data-redesign^="atelier"] .cd-app .cd-ammo-panel-head,
+html[data-redesign^="atelier"] .cd-app .cd-jd-card .cd-jd-header {
+  background: color-mix(in srgb, var(--muted) 68%, var(--card));
+}
+
+html[data-redesign^="atelier"] .cd-app .cd-collapsible-card > .cd-smooth-collapse .cd-collapsible-body {
+  padding: 16px 22px 20px;
+}
+
+html[data-redesign="atelier-zen"] .cd-app .cd-card.cd-collapsible-card .cd-collapsible-head,
+html[data-redesign="atelier-zen"] .cd-app .cd-card .cd-guide-head,
+html[data-redesign="atelier-zen"] .cd-app .cd-card .cd-ammo-panel-head {
+  padding: 12px 20px;
+}
+
 /* Candidate B: Atelier Gallery (crisp architectural frame + tinted header zones) */
 html[data-redesign="atelier-gallery"] .cd-app .cd-card {
   border: 1px solid var(--border);

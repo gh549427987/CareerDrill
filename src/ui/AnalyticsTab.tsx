@@ -26,6 +26,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CollapsibleSectionCard,
   ProgressBar
 } from "./primitives";
 
@@ -157,56 +158,47 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
         </CardContent>
       </Card>
 
-      <Card
+      <CollapsibleSectionCard
+        id="cd-analytics-mock-readiness"
         className="cd-mock-readiness-card"
         data-testid="analytics-mock-readiness-card"
         aria-label="模拟面试就绪度汇总（Mock Readiness）"
+        title="模拟面试就绪度 · Mock Readiness"
+        icon={<Timer size={15} className="cd-color-accent cd-shrink-0" />}
+        badges={
+          mockReadiness.totalSessions > 0 ? (
+            <>
+              <Badge variant="green" className="cd-mono cd-tabular">
+                稳过 {mockReadiness.verdictCounts.pass}
+              </Badge>
+              <Badge variant="amber" className="cd-mono cd-tabular">
+                边缘 {mockReadiness.verdictCounts.borderline}
+              </Badge>
+              <Badge variant="red" className="cd-mono cd-tabular">
+                需加强 {mockReadiness.verdictCounts.needsWork}
+              </Badge>
+            </>
+          ) : undefined
+        }
       >
-        <CardHeader>
-          <div className="cd-row-between cd-wrap">
-            <div>
-              <CardTitle className="cd-row-gap-xs">
-                <Timer size={15} className="cd-color-accent cd-shrink-0" />
-                模拟面试就绪度 · Mock Readiness
-              </CardTitle>
-              <CardDescription>
-                跨模板通过分布、最近场次趋势与高频重复 red flag 汇总
-              </CardDescription>
+        {mockReadiness.totalSessions === 0 ? (
+          <div className="cd-mock-readiness-empty">
+            <div className="cd-mock-readiness-empty-text">
+              暂无模拟面试记录
             </div>
-            {mockReadiness.totalSessions > 0 && (
-              <div className="cd-row-gap-xs cd-wrap">
-                <Badge variant="green" className="cd-mono cd-tabular">
-                  稳过 {mockReadiness.verdictCounts.pass}
-                </Badge>
-                <Badge variant="amber" className="cd-mono cd-tabular">
-                  边缘 {mockReadiness.verdictCounts.borderline}
-                </Badge>
-                <Badge variant="red" className="cd-mono cd-tabular">
-                  需加强 {mockReadiness.verdictCounts.needsWork}
-                </Badge>
-              </div>
+            {onGoMock && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onGoMock}
+                data-testid="mock-readiness-go-mock"
+              >
+                <Timer size={14} /> 去模拟面试
+              </Button>
             )}
           </div>
-        </CardHeader>
-        <CardContent>
-          {mockReadiness.totalSessions === 0 ? (
-            <div className="cd-mock-readiness-empty">
-              <div className="cd-mock-readiness-empty-text">
-                还没有模拟面试记录，去「模拟面试」跑完一场即可查看就绪度趋势与高频踩坑。
-              </div>
-              {onGoMock && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={onGoMock}
-                  data-testid="mock-readiness-go-mock"
-                >
-                  <Timer size={14} /> 去模拟面试
-                </Button>
-              )}
-            </div>
-          ) : (
+        ) : (
             <div className="cd-mock-readiness-body">
               <div className="cd-mock-readiness-summary">
                 <div className="cd-mock-readiness-metric">
@@ -341,8 +333,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
               </div>
             </div>
           )}
-        </CardContent>
-      </Card>
+      </CollapsibleSectionCard>
 
       <div className="cd-kpi-grid">
         <Card>
@@ -364,7 +355,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
               {stats.avg !== null ? stats.avg.toFixed(1) : "—"}
               <span className="cd-kpi-sub"> / 10</span>
             </div>
-            <div className="cd-muted-xs">目标 ≥ 8.0 分稳过</div>
           </CardContent>
         </Card>
         <Card>
@@ -378,7 +368,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
               {stats.due}
               <span className="cd-kpi-sub"> 题</span>
             </div>
-            <div className="cd-muted-xs">由 SM-2 算法自动调度</div>
           </CardContent>
         </Card>
         <Card>
@@ -388,126 +377,107 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
               {stats.totalAttempts}
               <span className="cd-kpi-sub"> 次</span>
             </div>
-            <div className="cd-muted-xs">已沉淀新经验 {approvedCount} 条</div>
+            <div className="cd-muted-xs">已沉淀经验 {approvedCount} 条</div>
           </CardContent>
         </Card>
       </div>
 
       <div className="cd-charts-grid">
-        <Card>
-          <CardHeader>
-            <CardTitle>掌握度环形分布图</CardTitle>
-            <CardDescription>鼠标悬停查看各档题数与占比</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <EChartBox
-              height={250}
-              option={buildDonutOption(
-                {
-                  green: stats.green,
-                  yellow: stats.yellow,
-                  red: stats.red,
-                  unseen: stats.unseen
-                },
-                isDark,
-                chartTokens
-              )}
-            />
-          </CardContent>
-        </Card>
+        <CollapsibleSectionCard
+          id="cd-chart-donut"
+          title="掌握度环形分布图"
+        >
+          <EChartBox
+            height={250}
+            option={buildDonutOption(
+              {
+                green: stats.green,
+                yellow: stats.yellow,
+                red: stats.red,
+                unseen: stats.unseen
+              },
+              isDark,
+              chartTokens
+            )}
+          />
+        </CollapsibleSectionCard>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>7 大模块能力雷达图</CardTitle>
-            <CardDescription>一眼识别 Track B / D / 英文短板</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <EChartBox
-              height={250}
-              option={buildRadarOption(stats.moduleRows, isDark, chartTokens)}
-            />
-          </CardContent>
-        </Card>
+        <CollapsibleSectionCard
+          id="cd-chart-radar"
+          title="7 大模块能力雷达图"
+        >
+          <EChartBox
+            height={250}
+            option={buildRadarOption(stats.moduleRows, isDark, chartTokens)}
+          />
+        </CollapsibleSectionCard>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>近 15 次得分趋势图</CardTitle>
-            <CardDescription>绿色虚线为 8 分可上场稳过线</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <EChartBox
-              height={250}
-              option={buildTrendOption(
-                collectRecentTrendPoints(ctrl.plugin.progressStore, 15),
-                isDark,
-                chartTokens
-              )}
-            />
-          </CardContent>
-        </Card>
+        <CollapsibleSectionCard
+          id="cd-chart-trend"
+          title="近 15 次得分趋势图"
+        >
+          <EChartBox
+            height={250}
+            option={buildTrendOption(
+              collectRecentTrendPoints(ctrl.plugin.progressStore, 15),
+              isDark,
+              chartTokens
+            )}
+          />
+        </CollapsibleSectionCard>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>分模块掌握度堆叠条状图</CardTitle>
-            <CardDescription>掌握 / 卡壳 / 错题 / 未刷构成对比</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <EChartBox
-              height={250}
-              option={buildModuleStackedBarOption(
-                stats.moduleRows,
-                isDark,
-                chartTokens
-              )}
-            />
-          </CardContent>
-        </Card>
+        <CollapsibleSectionCard
+          id="cd-chart-stacked"
+          title="分模块掌握度堆叠条状图"
+        >
+          <EChartBox
+            height={250}
+            option={buildModuleStackedBarOption(
+              stats.moduleRows,
+              isDark,
+              chartTokens
+            )}
+          />
+        </CollapsibleSectionCard>
       </div>
 
-      <Card>
-        <CardHeader>
-          <div className="cd-row-between cd-wrap">
-            <div>
-              <CardTitle>近 14 天刷题打卡热力格</CardTitle>
-              <CardDescription>
-                所有记录同步写至 _drill_data/练习日志/YYYY-MM-DD.md
-              </CardDescription>
+      <CollapsibleSectionCard
+        id="cd-analytics-heat"
+        title="近 14 天刷题打卡热力格"
+        actions={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => ctrl.openTodayLog()}
+            >
+              <FileText size={14} /> 打开今日日志
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => ctrl.exportWeeklyReport()}
+            >
+              <Calendar size={14} /> 导出近 7 天周报
+            </Button>
+            <Button size="sm" onClick={() => ctrl.syncDashboard()}>
+              <RefreshCw size={14} /> 同步 Markdown 看板
+            </Button>
+          </>
+        }
+      >
+        <div className="cd-heat-row">
+          {buildActivityDays(ctrl.plugin.progressStore, 14).map((d) => (
+            <div
+              key={d.date}
+              className={`cd-heat-cell lvl-${d.level}`}
+              title={`${d.date}：作答 ${d.count} 次`}
+            >
+              <span>{d.label.split("/")[1]}</span>
             </div>
-            <div className="cd-row-gap-sm cd-wrap">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => ctrl.openTodayLog()}
-              >
-                <FileText size={14} /> 打开今日日志
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => ctrl.exportWeeklyReport()}
-              >
-                <Calendar size={14} /> 导出近 7 天周报
-              </Button>
-              <Button size="sm" onClick={() => ctrl.syncDashboard()}>
-                <RefreshCw size={14} /> 同步 Markdown 看板
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="cd-heat-row">
-            {buildActivityDays(ctrl.plugin.progressStore, 14).map((d) => (
-              <div
-                key={d.date}
-                className={`cd-heat-cell lvl-${d.level}`}
-                title={`${d.date}：作答 ${d.count} 次`}
-              >
-                <span>{d.label.split("/")[1]}</span>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+          ))}
+        </div>
+      </CollapsibleSectionCard>
     </div>
   );
 };

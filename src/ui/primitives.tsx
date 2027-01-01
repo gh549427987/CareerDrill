@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import { SmoothCollapse } from "./SmoothCollapse";
 
 function cn(...parts: Array<string | undefined | false | null>): string {
   return parts.filter(Boolean).join(" ");
@@ -280,3 +281,88 @@ export const CustomSelect: React.FC<{
 export const Separator: React.FC<{ className?: string }> = ({ className }) => (
   <div className={cn("cd-separator", className)} />
 );
+
+export interface CollapsibleSectionCardProps {
+  id: string;
+  title: React.ReactNode;
+  icon?: React.ReactNode;
+  badges?: React.ReactNode;
+  actions?: React.ReactNode;
+  defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  className?: string;
+  bodyClassName?: string;
+  testId?: string;
+  "data-testid"?: string;
+  ariaLabel?: string;
+  "aria-label"?: string;
+  children: React.ReactNode;
+}
+
+/**
+ * Unified collapsible section card matching the "30-60s Spoken Guide" aesthetic:
+ * tinted header band + rotating chevron + SmoothCollapse animation.
+ * Action buttons sit in a sibling container (never nested inside the toggle button).
+ */
+export const CollapsibleSectionCard: React.FC<CollapsibleSectionCardProps> = ({
+  id,
+  title,
+  icon,
+  badges,
+  actions,
+  defaultOpen = true,
+  open: controlledOpen,
+  onOpenChange,
+  className,
+  bodyClassName,
+  testId,
+  "data-testid": dataTestId,
+  ariaLabel,
+  "aria-label": ariaLabelAttr,
+  children
+}) => {
+  const [innerOpen, setInnerOpen] = useState(defaultOpen);
+  const isControlled = controlledOpen !== undefined;
+  const isOpen = isControlled ? controlledOpen : innerOpen;
+
+  const toggle = () => {
+    const next = !isOpen;
+    if (!isControlled) setInnerOpen(next);
+    onOpenChange?.(next);
+  };
+
+  return (
+    <Card
+      className={cn("cd-collapsible-card", className)}
+      data-testid={dataTestId ?? testId}
+      aria-label={ariaLabelAttr ?? ariaLabel}
+    >
+      <div className={cn("cd-collapsible-head", isOpen && "is-open")}>
+        <button
+          type="button"
+          className="cd-collapsible-toggle"
+          aria-expanded={isOpen}
+          aria-controls={id}
+          onClick={toggle}
+        >
+          <span
+            className="cd-collapse-chevron"
+            data-open={isOpen ? "true" : "false"}
+          >
+            <ChevronRight size={15} />
+          </span>
+          {icon}
+          <span className="cd-collapsible-title">{title}</span>
+          {badges && <span className="cd-collapsible-badges">{badges}</span>}
+        </button>
+        {actions && <div className="cd-collapsible-actions">{actions}</div>}
+      </div>
+      <SmoothCollapse id={id} open={isOpen}>
+        <CardContent className={cn("cd-collapsible-body", bodyClassName)}>
+          {children}
+        </CardContent>
+      </SmoothCollapse>
+    </Card>
+  );
+};
