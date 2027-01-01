@@ -506,13 +506,14 @@ test("DDT-14: XSS payloads, 5000-char ReDoS timing (<50ms), and strict ProgressS
   assert.equal(stats.currentStreakDays, 2);
 });
 
-test("GJ-05: package.json and manifest.json version are both bumped to 4.1.0", () => {
+test("GJ-05: package.json and manifest.json version are in sync and >= 4.1.0", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   const manifest = JSON.parse(
     fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8")
   );
-  assert.equal(pkg.version, "4.1.0");
-  assert.equal(manifest.version, "4.1.0");
+  assert.equal(pkg.version, manifest.version);
+  const [maj, min] = String(pkg.version).split(".").map(Number);
+  assert.ok(maj > 4 || (maj === 4 && min >= 1), `Expected version >= 4.1.0, got ${pkg.version}`);
 });
 
 test("Stage 9 QA/Coach regressions: chronological red-to-green, malformed ts exclusion, fresh-slot followUpDraft, 也就是说, non-string input", () => {

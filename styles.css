@@ -5428,6 +5428,284 @@
   outline-offset: 1px;
 }
 
+/* ============================================================
+   Stage 10 (Wave 2): Case Design 8D Radar & Code-Tear Assist Bar
+   Strictly tokenized via JHUA Porcelain / Sage / Azure CSS vars
+   ============================================================ */
+.cd-app .cd-textarea--mono {
+  font-family: var(--font-monospace, "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 13px;
+  line-height: 1.55;
+  tab-size: 2;
+}
+
+.cd-assist-bar {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 10px;
+  border-radius: var(--cd-radius-sm);
+  border: 1px solid var(--border);
+  background: var(--background);
+  transition: border-color 180ms var(--jhua-ease-out),
+    background-color 180ms var(--jhua-ease-out);
+}
+
+.cd-assist-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-height: 24px;
+}
+
+.cd-assist-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.cd-app .cd-assist-mode-pill {
+  height: 22px !important;
+  padding: 0 9px;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.cd-assist-source {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  color: var(--muted-foreground);
+  background: var(--muted);
+  white-space: nowrap;
+}
+
+.cd-assist-source.is-manual {
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--border));
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.cd-app .cd-assist-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px !important;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms var(--jhua-ease-out),
+    border-color 150ms var(--jhua-ease-out);
+}
+
+.cd-app .cd-assist-reset-btn:hover {
+  background: var(--accent);
+  border-color: color-mix(in srgb, var(--primary) 28%, var(--border));
+}
+
+.cd-assist-readout {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--foreground);
+  white-space: nowrap;
+}
+
+.cd-assist-body {
+  padding-top: 8px;
+  margin-top: 7px;
+  border-top: 1px dashed var(--border);
+}
+
+.cd-assist-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cd-radar-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.cd-app .cd-radar-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px !important;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: none;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms var(--jhua-ease-out),
+    border-color 150ms var(--jhua-ease-out),
+    color 150ms var(--jhua-ease-out);
+}
+
+.cd-app .cd-radar-chip:hover {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  color: var(--foreground);
+}
+
+.cd-app .cd-radar-chip.is-covered {
+  border-color: color-mix(in srgb, var(--success) 50%, var(--border));
+  background: color-mix(in srgb, var(--success) 14%, var(--card));
+  color: var(--success);
+  font-weight: 600;
+}
+
+.cd-assist-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.cd-assist-status {
+  font-size: 11.5px;
+  font-weight: 550;
+  color: var(--primary);
+}
+
+.cd-app .cd-assist-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px !important;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: none;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms var(--jhua-ease-out),
+    border-color 150ms var(--jhua-ease-out),
+    color 150ms var(--jhua-ease-out);
+}
+
+.cd-app .cd-assist-toggle:hover {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  color: var(--foreground);
+}
+
+.cd-app .cd-assist-toggle.is-active {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-weight: 600;
+}
+
+.cd-assist-esc-hint {
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.cd-code-steps-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cd-app .cd-code-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px !important;
+  padding: 0 10px 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: none;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms var(--jhua-ease-out),
+    border-color 150ms var(--jhua-ease-out),
+    color 150ms var(--jhua-ease-out);
+}
+
+.cd-app .cd-code-step-pill:hover {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  color: var(--foreground);
+}
+
+.cd-app .cd-code-step-pill.is-done {
+  border-color: color-mix(in srgb, var(--success) 50%, var(--border));
+  background: color-mix(in srgb, var(--success) 14%, var(--card));
+  color: var(--success);
+  font-weight: 600;
+}
+
+.cd-code-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.cd-app .cd-code-step-pill.is-done .cd-code-step-num {
+  background: color-mix(in srgb, var(--success) 24%, var(--card));
+  color: var(--success);
+}
+
+.cd-code-step-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.cd-code-step-hint-zh {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.cd-code-step-hint-en {
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+}
+
 /* Global Reduced Motion respect scoped inside .cd-app */
 @media (prefers-reduced-motion: reduce) {
   .cd-app,

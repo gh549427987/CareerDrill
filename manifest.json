@@ -1,7 +1,7 @@
 {
   "id": "career-drill",
   "name": "Career Drill · 面试精练台",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "minAppVersion": "1.6.0",
   "description": "React + shadcn/ui interview drilling studio with Main Tab & Sidebar dual mode, interactive ECharts analytics, AGY CLI / LLM API grading, SM-2 spaced repetition, and controlled experience backfill.",
   "author": "JHUA",

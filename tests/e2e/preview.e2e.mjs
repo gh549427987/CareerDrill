@@ -2120,6 +2120,196 @@ async function main() {
       window.__CAREER_DRILL_PREVIEW__.setTheme("light");
     });
 
+    // ============================================================
+    // Stage 10 (Wave 2): Case 8D Radar & Code-Tear Think-Aloud Mode
+    // ============================================================
+
+    // Wave 2 GJ-01: Q-028 (Text-to-SQL) prioritizes ID -> case-design + empty skeleton 0/8 + non-destructive insert/undo
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-028");
+      window.__CAREER_DRILL_PREVIEW__.setSlotDraftById("Q-028", "");
+    });
+    await page.waitForTimeout(150);
+
+    const assistBar = page.getByTestId("case-code-assist-bar");
+    await assistBar.waitFor({ timeout: 3000 });
+    assert.equal(await assistBar.getAttribute("data-archetype"), "case-design", "Q-028 must auto-detect as case-design (not code-tear from SQL)");
+    assert.equal((await page.getByTestId("assist-source-label").innerText()).trim(), "自动");
+    assert.equal((await page.getByTestId("assist-readout").innerText()).trim(), "0 / 8 维已覆盖");
+
+    // Verify tabular-nums on readout
+    const readoutFvn = await page.getByTestId("assist-readout").evaluate((el) => getComputedStyle(el).fontVariantNumeric);
+    assert.ok(readoutFvn.includes("tabular-nums"), `Expected tabular-nums on assist readout, got "${readoutFvn}"`);
+
+    // Insert empty 8D matrix skeleton -> anti-false-positive MUST remain 0 / 8!
+    await assistBar.getByRole("button", { name: "插入 8 维矩阵" }).click();
+    await page.waitForTimeout(150);
+    const matrixInsertedText = await page.locator("textarea.cd-textarea--lg").first().inputValue();
+    assert.ok(matrixInsertedText.includes("【8维用例矩阵】"), "Expected 8D matrix marker inserted");
+    assert.equal(
+      (await page.getByTestId("assist-readout").innerText()).trim(),
+      "0 / 8 维已覆盖",
+      "Anti-false-positive: empty 8D matrix skeleton MUST stay at 0 / 8!"
+    );
+
+    // Fill genuine keywords covering all 8 dimensions -> 8 / 8
+    const q028Textarea = page.locator("textarea.cd-textarea--lg").first();
+    await q028Textarea.fill(
+      "主流程；60s 临界；断网重试；双击幂等；越权 403；QPS 压测；Android 兼容日志；发版回滚"
+    );
+    await page.waitForTimeout(120);
+    assert.equal((await page.getByTestId("assist-readout").innerText()).trim(), "8 / 8 维已覆盖");
+
+    // Anti-false-positive check for "200" / "Q-016" / "502" not matching "0"
+    await q028Textarea.fill("HTTP 200 OK Q-016 502");
+    await page.waitForTimeout(120);
+    const boundaryPressed = await assistBar.locator('[data-dimension-id="boundary"]').getAttribute("aria-pressed");
+    assert.equal(boundaryPressed, "false", "HTTP 200 / Q-016 / 502 must NOT falsely trigger boundary '0'");
+
+    // Non-destructive insert + undo on Q-024
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-024");
+      window.__CAREER_DRILL_PREVIEW__.setSlotDraftById("Q-024", "先看 OTA 签名");
+    });
+    await page.waitForTimeout(150);
+    assert.equal(await assistBar.getAttribute("data-archetype"), "case-design");
+    await assistBar.getByRole("button", { name: "插入 8 维矩阵" }).click();
+    await page.waitForTimeout(180);
+    await assistBar.getByRole("button", { name: "追加到开头" }).click();
+    await page.waitForTimeout(150);
+    const prependedQ024 = await page.locator("textarea.cd-textarea--lg").first().inputValue();
+    assert.ok(prependedQ024.includes("【8维用例矩阵】") && prependedQ024.endsWith("先看 OTA 签名"));
+    await assistBar.getByRole("button", { name: /撤销/ }).click();
+    await page.waitForTimeout(120);
+    assert.equal(
+      await page.locator("textarea.cd-textarea--lg").first().inputValue(),
+      "先看 OTA 签名",
+      "Undo must restore exact original draft"
+    );
+    console.log("[e2e] Stage 10 GJ-01 (Q-028 archetype, empty 8D 0/8 anti-false-positive, non-destructive insert & undo) passed.");
+
+    // Wave 2 GJ-02: Q-012 (SQL keyword -> code-tear) + mono + Tab indent + Shift+Tab + Esc immediate escape (WCAG 2.1.2) + 4 steps
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-012");
+      window.__CAREER_DRILL_PREVIEW__.setSlotDraftById("Q-012", "a\nb\nc");
+    });
+    await page.waitForTimeout(150);
+    assert.equal(await assistBar.getAttribute("data-archetype"), "code-tear");
+    const monoToggle = page.getByTestId("toggle-monospace");
+    const indentToggle = page.getByTestId("toggle-tab-indent");
+    assert.equal(await monoToggle.getAttribute("aria-pressed"), "true", "code-tear should default monospace ON");
+    assert.equal(await indentToggle.getAttribute("aria-pressed"), "false", "Tab indent MUST default OFF");
+    const codeTextarea = page.locator("textarea.cd-textarea--lg").first();
+    assert.ok(
+      await codeTextarea.evaluate((el) => el.classList.contains("cd-textarea--mono")),
+      "Textarea should carry .cd-textarea--mono in code-tear mode"
+    );
+
+    // Enable Tab 2-space indent -> visible Esc hint appears
+    await indentToggle.click();
+    await page.waitForTimeout(120);
+    assert.equal(await indentToggle.getAttribute("aria-pressed"), "true");
+    const escHintText = (await page.getByTestId("tab-indent-esc-hint").innerText()).trim();
+    assert.ok(escHintText.includes("按 Esc 退出缩进"), `Expected visible Esc hint, got "${escHintText}"`);
+
+    // Multi-line Tab indent & Shift+Tab unindent
+    await codeTextarea.focus();
+    await codeTextarea.evaluate((el) => el.setSelectionRange(0, el.value.length));
+    await page.keyboard.press("Tab");
+    await page.waitForTimeout(80);
+    assert.equal(await codeTextarea.inputValue(), "  a\n  b\n  c", "Tab should indent selected lines by 2 spaces");
+    await page.keyboard.press("Shift+Tab");
+    await page.waitForTimeout(80);
+    assert.equal(await codeTextarea.inputValue(), "a\nb\nc", "Shift+Tab should unindent by 2 spaces");
+
+    // WCAG 2.1.2: Esc exits indent mode immediately and Tab moves focus OUT
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(100);
+    assert.equal(await indentToggle.getAttribute("aria-pressed"), "false", "Esc MUST disable Tab indent immediately");
+    const exitNotice = (await page.getByTestId("code-tear-status").innerText()).trim();
+    assert.ok(exitNotice.includes("已退出 Tab 缩进模式"), `Expected exit status notice, got "${exitNotice}"`);
+    await page.keyboard.press("Tab");
+    await page.waitForTimeout(80);
+    const focusLeftTextarea = await codeTextarea.evaluate((el) => document.activeElement !== el);
+    assert.equal(focusLeftTextarea, true, "After Esc, Tab MUST immediately move focus out of textarea (WCAG 2.1.2)");
+
+    // 4-step Think-Aloud checklist
+    assert.equal((await page.getByTestId("assist-readout").innerText()).trim(), "0 / 4 步已完成");
+    for (const stepId of ["clarify", "approach", "implement", "dry-run"]) {
+      await assistBar.locator(`[data-step-id="${stepId}"]`).click();
+    }
+    await page.waitForTimeout(120);
+    assert.equal((await page.getByTestId("assist-readout").innerText()).trim(), "4 / 4 步已完成");
+    const hintStripText = await page.getByTestId("code-step-hint").innerText();
+    assert.ok(hintStripText.includes("dry-run"), `Expected L2 hint text, got "${hintStripText}"`);
+    console.log("[e2e] Stage 10 GJ-02 (code-tear mono, Tab/Shift+Tab, Esc immediate escape WCAG 2.1.2, 4-step checklist) passed.");
+
+    // Wave 2 GJ-03: Manual override, question switch reset, restore auto, XSS inert, 3 themes × Light/Dark × 1440/1024 overflow
+    // Note: Q-001's fixture stem contains "用例设计", so Q-002 (no case/code keywords) is the true "general" fixture check.
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-002");
+    });
+    await page.waitForTimeout(120);
+    assert.equal(await assistBar.getAttribute("data-archetype"), "general");
+    await assistBar.locator('[data-archetype-option="code-tear"]').click();
+    await page.waitForTimeout(120);
+    assert.equal(await assistBar.getAttribute("data-archetype"), "code-tear");
+    assert.equal((await page.getByTestId("assist-source-label").innerText()).trim(), "手动");
+
+    // Switching question clears manual override back to auto
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.jumpToQuestion("Q-028");
+    });
+    await page.waitForTimeout(120);
+    assert.equal(await assistBar.getAttribute("data-archetype"), "case-design");
+    assert.equal((await page.getByTestId("assist-source-label").innerText()).trim(), "自动");
+
+    // Manual override to general + Restore Auto button
+    await assistBar.locator('[data-archetype-option="general"]').click();
+    await page.waitForTimeout(120);
+    assert.equal(await assistBar.getAttribute("data-archetype"), "general");
+    await page.getByTestId("assist-reset-auto").click();
+    await page.waitForTimeout(120);
+    assert.equal(await assistBar.getAttribute("data-archetype"), "case-design");
+    assert.equal((await page.getByTestId("assist-source-label").innerText()).trim(), "自动");
+
+    // XSS payload inert check
+    await page.locator("textarea.cd-textarea--lg").first().fill('<script>alert(1)</script><img src=x onerror=alert(2)>');
+    await page.waitForTimeout(120);
+    const xssNodeCount = await assistBar.locator("script, img").count();
+    assert.equal(xssNodeCount, 0, "XSS payload must not inject DOM nodes inside CaseCodeAssistBar");
+
+    // 3 themes × Light/Dark × 1440×900 & 1024×768 overflow with CaseCodeAssistBar expanded
+    for (const vp of viewports) {
+      await page.setViewportSize(vp);
+      for (const preset of ["porcelain", "sage", "azure"]) {
+        for (const theme of ["light", "dark"]) {
+          await page.evaluate(
+            ({ p, t }) => {
+              window.__CAREER_DRILL_PREVIEW__.setThemePreset(p);
+              window.__CAREER_DRILL_PREVIEW__.setTheme(t);
+            },
+            { p: preset, t: theme }
+          );
+          await page.waitForTimeout(100);
+          const ov = await page.evaluate(() => ({
+            sw: document.documentElement.scrollWidth,
+            iw: window.innerWidth
+          }));
+          assert.ok(
+            ov.sw <= ov.iw + 1,
+            `Stage 10 overflow at ${vp.width}x${vp.height} ${preset}/${theme}: ${ov.sw} > ${ov.iw}`
+          );
+        }
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => {
+      window.__CAREER_DRILL_PREVIEW__.setThemePreset("porcelain");
+      window.__CAREER_DRILL_PREVIEW__.setTheme("light");
+    });
+    console.log("[e2e] Stage 10 GJ-03 (manual override/reset, XSS inert, 3 themes × Light/Dark × 2 viewports) passed.");
+
     // Final global invariants
     assert.deepEqual(dialogs, [], `Unexpected native dialogs: ${JSON.stringify(dialogs)}`);
     assert.deepEqual(
@@ -2138,7 +2328,7 @@ async function main() {
       `Unexpected pageerror messages: ${JSON.stringify(pageErrors)}`
     );
 
-    console.log("[e2e] ALL Stage 0–9 checks PASSED (0 console.error, 0 pageerror, 0 external requests).");
+    console.log("[e2e] ALL Stage 0–10 checks PASSED (0 console.error, 0 pageerror, 0 external requests).");
   } finally {
     if (browser) {
       await browser.close().catch(() => {});

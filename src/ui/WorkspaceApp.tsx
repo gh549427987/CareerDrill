@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowDown,
@@ -35,6 +35,11 @@ import {
   Zap
 } from "lucide-react";
 import {
+  applyTwoSpaceTabIndent,
+  detectQuestionArchetype,
+  type QuestionArchetype
+} from "../caseAndCodeScaffold";
+import {
   buildActivityDays,
   buildDonutOption,
   buildModuleStackedBarOption,
@@ -65,6 +70,7 @@ import { AiCoachOrb } from "./AiCoachOrb";
 import { appendL2PhraseSafe } from "./aiCoachHelpers";
 import { AnswerDiffPanel } from "./AnswerDiffPanel";
 import { AttemptDetailView } from "./AttemptDetailView";
+import { CaseCodeAssistBar } from "./CaseCodeAssistBar";
 import {
   DailySprintAnalyticsBanner,
   DailySprintCard
@@ -200,6 +206,13 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const stepperRef = useRef<HTMLDivElement | null>(null);
   const historyDetailsRef = useRef<HTMLDetailsElement | null>(null);
   const prevSlotKeyRef = useRef<string | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const pendingSelectionRef = useRef<{ start: number; end: number } | null>(null);
+
+  // Stage 10 (Wave 2): per-question Case Design & Code-Tear assist state
+  const [monospaceEnabled, setMonospaceEnabled] = useState(false);
+  const [tabIndentEnabled, setTabIndentEnabled] = useState(false);
+  const [assistNotice, setAssistNotice] = useState("");
 
   const questions = ctrl.plugin.questions;
   const items = ctrl.plugin.progressStore.items;
@@ -416,6 +429,46 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
       setActiveMocId(mocItems[0].id);
     }
   }, [mocItems, activeMocId]);
+
+  // Reset Case/Code assist toggles on question switch (Tab indent ALWAYS defaults OFF)
+  useEffect(() => {
+    if (!q) {
+      setMonospaceEnabled(false);
+      setTabIndentEnabled(false);
+      setAssistNotice("");
+      return;
+    }
+    const detected = detectQuestionArchetype(q.id, q.question, q.track);
+    setMonospaceEnabled(detected === "code-tear");
+    setTabIndentEnabled(false);
+    setAssistNotice("");
+    pendingSelectionRef.current = null;
+  }, [q?.id]);
+
+  // Restore exact caret/selection after controlled Tab / Shift+Tab indentation
+  useLayoutEffect(() => {
+    const pending = pendingSelectionRef.current;
+    const el = composerRef.current;
+    if (!pending || !el) return;
+    pendingSelectionRef.current = null;
+    try {
+      el.setSelectionRange(pending.start, pending.end);
+    } catch {
+      // Ignore if element is not selectable
+    }
+  }, [slot?.draft]);
+
+  const handleAssistArchetypeChange = useCallback(
+    (effective: QuestionArchetype) => {
+      const isCode = effective === "code-tear";
+      setMonospaceEnabled(isCode);
+      if (!isCode) {
+        setTabIndentEnabled(false);
+      }
+      setAssistNotice("");
+    },
+    []
+  );
 
   // Scroll-spy for left-side current-question MOC
   useEffect(() => {
@@ -1250,12 +1303,58 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                       round={1}
                       elapsedSec={ctrl.stopwatchSec}
                     />
+                    <CaseCodeAssistBar
+                      questionId={q.id}
+                      questionText={q.question}
+                      questionTrack={q.track}
+                      draft={slot.draft}
+                      onChangeDraft={(next) => ctrl.setSlotDraft(q.id, next)}
+                      monospaceEnabled={monospaceEnabled}
+                      onToggleMonospace={(next) => setMonospaceEnabled(next)}
+                      tabIndentEnabled={tabIndentEnabled}
+                      onToggleTabIndent={(next) => {
+                        setTabIndentEnabled(next);
+                        setAssistNotice(
+                          next
+                            ? "已开启 Tab 2 空格缩进（按 Esc 立即退出）"
+                            : "已退出 Tab 缩进模式，Tab 已恢复焦点切换"
+                        );
+                      }}
+                      statusNotice={assistNotice}
+                      onArchetypeChange={handleAssistArchetypeChange}
+                    />
                     <textarea
-                      className="cd-textarea cd-textarea--lg"
+                      ref={composerRef}
+                      className={`cd-textarea cd-textarea--lg ${
+                        monospaceEnabled ? "cd-textarea--mono" : ""
+                      }`.trim()}
                       placeholder="写下要点或口述转写……&#10;按 Ctrl+Enter 将本题送入后台队列并自动进入下一题！"
                       value={slot.draft}
                       onChange={(e) => ctrl.setSlotDraft(q.id, e.target.value)}
+                      onBlur={() => {
+                        pendingSelectionRef.current = null;
+                      }}
                       onKeyDown={(e) => {
+                        // WCAG 2.1.2 No Keyboard Trap: Esc ALWAYS exits Tab indent mode immediately
+                        if (tabIndentEnabled && e.key === "Escape") {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          e.nativeEvent.stopPropagation();
+                          pendingSelectionRef.current = null;
+                          setTabIndentEnabled(false);
+                          setAssistNotice(
+                            "已退出 Tab 缩进模式，Tab 已恢复焦点切换"
+                          );
+                          return;
+                        }
+                        if (tabIndentEnabled && e.key === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                          e.preventDefault();
+                          const el = e.currentTarget;
+                          const next = applyTwoSpaceTabIndent(el.value, el.selectionStart ?? 0, el.selectionEnd ?? 0, e.shiftKey);
+                          if (next.value !== el.value) { pendingSelectionRef.current = { start: next.selectionStart, end: next.selectionEnd }; ctrl.setSlotDraft(q.id, next.value); }
+                          else pendingSelectionRef.current = null;
+                          return;
+                        }
                         if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
                           e.preventDefault();
                           ctrl.submitSlot(q.id, false, hasNextIdle);

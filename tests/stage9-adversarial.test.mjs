@@ -593,9 +593,10 @@ test("ADV-LRU-03: resetSlotChain, emptied draft, L2 clear, and follow-up submit 
   assert.equal(ctrl.currentSlot.draft, "keep text");
 });
 
-test("ADV-VER-01: package.json and manifest.json versions are both strictly 4.1.0", () => {
+test("ADV-VER-01: package.json and manifest.json versions are in sync and >= 4.1.0", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
-  assert.equal(pkg.version, "4.1.0");
-  assert.equal(manifest.version, "4.1.0");
+  assert.equal(pkg.version, manifest.version);
+  const [maj, min] = String(pkg.version).split(".").map(Number);
+  assert.ok(maj > 4 || (maj === 4 && min >= 1), `Expected version >= 4.1.0, got ${pkg.version}`);
 });
