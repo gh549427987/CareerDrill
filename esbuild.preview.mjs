@@ -49,6 +49,10 @@ fs.copyFileSync(
   path.join(outDir, "preview.css")
 );
 fs.copyFileSync(
+  path.join(rootDir, "preview", "redesigns.css"),
+  path.join(outDir, "redesigns.css")
+);
+fs.copyFileSync(
   path.join(rootDir, "preview", "index.html"),
   path.join(outDir, "index.html")
 );

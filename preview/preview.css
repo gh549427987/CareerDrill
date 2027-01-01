@@ -195,6 +195,40 @@ body.theme-dark {
   color: var(--pv-destructive);
 }
 
+.preview-design-group {
+  border-color: color-mix(in srgb, var(--pv-primary) 28%, var(--pv-bar-border));
+}
+
+.preview-mode-btn.is-active[data-redesign-opt="precision"] {
+  background: rgba(79, 70, 229, 0.14);
+  color: #4f46e5;
+}
+
+body.theme-dark .preview-mode-btn.is-active[data-redesign-opt="precision"] {
+  background: rgba(99, 102, 241, 0.24);
+  color: #a5b4fc;
+}
+
+.preview-mode-btn.is-active[data-redesign-opt="atelier"] {
+  background: rgba(181, 70, 42, 0.14);
+  color: #96341c;
+}
+
+body.theme-dark .preview-mode-btn.is-active[data-redesign-opt="atelier"] {
+  background: rgba(212, 93, 63, 0.24);
+  color: #f2a089;
+}
+
+.preview-mode-btn.is-active[data-redesign-opt="apple"] {
+  background: rgba(0, 113, 236, 0.14);
+  color: #0062ce;
+}
+
+body.theme-dark .preview-mode-btn.is-active[data-redesign-opt="apple"] {
+  background: rgba(10, 132, 255, 0.24);
+  color: #3f9eff;
+}
+
 .preview-action-btn {
   display: inline-flex;
   align-items: center;

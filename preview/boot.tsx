@@ -55,6 +55,56 @@ const PREVIEW_DEFAULT_SETTINGS: Partial<CareerDrillSettings> = {
   autoWriteDailyLog: true
 };
 
+export type RedesignEdition = "classic" | "precision" | "atelier" | "apple";
+
+const REDESIGN_EDITIONS: ReadonlyArray<{
+  id: RedesignEdition;
+  label: string;
+  title: string;
+}> = [
+  { id: "classic", label: "原版 v4.6", title: "当前线上 Obsidian v4.6.0 样式" },
+  {
+    id: "precision",
+    label: "Precision",
+    title: "方案一（ui-ux-pro-max）：左侧命令栏 · 石墨灰与靛青"
+  },
+  {
+    id: "atelier",
+    label: "Atelier",
+    title: "方案二（ui-ux-pro-max）：暖亚麻纸本 · 衬线阅读风"
+  },
+  {
+    id: "apple",
+    label: "Apple HIG",
+    title: "方案三（/apple-design）：macOS 双层 Liquid Glass"
+  }
+];
+
+function normalizeRedesign(raw: string | null | undefined): RedesignEdition {
+  if (raw === "precision" || raw === "atelier" || raw === "apple") return raw;
+  return "classic";
+}
+
+function readInitialRedesign(): RedesignEdition {
+  if (typeof window === "undefined") return "classic";
+  const params = new URLSearchParams(window.location.search);
+  return normalizeRedesign(params.get("design"));
+}
+
+function applyRedesignAttr(edition: RedesignEdition): void {
+  const safe = normalizeRedesign(edition);
+  document.documentElement.setAttribute("data-redesign", safe);
+  document.body.setAttribute("data-redesign", safe);
+  try {
+    const url = new URL(window.location.href);
+    if (safe === "classic") url.searchParams.delete("design");
+    else url.searchParams.set("design", safe);
+    window.history.replaceState({}, "", url.toString());
+  } catch {
+    // ignore history errors in restricted sandboxes
+  }
+}
+
 interface PreviewControlHandle {
   setMockMode: (mode: MockMode) => void;
   getMockMode: () => MockMode;
@@ -74,6 +124,8 @@ interface PreviewControlHandle {
   setTheme: (theme: "light" | "dark") => void;
   setThemePreset: (preset: UiThemePreset) => void;
   getThemePreset: () => UiThemePreset;
+  setRedesign: (edition: RedesignEdition) => void;
+  getRedesign: () => RedesignEdition;
   setEngineMode: (mode: EngineMode) => void;
   getEngineMode: () => EngineMode;
   getPersona: () => string;
@@ -216,6 +268,16 @@ const PreviewShell: React.FC = () => {
   const [viewMode, setViewModeState] = useState<"workspace" | "sidebar">(
     "workspace"
   );
+  const [redesign, setRedesignState] = useState<RedesignEdition>(() =>
+    readInitialRedesign()
+  );
+  const redesignRef = React.useRef<RedesignEdition>(redesign);
+  const setRedesign = (edition: RedesignEdition) => {
+    const safe = normalizeRedesign(edition);
+    redesignRef.current = safe;
+    setRedesignState(safe);
+    applyRedesignAttr(safe);
+  };
   const viewModeRef = React.useRef<"workspace" | "sidebar">("workspace");
   const setViewMode = (mode: "workspace" | "sidebar") => {
     const safe = mode === "sidebar" ? "sidebar" : "workspace";
@@ -303,6 +365,8 @@ const PreviewShell: React.FC = () => {
       },
       getThemePreset: () =>
         normalizeUiThemePreset(plugin.settings.uiThemePreset),
+      setRedesign: (edition: RedesignEdition) => setRedesign(edition),
+      getRedesign: () => redesignRef.current,
       setEngineMode: (mode: EngineMode) => {
         void plugin.controller.setEngineModeExplicit(mode);
       },
@@ -499,16 +563,39 @@ const PreviewShell: React.FC = () => {
   };
 
   return (
-    <div className="preview-shell" data-preview-mode={mockMode}>
+    <div
+      className="preview-shell"
+      data-preview-mode={mockMode}
+      data-redesign={redesign}
+    >
       <header className="preview-topbar" role="banner" aria-label="预览沙盒控制条">
         <div className="preview-topbar-left">
           <span className="preview-sandbox-badge">
             <ShieldCheck size={13} />
             预览沙盒 · 确定性 Mock
           </span>
-          <span className="preview-sandbox-note">
-            内存数据 · 绝不修改真实 Obsidian 题库与进度
-          </span>
+          <div
+            className="preview-mode-group preview-design-group"
+            role="group"
+            aria-label="视觉重设计方案切换"
+          >
+            {REDESIGN_EDITIONS.map((ed) => {
+              const active = redesign === ed.id;
+              return (
+                <button
+                  key={ed.id}
+                  type="button"
+                  data-redesign-opt={ed.id}
+                  aria-pressed={active}
+                  title={ed.title}
+                  className={`preview-mode-btn ${active ? "is-active" : ""}`}
+                  onClick={() => setRedesign(ed.id)}
+                >
+                  <span>{ed.label}</span>
+                </button>
+              );
+            })}
+          </div>
           {ready && (
             <span className="preview-stat-pill" aria-label="夹具数据统计">
               {statsSummary.questions} 题 · {statsSummary.attempts} 条记录
@@ -624,13 +711,14 @@ const PreviewShell: React.FC = () => {
   );
 };
 
-// Ensure initial theme class exists before React mounts
+// Ensure initial theme class & redesign attribute exist before React mounts
 if (
   !document.body.classList.contains("theme-light") &&
   !document.body.classList.contains("theme-dark")
 ) {
   applyBodyTheme(false);
 }
+applyRedesignAttr(readInitialRedesign());
 
 const mountEl = document.getElementById("preview-root");
 if (mountEl) {

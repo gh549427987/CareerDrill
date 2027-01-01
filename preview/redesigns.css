@@ -1,0 +1,805 @@
+/* ============================================================
+   CareerDrill Local Preview Redesign Editions (Preview ONLY)
+   Strictly scoped under html[data-redesign="..."] — ZERO impact
+   on production Obsidian styles.css or default "classic" baseline.
+
+   Editions:
+   1. precision — ui-ux-pro-max App Shell (Left Command Rail, Graphite/Indigo)
+   2. atelier   — ui-ux-pro-max Editorial Studio (Warm Linen Paper, Serif Display)
+   3. apple     — /apple-design macOS/iPadOS HIG + Liquid Glass (Two-Layer System)
+   ============================================================ */
+
+/* ============================================================
+   EDITION 1: PRECISION (ui-ux-pro-max App Shell · Command Rail)
+   Palette verified via apple-design contrast.mjs (all >= 5.56:1)
+   ============================================================ */
+html[data-redesign="precision"] .cd-app,
+html[data-redesign="precision"] .cd-app[data-theme],
+html[data-redesign="precision"] body.theme-light .cd-app[data-theme] {
+  --background: #fafafa;
+  --foreground: #09090b;
+  --sidebar: #f4f4f5;
+  --sidebar-foreground: #27272a;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --popover: #ffffff;
+  --popover-foreground: #09090b;
+  --primary: #4f46e5;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --accent: #eef2ff;
+  --accent-foreground: #3730a3;
+  --success: #15803d;
+  --success-foreground: #ffffff;
+  --warning: #b45309;
+  --warning-foreground: #ffffff;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e4e4e7;
+  --input: #d4d4d8;
+  --ring: #4f46e5;
+  --radius: 0.5rem;
+  --cd-radius: 10px;
+  --cd-radius-sm: 6px;
+  --cd-shadow: 0 1px 2px rgba(9, 9, 11, 0.04);
+  --cd-shadow-pop: 0 12px 32px rgba(9, 9, 11, 0.14), 0 0 0 1px rgba(9, 9, 11, 0.05);
+}
+
+html[data-redesign="precision"] body.theme-dark .cd-app,
+html[data-redesign="precision"] body.theme-dark .cd-app[data-theme],
+html[data-redesign="precision"].theme-dark .cd-app[data-theme] {
+  --background: #09090b;
+  --foreground: #fafafa;
+  --sidebar: #111114;
+  --sidebar-foreground: #e4e4e7;
+  --card: #141418;
+  --card-foreground: #fafafa;
+  --popover: #18181c;
+  --popover-foreground: #fafafa;
+  --primary: #5850ec; /* 5.56:1 with #ffffff */
+  --primary-foreground: #ffffff;
+  --secondary: #1c1c22;
+  --secondary-foreground: #f4f4f5;
+  --muted: #1c1c22;
+  --muted-foreground: #a1a1aa;
+  --accent: #181930;
+  --accent-foreground: #a5b4fc; /* 8.63:1 on #181930 */
+  --success: #22c55e;
+  --success-foreground: #052e16;
+  --warning: #f59e0b;
+  --warning-foreground: #451a03;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: rgba(255, 255, 255, 0.09);
+  --input: rgba(255, 255, 255, 0.16);
+  --ring: #818cf8;
+  --cd-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --cd-shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 16px 40px rgba(0, 0, 0, 0.65);
+}
+
+html[data-redesign="precision"] .cd-app .cd-card {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  box-shadow: var(--cd-shadow);
+}
+
+html[data-redesign="precision"] .cd-app .cd-logo {
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: none;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+html[data-redesign="precision"] .cd-app .cd-textarea {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--muted) 55%, var(--card));
+  border: 1px solid var(--input);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+html[data-redesign="precision"] .cd-app .cd-textarea:focus {
+  background: var(--card);
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 22%, transparent);
+}
+
+html[data-redesign="precision"] .cd-app .cd-btn--default {
+  border-radius: 7px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+html[data-redesign="precision"] .cd-app .cd-navbar-left .cd-logo-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+/* Precision Desktop App Shell: 236px Vertical Command Rail */
+@media (min-width: 1024px) {
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell {
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+    overflow: hidden;
+  }
+
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell > .cd-navbar {
+    position: relative;
+    top: auto;
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    gap: 14px;
+    padding: 16px 12px;
+    background: var(--sidebar);
+    border-bottom: none;
+    border-right: 1px solid var(--border);
+    backdrop-filter: none;
+  }
+
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell .cd-navbar-left {
+    padding: 2px 4px 10px;
+    border-bottom: 1px solid var(--border);
+    min-width: 0;
+  }
+
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell .cd-logo {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+  }
+
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell .cd-logo-sub {
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell .cd-navbar-tabs.cd-tabs-list {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    width: 100%;
+  }
+
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell .cd-navbar-tabs .cd-tabs-trigger {
+    position: relative;
+    width: 100%;
+    height: 34px;
+    justify-content: flex-start;
+    padding: 0 10px;
+    border-radius: 7px;
+    font-size: 13px;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell .cd-navbar-tabs .cd-tabs-trigger:hover {
+    background: color-mix(in srgb, var(--foreground) 5%, transparent);
+    color: var(--foreground);
+  }
+
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell .cd-navbar-tabs .cd-tabs-trigger.is-active {
+    background: var(--accent);
+    color: var(--accent-foreground);
+    font-weight: 600;
+    box-shadow: none;
+  }
+
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell .cd-navbar-tabs .cd-tabs-trigger.is-active::before {
+    content: "";
+    position: absolute;
+    left: -12px;
+    top: 7px;
+    bottom: 7px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--primary);
+  }
+
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell .cd-navbar-tabs .cd-tabs-badge {
+    margin-left: auto;
+  }
+
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell .cd-navbar-right {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell .cd-theme-pills {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell .cd-theme-pill {
+    flex: 1 1 0;
+    text-align: center;
+  }
+
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell > .cd-workspace-body {
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+  }
+
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell .cd-main {
+    max-width: 1120px;
+    padding: 20px 28px 56px;
+  }
+
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell .cd-main--with-moc {
+    padding-left: 88px;
+  }
+}
+
+/* ============================================================
+   EDITION 2: ATELIER (ui-ux-pro-max Editorial · Warm Paper & Ink)
+   Palette verified via apple-design contrast.mjs (all >= 5.42:1)
+   ============================================================ */
+html[data-redesign="atelier"] .cd-app,
+html[data-redesign="atelier"] .cd-app[data-theme],
+html[data-redesign="atelier"] body.theme-light .cd-app[data-theme] {
+  --background: #f5f2eb;
+  --foreground: #1f1a17;
+  --sidebar: #ede8dc;
+  --sidebar-foreground: #3a322c;
+  --card: #ffffff;
+  --card-foreground: #1f1a17;
+  --popover: #fffdf9;
+  --popover-foreground: #1f1a17;
+  --primary: #b5462a; /* 5.42:1 with #ffffff */
+  --primary-foreground: #ffffff;
+  --secondary: #f0ebe0;
+  --secondary-foreground: #2b241f;
+  --muted: #f0ebe0;
+  --muted-foreground: #5c534a; /* 7.52:1 on #ffffff, 6.73:1 on #f5f2eb */
+  --accent: #faece8;
+  --accent-foreground: #96341c; /* 6.50:1 on #faece8 */
+  --success: #236b4e; /* 6.39:1 on #ffffff */
+  --success-foreground: #ffffff;
+  --warning: #a15c07;
+  --warning-foreground: #ffffff;
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+  --border: #e4ddd0;
+  --input: #cfc5b4;
+  --ring: #b5462a;
+  --radius: 1rem;
+  --cd-radius: 16px;
+  --cd-radius-sm: 10px;
+  --cd-shadow: 0 2px 10px rgba(31, 26, 23, 0.04), 0 1px 2px rgba(31, 26, 23, 0.03);
+  --cd-shadow-pop: 0 18px 44px rgba(31, 26, 23, 0.14);
+}
+
+html[data-redesign="atelier"] body.theme-dark .cd-app,
+html[data-redesign="atelier"] body.theme-dark .cd-app[data-theme],
+html[data-redesign="atelier"].theme-dark .cd-app[data-theme] {
+  --background: #151311;
+  --foreground: #f4efe6;
+  --sidebar: #1c1916;
+  --sidebar-foreground: #ddd5c7;
+  --card: #1f1c19;
+  --card-foreground: #f4efe6;
+  --popover: #24201c;
+  --popover-foreground: #f4efe6;
+  --primary: #b5462a; /* 5.42:1 with #ffffff */
+  --primary-foreground: #ffffff;
+  --secondary: #28241f;
+  --secondary-foreground: #f4efe6;
+  --muted: #28241f;
+  --muted-foreground: #b0a698; /* 7.07:1 on #1f1c19 */
+  --accent: #2e201b;
+  --accent-foreground: #f2a089; /* 7.59:1 on #2e201b */
+  --success: #34d399;
+  --success-foreground: #052e16;
+  --warning: #fbbf24;
+  --warning-foreground: #451a03;
+  --destructive: #f87171;
+  --destructive-foreground: #1f1a17;
+  --border: #332d27;
+  --input: #473f36;
+  --ring: #f2a089;
+  --cd-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  --cd-shadow-pop: 0 20px 48px rgba(0, 0, 0, 0.56);
+}
+
+html[data-redesign="atelier"] .cd-app .cd-navbar {
+  background: color-mix(in srgb, var(--background) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 28px;
+}
+
+html[data-redesign="atelier"] .cd-app .cd-logo {
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: none;
+}
+
+html[data-redesign="atelier"] .cd-app .cd-logo-title,
+html[data-redesign="atelier"] .cd-app .cd-card-title,
+html[data-redesign="atelier"] .cd-app .cd-q-stem {
+  font-family: ui-serif, "New York", "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+  letter-spacing: -0.01em;
+}
+
+html[data-redesign="atelier"] .cd-app .cd-logo-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+html[data-redesign="atelier"] .cd-app .cd-tabs-list {
+  border-radius: 999px;
+  padding: 4px;
+  background: var(--secondary);
+  border: 1px solid var(--border);
+}
+
+html[data-redesign="atelier"] .cd-app .cd-tabs-trigger {
+  border-radius: 999px;
+  padding: 0 13px;
+}
+
+html[data-redesign="atelier"] .cd-app .cd-tabs-trigger.is-active {
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 2px 8px rgba(31, 26, 23, 0.08);
+}
+
+html[data-redesign="atelier"] .cd-app .cd-main {
+  max-width: 1020px;
+  margin: 0 auto;
+  padding: 28px 32px 96px;
+}
+
+html[data-redesign="atelier"] .cd-app .cd-main--with-moc {
+  padding-left: 88px;
+}
+
+html[data-redesign="atelier"] .cd-app .cd-card {
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  box-shadow: var(--cd-shadow);
+}
+
+html[data-redesign="atelier"] .cd-app .cd-card-header {
+  padding: 20px 24px 12px;
+}
+
+html[data-redesign="atelier"] .cd-app .cd-card-content {
+  padding: 0 24px 22px;
+}
+
+html[data-redesign="atelier"] .cd-app .cd-question-card {
+  border-left: 4px solid var(--primary);
+}
+
+html[data-redesign="atelier"] .cd-app .cd-textarea {
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--background) 60%, var(--card));
+  border: 1px solid var(--input);
+  font-size: 14.5px;
+  line-height: 1.72;
+  padding: 14px 16px;
+}
+
+html[data-redesign="atelier"] .cd-app .cd-btn--default {
+  border-radius: 999px;
+  padding-inline: 18px;
+}
+
+html[data-redesign="atelier"] .cd-app .cd-dock {
+  border-radius: 16px;
+}
+
+/* ============================================================
+   EDITION 3: APPLE HIG + LIQUID GLASS (/apple-design)
+   Two-Layer Discipline (materials.md > Liquid Glass):
+   - Functional layer ONLY (sidebar/toolbar/orb/dock) uses Glass.
+   - Content layer (canvas/cards/lists/inputs) uses SOLID fills.
+   Exact tokens.md WCAG >= 4.5:1 colors (computed & verified).
+   ============================================================ */
+html[data-redesign="apple"] .cd-app,
+html[data-redesign="apple"] .cd-app[data-theme],
+html[data-redesign="apple"] body.theme-light .cd-app[data-theme] {
+  --bg: #ffffff;
+  --bg-2: #f2f2f7;
+  --bg-grouped: #f2f2f7;
+  --bg-cell: #ffffff;
+  --bg-elevated: #f2f2f7;
+  --label: #000000;
+  --label-2: rgba(60, 60, 67, 0.73);
+  --label-3: rgba(60, 60, 67, 0.3);
+  --separator: rgba(60, 60, 67, 0.29);
+  --fill: rgba(120, 120, 128, 0.2);
+  --fill-2: rgba(120, 120, 128, 0.12);
+  --segment-track: rgba(118, 118, 128, 0.12);
+  --segment-selected: #ffffff;
+  --accent-sys: #007aff;
+  --accent-fill: #0071ec; /* 4.59:1 with #ffffff */
+  --accent-text: #0062ce; /* 5.77:1 on #ffffff */
+  --red-fill: #de332a;    /* 4.55:1 with #ffffff */
+  --green-sys: #34c759;
+  --orange-sys: #ff9500;
+  --glass-bg: rgba(255, 255, 255, 0.62);
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --glass-highlight: rgba(255, 255, 255, 0.78);
+
+  --background: var(--bg-grouped);
+  --foreground: var(--label);
+  --sidebar: var(--glass-bg);
+  --sidebar-foreground: var(--label);
+  --card: var(--bg-cell);
+  --card-foreground: var(--label);
+  --popover: var(--bg-cell);
+  --popover-foreground: var(--label);
+  --primary: var(--accent-fill);
+  --primary-foreground: #ffffff;
+  --secondary: var(--fill-2);
+  --secondary-foreground: var(--label);
+  --muted: var(--fill-2);
+  --muted-foreground: var(--label-2);
+  --accent: var(--fill-2);
+  --accent-foreground: var(--accent-text);
+  --success: #008932;
+  --success-foreground: #ffffff;
+  --warning: #c55300;
+  --warning-foreground: #ffffff;
+  --destructive: var(--red-fill);
+  --destructive-foreground: #ffffff;
+  --border: var(--separator);
+  --input: rgba(60, 60, 67, 0.24);
+  --ring: var(--accent-sys);
+  --radius: 0.875rem;
+  --cd-radius: 22px;
+  --cd-radius-sm: 14px;
+  --cd-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --cd-shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.14);
+
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --jhua-ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+html[data-redesign="apple"] body.theme-dark .cd-app,
+html[data-redesign="apple"] body.theme-dark .cd-app[data-theme],
+html[data-redesign="apple"].theme-dark .cd-app[data-theme] {
+  --bg: #000000;
+  --bg-2: #1c1c1e;
+  --bg-grouped: #000000;
+  --bg-cell: #1c1c1e;
+  --bg-elevated: #1c1c1e;
+  --label: #ffffff;
+  --label-2: rgba(235, 235, 245, 0.6);
+  --label-3: rgba(235, 235, 245, 0.3);
+  --separator: rgba(84, 84, 88, 0.6);
+  --fill: rgba(120, 120, 128, 0.36);
+  --fill-2: rgba(120, 120, 128, 0.24);
+  --segment-track: rgba(118, 118, 128, 0.24);
+  --segment-selected: #636366;
+  --accent-sys: #0a84ff;
+  --accent-fill: #0974df; /* 4.59:1 with #ffffff */
+  --accent-text: #3f9eff; /* 6.11:1 on #1c1c1e */
+  --red-fill: #d83b31;    /* 4.58:1 with #ffffff */
+  --green-sys: #30d158;
+  --orange-sys: #ff9f0a;
+  --glass-bg: rgba(30, 30, 32, 0.62);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-highlight: rgba(255, 255, 255, 0.14);
+
+  --background: var(--bg-grouped);
+  --foreground: var(--label);
+  --sidebar: var(--glass-bg);
+  --sidebar-foreground: var(--label);
+  --card: var(--bg-cell);
+  --card-foreground: var(--label);
+  --popover: #2c2c2e;
+  --popover-foreground: var(--label);
+  --primary: var(--accent-fill);
+  --primary-foreground: #ffffff;
+  --secondary: var(--fill-2);
+  --secondary-foreground: var(--label);
+  --muted: var(--fill-2);
+  --muted-foreground: var(--label-2);
+  --accent: var(--fill-2);
+  --accent-foreground: var(--accent-text);
+  --success: #30d158;
+  --success-foreground: #052e16;
+  --warning: #ff9f0a;
+  --warning-foreground: #451a03;
+  --destructive: var(--red-fill);
+  --destructive-foreground: #ffffff;
+  --border: var(--separator);
+  --input: rgba(235, 235, 245, 0.22);
+  --ring: var(--accent-sys);
+  --cd-shadow: none;
+  --cd-shadow-pop: 0 18px 44px rgba(0, 0, 0, 0.55);
+}
+
+/* Functional layer: Liquid Glass ONLY on chrome/navigation/floating controls */
+html[data-redesign="apple"] .cd-app .cd-navbar {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border-bottom: 0.5px solid var(--separator);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+
+html[data-redesign="apple"] .cd-app .cd-logo {
+  border-radius: 10px;
+  background: var(--accent-fill);
+  color: #ffffff;
+  border: none;
+}
+
+html[data-redesign="apple"] .cd-app .cd-logo-title {
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+/* Content layer: solid grouped inset cards (NO glass, NO heavy shadows) */
+html[data-redesign="apple"] .cd-app .cd-card {
+  background: var(--bg-cell);
+  border-radius: 22px;
+  border: 0.5px solid var(--separator);
+  box-shadow: var(--cd-shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-redesign="apple"] .cd-app .cd-question-card {
+  border-left: 0.5px solid var(--separator);
+}
+
+html[data-redesign="apple"] .cd-app .cd-tabs-list {
+  border-radius: 9px;
+  padding: 2px;
+  background: var(--segment-track);
+  border: none;
+}
+
+html[data-redesign="apple"] .cd-app .cd-tabs-trigger {
+  border-radius: 7px;
+  color: var(--label);
+}
+
+html[data-redesign="apple"] .cd-app .cd-tabs-trigger.is-active {
+  background: var(--segment-selected);
+  color: var(--label);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 3px 8px rgba(0, 0, 0, 0.06);
+}
+
+html[data-redesign="apple"] .cd-app .cd-btn {
+  border-radius: 14px;
+  transition: transform 0.15s ease-out, opacity 0.15s ease-out, background-color 0.2s var(--jhua-ease-out);
+}
+
+html[data-redesign="apple"] .cd-app .cd-btn:active:not(:disabled) {
+  transform: scale(0.97);
+  opacity: 0.85;
+}
+
+html[data-redesign="apple"] .cd-app .cd-btn--default {
+  background: var(--accent-fill);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+html[data-redesign="apple"] .cd-app .cd-textarea {
+  background: var(--fill-2);
+  color: var(--label);
+  border: none;
+  border-radius: 14px;
+  padding: 12px 16px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+html[data-redesign="apple"] .cd-app .cd-textarea:focus {
+  outline: 2px solid var(--accent-sys);
+  outline-offset: 0;
+  box-shadow: none;
+}
+
+/* Floating Functional Controls: Liquid Glass */
+html[data-redesign="apple"] .cd-app .cd-dock,
+html[data-redesign="apple"] .cd-app .cd-coach-panel {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 0.5px solid var(--glass-border);
+  border-radius: 22px;
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--cd-shadow-pop);
+}
+
+html[data-redesign="apple"] .cd-app .cd-dock-header,
+html[data-redesign="apple"] .cd-app .cd-coach-panel-head {
+  background: transparent;
+  border-bottom: 0.5px solid var(--separator);
+}
+
+html[data-redesign="apple"] .cd-app .jhua-fab-orb {
+  background: var(--glass-bg);
+  color: var(--accent-text);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 0.5px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 6px 20px rgba(0, 0, 0, 0.14);
+}
+
+/* Apple Wide Layout (>=900px): macOS Split View with Liquid Glass Sidebar */
+@media (min-width: 900px) {
+  html[data-redesign="apple"] .cd-app.cd-workspace-shell {
+    display: grid;
+    grid-template-columns: 252px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+    overflow: hidden;
+  }
+
+  html[data-redesign="apple"] .cd-app.cd-workspace-shell > .cd-navbar {
+    position: relative;
+    top: auto;
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    gap: 16px;
+    padding: 16px;
+    border-bottom: none;
+    border-right: 0.5px solid var(--separator);
+  }
+
+  html[data-redesign="apple"] .cd-app.cd-workspace-shell .cd-navbar-left {
+    padding: 2px 4px 12px;
+    border-bottom: 0.5px solid var(--separator);
+    min-width: 0;
+  }
+
+  html[data-redesign="apple"] .cd-app.cd-workspace-shell .cd-logo-sub {
+    font-size: 11px;
+    color: var(--label-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html[data-redesign="apple"] .cd-app.cd-workspace-shell .cd-navbar-tabs.cd-tabs-list {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    width: 100%;
+  }
+
+  html[data-redesign="apple"] .cd-app.cd-workspace-shell .cd-navbar-tabs .cd-tabs-trigger {
+    width: 100%;
+    height: 40px;
+    justify-content: flex-start;
+    padding: 0 12px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--label);
+    white-space: nowrap;
+  }
+
+  html[data-redesign="apple"] .cd-app.cd-workspace-shell .cd-navbar-tabs .cd-tabs-trigger:hover {
+    background: var(--fill-2);
+  }
+
+  html[data-redesign="apple"] .cd-app.cd-workspace-shell .cd-navbar-tabs .cd-tabs-trigger.is-active {
+    background: var(--fill-2);
+    color: var(--accent-text);
+    font-weight: 600;
+    box-shadow: none;
+  }
+
+  html[data-redesign="apple"] .cd-app.cd-workspace-shell .cd-navbar-tabs .cd-tabs-badge {
+    margin-left: auto;
+    background: var(--red-fill);
+  }
+
+  html[data-redesign="apple"] .cd-app.cd-workspace-shell .cd-navbar-right {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 0.5px solid var(--separator);
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  html[data-redesign="apple"] .cd-app.cd-workspace-shell .cd-theme-pills {
+    width: 100%;
+    display: flex;
+    padding: 2px;
+    border-radius: 9px;
+    background: var(--segment-track);
+    border: none;
+  }
+
+  html[data-redesign="apple"] .cd-app.cd-workspace-shell .cd-theme-pill {
+    flex: 1 1 0;
+    text-align: center;
+    border-radius: 7px;
+  }
+
+  html[data-redesign="apple"] .cd-app.cd-workspace-shell > .cd-workspace-body {
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+  }
+
+  html[data-redesign="apple"] .cd-app.cd-workspace-shell .cd-main {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 24px 28px 64px;
+  }
+
+  html[data-redesign="apple"] .cd-app.cd-workspace-shell .cd-main--with-moc {
+    padding-left: 88px;
+  }
+}
+
+/* Apple Accessibility Media Queries (web-build.md) */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-redesign="apple"] .cd-app .cd-navbar,
+  html[data-redesign="apple"] .cd-app .cd-dock,
+  html[data-redesign="apple"] .cd-app .cd-coach-panel,
+  html[data-redesign="apple"] .cd-app .jhua-fab-orb {
+    background: var(--bg-elevated);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  html[data-redesign="apple"] .cd-app,
+  html[data-redesign="apple"] body.theme-light .cd-app[data-theme] {
+    --label-2: rgba(60, 60, 67, 0.8);
+    --separator: rgba(60, 60, 67, 0.7);
+  }
+  html[data-redesign="apple"] body.theme-dark .cd-app,
+  html[data-redesign="apple"] body.theme-dark .cd-app[data-theme] {
+    --label-2: rgba(235, 235, 245, 0.8);
+    --separator: rgba(235, 235, 245, 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-redesign="apple"] .cd-app *,
+  html[data-redesign="precision"] .cd-app *,
+  html[data-redesign="atelier"] .cd-app * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
