@@ -889,7 +889,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
         {tab === "studio" && (
           <StudioFloatingControls
             ctrl={ctrl}
-            showFloatingSwitcher={showFloatingSwitcher}
+            showFloatingSwitcher={showFloatingSwitcher && !focusMode}
             mocItems={mocItems}
             activeMocId={activeMocId}
             slot={slot}

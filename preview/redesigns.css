@@ -510,6 +510,9 @@ html[data-redesign="atelier-gallery"][data-palette="twilight"] body.theme-light 
   --ring: #2553a8;
 }
 
+html[data-redesign="atelier"][data-palette="twilight"] body.theme-dark .cd-app,
+html[data-redesign="atelier-zen"][data-palette="twilight"] body.theme-dark .cd-app,
+html[data-redesign="atelier-gallery"][data-palette="twilight"] body.theme-dark .cd-app,
 html[data-redesign="atelier"][data-palette="twilight"] body.theme-dark .cd-app[data-theme],
 html[data-redesign="atelier-zen"][data-palette="twilight"] body.theme-dark .cd-app[data-theme],
 html[data-redesign="atelier-gallery"][data-palette="twilight"] body.theme-dark .cd-app[data-theme] {
@@ -766,6 +769,24 @@ html[data-redesign^="atelier"] .cd-app .cd-toolbar-row {
   flex-wrap: wrap;
   gap: 10px;
 }
+html[data-redesign^="atelier"] .cd-app .cd-toolbar-row .cd-select-wrap {
+  flex: 1 1 140px;
+  min-width: 140px;
+}
+html[data-redesign^="atelier"] .cd-app .cd-toolbar-row .cd-select-wrap:first-child {
+  flex: 1.4 1 180px;
+  min-width: 180px;
+}
+html[data-redesign^="atelier"] .cd-app .cd-tabs-trigger.is-active {
+  color: var(--foreground);
+}
+html[data-redesign^="atelier"] .cd-app .cd-btn--outline {
+  color: var(--foreground);
+  border-color: var(--border);
+}
+html[data-redesign^="atelier"] .cd-app:has(.is-focus-mode) .cd-float-switcher {
+  display: none !important;
+}
 html[data-redesign^="atelier"] .cd-app .cd-stepper-card {
   padding: 18px 22px;
 }
@@ -803,6 +824,13 @@ html[data-redesign^="atelier"] .cd-app .cd-ammo-item.is-tier-a,
 html[data-redesign^="atelier"] .cd-app .cd-ammo-item.is-tier-a-commercial,
 html[data-redesign^="atelier"] .cd-app .cd-ammo-item.is-do-not-cite,
 html[data-redesign^="atelier"] .cd-app .cd-sprint-item,
+html[data-redesign^="atelier"] .cd-app .cd-sprint-card,
+html[data-redesign^="atelier"] .cd-app .cd-sprint-banner,
+html[data-redesign^="atelier"] .cd-app .cd-sprint-pill,
+html[data-redesign^="atelier"] .cd-app .cd-sprint-pill.is-red,
+html[data-redesign^="atelier"] .cd-app .cd-sprint-pill.is-yellow,
+html[data-redesign^="atelier"] .cd-app .cd-sprint-pill.is-green,
+html[data-redesign^="atelier"] .cd-app .cd-sprint-pill.is-done,
 html[data-redesign^="atelier"] .cd-app .cd-callout,
 html[data-redesign^="atelier"] .cd-app .cd-anchor-callout,
 html[data-redesign^="atelier"] .cd-app .cd-rescue-banner,
@@ -810,6 +838,11 @@ html[data-redesign^="atelier"] .cd-app .cd-guide-sec,
 html[data-redesign^="atelier"] .cd-app .cd-sb-takeaway-row {
   border-left-width: 1px !important;
   border-left-color: var(--border) !important;
+}
+
+html[data-redesign^="atelier"] .cd-app .cd-sprint-pill.is-done {
+  border-color: color-mix(in srgb, var(--success) 32%, var(--border)) !important;
+  background: color-mix(in srgb, var(--success) 8%, var(--card));
 }
 
 html[data-redesign^="atelier"] .cd-app .cd-ammo-item.is-do-not-cite {
