@@ -803,3 +803,57 @@ html[data-redesign="apple"] .cd-app .jhua-fab-orb {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============================================================
+   Shared Polish Across All 3 Redesign Editions
+   1. Prevent filter bar "全部模块（24）" crushing (Atelier/Precision)
+   2. Guarantee MOC pill clearance at 1280px+ viewports
+   3. Keep bottom-left TaskQueueDock sleek & readable
+   ============================================================ */
+html[data-redesign="precision"] .cd-app .cd-toolbar-row,
+html[data-redesign="atelier"] .cd-app .cd-toolbar-row,
+html[data-redesign="apple"] .cd-app .cd-toolbar-row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html[data-redesign="precision"] .cd-app .cd-toolbar-row .cd-select-wrap,
+html[data-redesign="atelier"] .cd-app .cd-toolbar-row .cd-select-wrap,
+html[data-redesign="apple"] .cd-app .cd-toolbar-row .cd-select-wrap {
+  flex: 1 1 140px;
+  min-width: 140px;
+}
+
+html[data-redesign="precision"] .cd-app .cd-toolbar-row .cd-select-wrap:first-child,
+html[data-redesign="atelier"] .cd-app .cd-toolbar-row .cd-select-wrap:first-child,
+html[data-redesign="apple"] .cd-app .cd-toolbar-row .cd-select-wrap:first-child {
+  flex: 1.3 1 170px;
+  min-width: 170px;
+}
+
+@media (min-width: 900px) {
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell .cd-main--with-moc,
+  html[data-redesign="apple"] .cd-app.cd-workspace-shell .cd-main--with-moc {
+    padding-left: 96px;
+  }
+  html[data-redesign="precision"] .cd-app.cd-workspace-shell .cd-moc-dock,
+  html[data-redesign="apple"] .cd-app.cd-workspace-shell .cd-moc-dock {
+    left: 14px;
+  }
+}
+
+html[data-redesign="precision"] .cd-app .cd-dock,
+html[data-redesign="atelier"] .cd-app .cd-dock,
+html[data-redesign="apple"] .cd-app .cd-dock {
+  max-width: 300px;
+  bottom: 14px;
+  left: 14px;
+}
+
+html[data-redesign="apple"] body.theme-dark .cd-app .cd-dock {
+  background: rgba(28, 28, 30, 0.86);
+}
+
+html[data-redesign="apple"] body.theme-light .cd-app .cd-dock {
+  background: rgba(255, 255, 255, 0.86);
+}
