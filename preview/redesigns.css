@@ -416,6 +416,578 @@ html[data-redesign="atelier"] .cd-app .cd-dock {
 }
 
 /* ============================================================
+   EDITION 2B & 2C: ATELIER ZEN & ATELIER GALLERY + 5 PALETTES
+   Addresses every annotated critique:
+   - ZERO asymmetric MOC width push (all tabs share exact X-axis)
+   - ZERO top-crushed card/toolbar/ammo boxes (generous symmetric padding)
+   - ZERO cheap left-edge red/green stripe borders
+   - Smooth GPU-sliding tab pill + tactile micro-transitions
+   - 5 WCAG-verified palettes (linen / matcha / twilight / rose / ink)
+   ============================================================ */
+
+/* Shared structural palette tokens for all Atelier variants */
+html[data-redesign="atelier"][data-palette="matcha"] .cd-app,
+html[data-redesign="atelier-zen"][data-palette="matcha"] .cd-app,
+html[data-redesign="atelier-gallery"][data-palette="matcha"] .cd-app,
+html[data-redesign="atelier"][data-palette="matcha"] body.theme-light .cd-app[data-theme],
+html[data-redesign="atelier-zen"][data-palette="matcha"] body.theme-light .cd-app[data-theme],
+html[data-redesign="atelier-gallery"][data-palette="matcha"] body.theme-light .cd-app[data-theme] {
+  --background: #f2f5f1;
+  --foreground: #17211b;
+  --sidebar: #e7ede5;
+  --card: #ffffff;
+  --card-foreground: #17211b;
+  --popover: #fafcf9;
+  --popover-foreground: #17211b;
+  --primary: #1f6b52;
+  --primary-foreground: #ffffff;
+  --secondary: #e8eee6;
+  --secondary-foreground: #1d2a22;
+  --muted: #e8eee6;
+  --muted-foreground: #4f5c54;
+  --accent: #e6f3ee;
+  --accent-foreground: #16523e;
+  --success: #1b6b45;
+  --warning: #9a5a08;
+  --destructive: #b42318;
+  --border: #d9e2d6;
+  --input: #c3d0bf;
+  --ring: #1f6b52;
+}
+
+html[data-redesign="atelier"][data-palette="matcha"] body.theme-dark .cd-app[data-theme],
+html[data-redesign="atelier-zen"][data-palette="matcha"] body.theme-dark .cd-app[data-theme],
+html[data-redesign="atelier-gallery"][data-palette="matcha"] body.theme-dark .cd-app[data-theme] {
+  --background: #121714;
+  --foreground: #edf3ee;
+  --sidebar: #171d19;
+  --card: #19201c;
+  --card-foreground: #edf3ee;
+  --popover: #1e2722;
+  --popover-foreground: #edf3ee;
+  --primary: #1f6b52;
+  --primary-foreground: #ffffff;
+  --secondary: #222b25;
+  --secondary-foreground: #e5efe8;
+  --muted: #222b25;
+  --muted-foreground: #a3b3a9;
+  --accent: #162620;
+  --accent-foreground: #8ee0c1;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --destructive: #f87171;
+  --border: #2a362e;
+  --input: #3c4c42;
+  --ring: #6ee7b7;
+}
+
+html[data-redesign="atelier"][data-palette="twilight"] .cd-app,
+html[data-redesign="atelier-zen"][data-palette="twilight"] .cd-app,
+html[data-redesign="atelier-gallery"][data-palette="twilight"] .cd-app,
+html[data-redesign="atelier"][data-palette="twilight"] body.theme-light .cd-app[data-theme],
+html[data-redesign="atelier-zen"][data-palette="twilight"] body.theme-light .cd-app[data-theme],
+html[data-redesign="atelier-gallery"][data-palette="twilight"] body.theme-light .cd-app[data-theme] {
+  --background: #f2f4f8;
+  --foreground: #141b29;
+  --sidebar: #e7ecf4;
+  --card: #ffffff;
+  --card-foreground: #141b29;
+  --popover: #fcfdff;
+  --popover-foreground: #141b29;
+  --primary: #2553a8;
+  --primary-foreground: #ffffff;
+  --secondary: #e8edf5;
+  --secondary-foreground: #1a2436;
+  --muted: #e8edf5;
+  --muted-foreground: #4e5868;
+  --accent: #e8eef9;
+  --accent-foreground: #1c4084;
+  --success: #166534;
+  --warning: #9a5a08;
+  --destructive: #b91c1c;
+  --border: #d9e0ec;
+  --input: #c3cde0;
+  --ring: #2553a8;
+}
+
+html[data-redesign="atelier"][data-palette="twilight"] body.theme-dark .cd-app[data-theme],
+html[data-redesign="atelier-zen"][data-palette="twilight"] body.theme-dark .cd-app[data-theme],
+html[data-redesign="atelier-gallery"][data-palette="twilight"] body.theme-dark .cd-app[data-theme] {
+  --background: #10141c;
+  --foreground: #eef2f9;
+  --sidebar: #141923;
+  --card: #171c25;
+  --card-foreground: #eef2f9;
+  --popover: #1c2330;
+  --popover-foreground: #eef2f9;
+  --primary: #2553a8;
+  --primary-foreground: #ffffff;
+  --secondary: #1f2736;
+  --secondary-foreground: #e6ecf6;
+  --muted: #1f2736;
+  --muted-foreground: #a3b0c4;
+  --accent: #162033;
+  --accent-foreground: #9bc0ff;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --destructive: #f87171;
+  --border: #283244;
+  --input: #3b4961;
+  --ring: #7fb0ff;
+}
+
+html[data-redesign="atelier"][data-palette="rose"] .cd-app,
+html[data-redesign="atelier-zen"][data-palette="rose"] .cd-app,
+html[data-redesign="atelier-gallery"][data-palette="rose"] .cd-app,
+html[data-redesign="atelier"][data-palette="rose"] body.theme-light .cd-app[data-theme],
+html[data-redesign="atelier-zen"][data-palette="rose"] body.theme-light .cd-app[data-theme],
+html[data-redesign="atelier-gallery"][data-palette="rose"] body.theme-light .cd-app[data-theme] {
+  --background: #f7f2f4;
+  --foreground: #23181c;
+  --sidebar: #efe6ea;
+  --card: #ffffff;
+  --card-foreground: #23181c;
+  --popover: #fffcfd;
+  --popover-foreground: #23181c;
+  --primary: #9d3454;
+  --primary-foreground: #ffffff;
+  --secondary: #f0e8ec;
+  --secondary-foreground: #2b1e23;
+  --muted: #f0e8ec;
+  --muted-foreground: #5e5155;
+  --accent: #f8eaef;
+  --accent-foreground: #7c243f;
+  --success: #1f6b52;
+  --warning: #a15c07;
+  --destructive: #b42318;
+  --border: #e5d8dd;
+  --input: #d2c0c7;
+  --ring: #9d3454;
+}
+
+html[data-redesign="atelier"][data-palette="rose"] body.theme-dark .cd-app[data-theme],
+html[data-redesign="atelier-zen"][data-palette="rose"] body.theme-dark .cd-app[data-theme],
+html[data-redesign="atelier-gallery"][data-palette="rose"] body.theme-dark .cd-app[data-theme] {
+  --background: #171214;
+  --foreground: #f6eef1;
+  --sidebar: #1d1619;
+  --card: #21191c;
+  --card-foreground: #f6eef1;
+  --popover: #291f23;
+  --popover-foreground: #f6eef1;
+  --primary: #9d3454;
+  --primary-foreground: #ffffff;
+  --secondary: #2c2125;
+  --secondary-foreground: #f2e8ec;
+  --muted: #2c2125;
+  --muted-foreground: #b6a4aa;
+  --accent: #2d1a21;
+  --accent-foreground: #f5a3bc;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --destructive: #f87171;
+  --border: #382a30;
+  --input: #4e3b43;
+  --ring: #f5a3bc;
+}
+
+html[data-redesign="atelier"][data-palette="ink"] .cd-app,
+html[data-redesign="atelier-zen"][data-palette="ink"] .cd-app,
+html[data-redesign="atelier-gallery"][data-palette="ink"] .cd-app,
+html[data-redesign="atelier"][data-palette="ink"] body.theme-light .cd-app[data-theme],
+html[data-redesign="atelier-zen"][data-palette="ink"] body.theme-light .cd-app[data-theme],
+html[data-redesign="atelier-gallery"][data-palette="ink"] body.theme-light .cd-app[data-theme] {
+  --background: #f4f4f5;
+  --foreground: #18181b;
+  --sidebar: #e9e9ec;
+  --card: #ffffff;
+  --card-foreground: #18181b;
+  --popover: #ffffff;
+  --popover-foreground: #18181b;
+  --primary: #18181b;
+  --primary-foreground: #ffffff;
+  --secondary: #ececee;
+  --secondary-foreground: #18181b;
+  --muted: #ececee;
+  --muted-foreground: #52525b;
+  --accent: #e8e8ec;
+  --accent-foreground: #18181b;
+  --success: #166534;
+  --warning: #92400e;
+  --destructive: #b91c1c;
+  --border: #e0e0e4;
+  --input: #c9c9cf;
+  --ring: #18181b;
+}
+
+html[data-redesign="atelier"][data-palette="ink"] body.theme-dark .cd-app[data-theme],
+html[data-redesign="atelier-zen"][data-palette="ink"] body.theme-dark .cd-app[data-theme],
+html[data-redesign="atelier-gallery"][data-palette="ink"] body.theme-dark .cd-app[data-theme] {
+  --background: #0d0d0f;
+  --foreground: #f4f4f5;
+  --sidebar: #141417;
+  --card: #18181b;
+  --card-foreground: #f4f4f5;
+  --popover: #1f1f23;
+  --popover-foreground: #f4f4f5;
+  --primary: #e4e4e7;
+  --primary-foreground: #09090b;
+  --secondary: #222226;
+  --secondary-foreground: #f4f4f5;
+  --muted: #222226;
+  --muted-foreground: #a1a1aa;
+  --accent: #27272a;
+  --accent-foreground: #fafafa;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --destructive: #f87171;
+  --border: #2e2e33;
+  --input: #43434a;
+  --ring: #e4e4e7;
+}
+
+/* Default linen palette base for atelier-zen & atelier-gallery */
+html[data-redesign="atelier-zen"] .cd-app,
+html[data-redesign="atelier-gallery"] .cd-app,
+html[data-redesign="atelier-zen"] body.theme-light .cd-app[data-theme],
+html[data-redesign="atelier-gallery"] body.theme-light .cd-app[data-theme] {
+  --background: #f5f2eb;
+  --foreground: #1f1a17;
+  --sidebar: #ede8dc;
+  --card: #ffffff;
+  --card-foreground: #1f1a17;
+  --popover: #fffdf9;
+  --popover-foreground: #1f1a17;
+  --primary: #b5462a;
+  --primary-foreground: #ffffff;
+  --secondary: #f0ebe0;
+  --secondary-foreground: #2b241f;
+  --muted: #f0ebe0;
+  --muted-foreground: #5c534a;
+  --accent: #faece8;
+  --accent-foreground: #96341c;
+  --success: #236b4e;
+  --warning: #a15c07;
+  --destructive: #b91c1c;
+  --border: #e4ddd0;
+  --input: #cfc5b4;
+  --ring: #b5462a;
+}
+
+html[data-redesign="atelier-zen"] body.theme-dark .cd-app[data-theme],
+html[data-redesign="atelier-gallery"] body.theme-dark .cd-app[data-theme] {
+  --background: #151311;
+  --foreground: #f4efe6;
+  --sidebar: #1c1916;
+  --card: #1f1c19;
+  --card-foreground: #f4efe6;
+  --popover: #24201c;
+  --popover-foreground: #f4efe6;
+  --primary: #b5462a;
+  --primary-foreground: #ffffff;
+  --secondary: #28241f;
+  --secondary-foreground: #f4efe6;
+  --muted: #28241f;
+  --muted-foreground: #b0a698;
+  --accent: #2e201b;
+  --accent-foreground: #f2a089;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --destructive: #f87171;
+  --border: #332d27;
+  --input: #473f36;
+  --ring: #f2a089;
+}
+
+/* Global Fixes Across ALL 3 Atelier Editions (atelier / atelier-zen / atelier-gallery) */
+html[data-redesign^="atelier"] .cd-app {
+  --atelier-max-w: 1020px;
+  --cd-radius: 16px;
+  --cd-radius-sm: 10px;
+  --cd-shadow: 0 2px 10px rgba(15, 12, 10, 0.04), 0 1px 2px rgba(15, 12, 10, 0.03);
+  --cd-shadow-pop: 0 18px 44px rgba(15, 12, 10, 0.14);
+}
+
+html[data-redesign="atelier-zen"] .cd-app {
+  --atelier-max-w: 880px;
+  --cd-radius: 20px;
+  --cd-radius-sm: 12px;
+  --cd-shadow: 0 1px 3px rgba(15, 12, 10, 0.03), 0 10px 30px rgba(15, 12, 10, 0.04);
+}
+
+html[data-redesign="atelier-gallery"] .cd-app {
+  --atelier-max-w: 1040px;
+  --cd-radius: 14px;
+  --cd-radius-sm: 9px;
+}
+
+/* 1. EXACT same centered horizontal axis on ALL tabs (no MOC push!) */
+html[data-redesign^="atelier"] .cd-app .cd-main,
+html[data-redesign^="atelier"] .cd-app .cd-main--with-moc {
+  max-width: var(--atelier-max-w);
+  width: 100%;
+  margin: 0 auto;
+  padding: 26px 28px 96px;
+}
+
+/* Put MOC pill cleanly in the outer gutter on ultra-wide screens only */
+html[data-redesign^="atelier"] .cd-app .cd-moc-dock {
+  display: none;
+}
+@media (min-width: 1280px) {
+  html[data-redesign="atelier-gallery"] .cd-app .cd-moc-dock,
+  html[data-redesign="atelier"] .cd-app .cd-moc-dock {
+    display: flex;
+    left: max(14px, calc(50% - var(--atelier-max-w) / 2 - 74px));
+  }
+}
+@media (min-width: 1180px) {
+  html[data-redesign="atelier-zen"] .cd-app .cd-moc-dock {
+    display: flex;
+    left: max(14px, calc(50% - var(--atelier-max-w) / 2 - 74px));
+  }
+}
+
+/* 2. Generous symmetric top padding on EVERY card / toolbar / ammo / sprint box */
+html[data-redesign^="atelier"] .cd-app .cd-card-header {
+  padding: 20px 24px 12px;
+}
+html[data-redesign^="atelier"] .cd-app .cd-card-content {
+  padding: 16px 24px 22px;
+}
+html[data-redesign^="atelier"] .cd-app .cd-card-header + .cd-card-content {
+  padding: 8px 24px 22px;
+}
+html[data-redesign^="atelier"] .cd-app .cd-card > .cd-card-content:first-child {
+  padding: 18px 22px 18px;
+}
+html[data-redesign^="atelier"] .cd-app .cd-toolbar-row {
+  padding: 16px 18px !important;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+html[data-redesign^="atelier"] .cd-app .cd-stepper-card {
+  padding: 18px 22px;
+}
+html[data-redesign^="atelier"] .cd-app .cd-sprint-content {
+  padding: 18px 22px;
+  gap: 12px;
+}
+html[data-redesign^="atelier"] .cd-app .cd-ammo-list {
+  padding-top: 10px;
+  gap: 10px;
+}
+html[data-redesign^="atelier"] .cd-app .cd-ammo-item {
+  padding: 14px 16px;
+}
+html[data-redesign^="atelier"] .cd-app .cd-ammo-panel-body,
+html[data-redesign^="atelier"] .cd-app [id^="cd-ammo-panel-body-"] {
+  padding-top: 12px;
+}
+
+/* 3. ZERO cheap left-edge red/green stripe borders anywhere in Atelier family */
+html[data-redesign^="atelier"] .cd-app .cd-question-card,
+html[data-redesign^="atelier"] .cd-app .cd-question-card--green,
+html[data-redesign^="atelier"] .cd-app .cd-question-card--yellow,
+html[data-redesign^="atelier"] .cd-app .cd-question-card--red,
+html[data-redesign^="atelier"] .cd-app .cd-step-pill,
+html[data-redesign^="atelier"] .cd-app .cd-step-pill.is-done-green,
+html[data-redesign^="atelier"] .cd-app .cd-step-pill.is-done-yellow,
+html[data-redesign^="atelier"] .cd-app .cd-step-pill.is-done-red,
+html[data-redesign^="atelier"] .cd-app .cd-step-pill.is-grading,
+html[data-redesign^="atelier"] .cd-app .cd-step-pill.is-queued,
+html[data-redesign^="atelier"] .cd-app .cd-step-pill.is-error,
+html[data-redesign^="atelier"] .cd-app .cd-ammo-item,
+html[data-redesign^="atelier"] .cd-app .cd-ammo-item.is-tier-s,
+html[data-redesign^="atelier"] .cd-app .cd-ammo-item.is-tier-a,
+html[data-redesign^="atelier"] .cd-app .cd-ammo-item.is-tier-a-commercial,
+html[data-redesign^="atelier"] .cd-app .cd-ammo-item.is-do-not-cite,
+html[data-redesign^="atelier"] .cd-app .cd-sprint-item,
+html[data-redesign^="atelier"] .cd-app .cd-callout,
+html[data-redesign^="atelier"] .cd-app .cd-anchor-callout,
+html[data-redesign^="atelier"] .cd-app .cd-rescue-banner,
+html[data-redesign^="atelier"] .cd-app .cd-guide-sec,
+html[data-redesign^="atelier"] .cd-app .cd-sb-takeaway-row {
+  border-left-width: 1px !important;
+  border-left-color: var(--border) !important;
+}
+
+html[data-redesign^="atelier"] .cd-app .cd-ammo-item.is-do-not-cite {
+  border-color: color-mix(in srgb, var(--destructive) 38%, var(--border)) !important;
+  background: color-mix(in srgb, var(--destructive) 4%, var(--card));
+}
+
+html[data-redesign^="atelier"] .cd-app .cd-step-pill.is-active {
+  border-color: var(--primary) !important;
+  background: color-mix(in srgb, var(--primary) 7%, var(--card));
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+html[data-redesign^="atelier"] .cd-app .cd-sprint-item.is-done {
+  background: color-mix(in srgb, var(--success) 7%, var(--card));
+  border-color: color-mix(in srgb, var(--success) 26%, var(--border)) !important;
+}
+
+/* 4. Shared refined navigation + smooth sliding indicator pill */
+html[data-redesign^="atelier"] .cd-app .cd-navbar {
+  background: color-mix(in srgb, var(--background) 88%, transparent);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 24px;
+}
+
+html[data-redesign^="atelier"] .cd-app .cd-tabs-list {
+  border-radius: 999px;
+  padding: 4px;
+  background: var(--secondary);
+  border: 1px solid var(--border);
+}
+
+html[data-redesign^="atelier"] .cd-app .cd-tabs-indicator {
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: 0 2px 8px rgba(15, 12, 10, 0.09);
+}
+
+html[data-redesign^="atelier"] .cd-app .cd-tabs-trigger {
+  border-radius: 999px;
+  padding: 0 13px;
+}
+
+html[data-redesign^="atelier"] .cd-app .cd-logo {
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: none;
+}
+
+html[data-redesign^="atelier"] .cd-app .cd-logo-title,
+html[data-redesign^="atelier"] .cd-app .cd-q-headline {
+  font-family: ui-serif, "New York", "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+  letter-spacing: -0.012em;
+}
+
+html[data-redesign^="atelier"] .cd-app .cd-btn {
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    opacity 150ms ease;
+}
+
+html[data-redesign^="atelier"] .cd-app .cd-btn:hover:not(:disabled) {
+  transform: translateY(-0.5px);
+}
+
+/* Candidate A: Atelier Zen (borderless quiet floating paper, ultra-calm writing focus) */
+html[data-redesign="atelier-zen"] .cd-app .cd-card {
+  border: none !important;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--cd-shadow);
+}
+
+html[data-redesign="atelier-zen"] .cd-app .cd-q-headline {
+  font-size: 21px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+html[data-redesign="atelier-zen"] .cd-app .cd-textarea {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--background) 65%, var(--card));
+  border: 1px solid transparent;
+  font-size: 15px;
+  line-height: 1.78;
+  padding: 16px 18px;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+html[data-redesign="atelier-zen"] .cd-app .cd-textarea:focus {
+  background: var(--card);
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+html[data-redesign="atelier-zen"] .cd-app .cd-btn--default {
+  border-radius: 999px;
+  padding-inline: 20px;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 28%, transparent);
+}
+
+html[data-redesign="atelier-zen"] .cd-app .cd-focus-strip {
+  border: none;
+  border-radius: 999px;
+  padding: 8px 14px 8px 16px;
+  box-shadow: var(--cd-shadow);
+}
+
+/* Candidate B: Atelier Gallery (crisp architectural frame + tinted header zones) */
+html[data-redesign="atelier-gallery"] .cd-app .cd-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(15, 12, 10, 0.03);
+  overflow: hidden;
+  transition: border-color 180ms ease, box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-redesign="atelier-gallery"] .cd-app .cd-card-header {
+  background: color-mix(in srgb, var(--muted) 45%, var(--card));
+  border-bottom: 1px solid var(--border);
+  padding: 16px 22px 14px;
+}
+
+html[data-redesign="atelier-gallery"] .cd-app .cd-card-header + .cd-card-content {
+  padding: 16px 22px 20px;
+}
+
+html[data-redesign="atelier-gallery"] .cd-app .cd-tabs-indicator {
+  background: var(--primary);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--primary) 30%, transparent);
+}
+
+html[data-redesign="atelier-gallery"] .cd-app .cd-tabs-list[data-has-indicator="true"] .cd-tabs-trigger.is-active {
+  color: var(--primary-foreground) !important;
+}
+
+html[data-redesign="atelier-gallery"] .cd-app .cd-q-headline {
+  font-size: 19.5px;
+  line-height: 1.48;
+  font-weight: 650;
+}
+
+html[data-redesign="atelier-gallery"] .cd-app .cd-textarea {
+  border-radius: 10px;
+  background: var(--background);
+  border: 1px solid var(--input);
+  font-size: 14.5px;
+  line-height: 1.7;
+  padding: 14px 16px;
+}
+
+html[data-redesign="atelier-gallery"] .cd-app .cd-btn--default {
+  border-radius: 10px;
+  padding-inline: 18px;
+}
+
+html[data-redesign="atelier-gallery"] .cd-app .cd-focus-strip {
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgba(15, 12, 10, 0.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-redesign^="atelier"] .cd-app * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ============================================================
    EDITION 3: APPLE HIG + LIQUID GLASS (/apple-design)
    Two-Layer Discipline (materials.md > Liquid Glass):
    - Functional layer ONLY (sidebar/toolbar/orb/dock) uses Glass.

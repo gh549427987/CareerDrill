@@ -2061,6 +2061,49 @@ export class DrillController {
     );
   }
 
+  /**
+   * Opens a vault markdown file path (e.g. spoken guide or project review note).
+   * Falls back to question bank base when resolving wiki-links.
+   */
+  openVaultFilePath(filePath: string, heading?: string): void {
+    const cleaned = String(filePath ?? "").trim();
+    if (!cleaned) return;
+    const normalized = cleaned.replace(/\\/g, "/");
+    const target = heading ? `${normalized}#${heading}` : normalized;
+    this.plugin.app.workspace.openLinkText(
+      target,
+      this.plugin.settings.questionBankPath,
+      false
+    );
+  }
+
+  /**
+   * Prioritizes opening the exact per-question spoken guide note (with #Q-ID anchor)
+   * when available, otherwise falls back to the question bank's topic detailLink.
+   */
+  openSpokenGuideOrNote(
+    question: DrillQuestion,
+    guide: SpokenGuideEntry | null
+  ): void {
+    if (guide?.sourceFile && guide.sourceFile !== "summary-only") {
+      const folder = String(this.plugin.settings.spokenGuideFolder ?? "")
+        .replace(/\\/g, "/")
+        .replace(/\/+$/, "");
+      const rawFile = guide.sourceFile.replace(/\\/g, "/").replace(/^\/+/, "");
+      const fullPath =
+        rawFile.includes("/") || !folder ? rawFile : `${folder}/${rawFile}`;
+      this.openVaultFilePath(fullPath, question.id);
+      return;
+    }
+    if (question.detailLink) {
+      this.openDetailLink(
+        question.detailHeading
+          ? `${question.detailLink}#${question.detailHeading}`
+          : question.detailLink
+      );
+    }
+  }
+
   openSettings(): void {
     const appAny = this.plugin.app as unknown as {
       setting?: { open: () => void; openTabById: (id: string) => void };

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 
 function cn(...parts: Array<string | undefined | false | null>): string {
@@ -102,28 +102,98 @@ export const TabsBar: React.FC<{
   activeId: string;
   onChange: (id: string) => void;
   className?: string;
-}> = ({ items, activeId, onChange, className }) => (
-  <div className={cn("cd-tabs-list", className)} role="tablist">
-    {items.map((item) => {
-      const active = item.id === activeId;
-      return (
-        <button
-          key={item.id}
-          role="tab"
-          aria-selected={active}
-          className={cn("cd-tabs-trigger", active && "is-active")}
-          onClick={() => onChange(item.id)}
-        >
-          {item.icon}
-          <span>{item.label}</span>
-          {typeof item.badge === "number" && item.badge > 0 && (
-            <span className="cd-tabs-badge">{item.badge}</span>
-          )}
-        </button>
-      );
-    })}
-  </div>
-);
+}> = ({ items, activeId, onChange, className }) => {
+  const listRef = useRef<HTMLDivElement>(null);
+  const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [indicator, setIndicator] = useState<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    ready: boolean;
+  }>({ x: 0, y: 0, w: 0, h: 0, ready: false });
+
+  const measure = useCallback(() => {
+    const activeBtn = btnRefs.current[activeId];
+    if (!activeBtn) {
+      setIndicator((prev) => (prev.ready ? { ...prev, ready: false } : prev));
+      return;
+    }
+    const nextX = activeBtn.offsetLeft;
+    const nextY = activeBtn.offsetTop;
+    const nextW = activeBtn.offsetWidth;
+    const nextH = activeBtn.offsetHeight;
+    if (nextW <= 0 || nextH <= 0) return;
+    setIndicator((prev) =>
+      prev.ready &&
+      prev.x === nextX &&
+      prev.y === nextY &&
+      prev.w === nextW &&
+      prev.h === nextH
+        ? prev
+        : { x: nextX, y: nextY, w: nextW, h: nextH, ready: true }
+    );
+  }, [activeId]);
+
+  useLayoutEffect(() => {
+    measure();
+  }, [measure, items.length]);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [measure]);
+
+  return (
+    <div
+      ref={listRef}
+      className={cn("cd-tabs-list", className)}
+      role="tablist"
+      data-has-indicator={indicator.ready ? "true" : "false"}
+    >
+      {indicator.ready && (
+        <span
+          className="cd-tabs-indicator"
+          aria-hidden="true"
+          style={{
+            transform: `translate3d(${indicator.x}px, ${indicator.y}px, 0)`,
+            width: `${indicator.w}px`,
+            height: `${indicator.h}px`
+          }}
+        />
+      )}
+      {items.map((item) => {
+        const active = item.id === activeId;
+        return (
+          <button
+            key={item.id}
+            ref={(el) => {
+              btnRefs.current[item.id] = el;
+            }}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            className={cn("cd-tabs-trigger", active && "is-active")}
+            onClick={() => onChange(item.id)}
+          >
+            {item.icon}
+            <span>{item.label}</span>
+            {typeof item.badge === "number" && item.badge > 0 && (
+              <span className="cd-tabs-badge">{item.badge}</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+};
 
 /* Custom Select Dropdown (Replaces ugly native <select>) */
 export interface SelectOption {

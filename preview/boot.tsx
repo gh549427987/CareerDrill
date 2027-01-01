@@ -55,7 +55,15 @@ const PREVIEW_DEFAULT_SETTINGS: Partial<CareerDrillSettings> = {
   autoWriteDailyLog: true
 };
 
-export type RedesignEdition = "classic" | "precision" | "atelier" | "apple";
+export type RedesignEdition =
+  | "classic"
+  | "precision"
+  | "atelier"
+  | "atelier-zen"
+  | "atelier-gallery"
+  | "apple";
+
+export type PreviewPalette = "linen" | "matcha" | "twilight" | "rose" | "ink";
 
 const REDESIGN_EDITIONS: ReadonlyArray<{
   id: RedesignEdition;
@@ -64,31 +72,74 @@ const REDESIGN_EDITIONS: ReadonlyArray<{
 }> = [
   { id: "classic", label: "原版 v4.6", title: "当前线上 Obsidian v4.6.0 样式" },
   {
-    id: "precision",
-    label: "Precision",
-    title: "方案一（ui-ux-pro-max）：左侧命令栏 · 石墨灰与靛青"
-  },
-  {
     id: "atelier",
     label: "Atelier",
-    title: "方案二（ui-ux-pro-max）：暖亚麻纸本 · 衬线阅读风"
+    title: "Atelier 基础版（暖亚麻纸本 · 已修边距/抖动/左竖线）"
+  },
+  {
+    id: "atelier-zen",
+    label: "禅意书房",
+    title: "候选 A（Atelier Zen）：无边框静谧纸本 · 默认专注作答模式"
+  },
+  {
+    id: "atelier-gallery",
+    label: "现代画廊",
+    title: "候选 B（Atelier Gallery）：建筑线框 + 分区底色 · 默认专注作答模式"
   },
   {
     id: "apple",
     label: "Apple HIG",
-    title: "方案三（/apple-design）：macOS 双层 Liquid Glass"
+    title: "Apple macOS 双层 Liquid Glass"
   }
 ];
 
+const PREVIEW_PALETTES: ReadonlyArray<{
+  id: PreviewPalette;
+  label: string;
+  swatch: string;
+}> = [
+  { id: "linen", label: "暖亚麻 · 朱砂陶", swatch: "#b5462a" },
+  { id: "matcha", label: "青瓷抹茶 · 深松绿", swatch: "#1f6b52" },
+  { id: "twilight", label: "暮光蓝纸 · 普鲁士蓝", swatch: "#2553a8" },
+  { id: "rose", label: "烟粉陶釉 · 梅子红", swatch: "#9d3454" },
+  { id: "ink", label: "玄墨宣纸 · 纯墨", swatch: "#18181b" }
+];
+
 function normalizeRedesign(raw: string | null | undefined): RedesignEdition {
-  if (raw === "precision" || raw === "atelier" || raw === "apple") return raw;
+  if (
+    raw === "precision" ||
+    raw === "atelier" ||
+    raw === "atelier-zen" ||
+    raw === "atelier-gallery" ||
+    raw === "apple"
+  ) {
+    return raw;
+  }
   return "classic";
+}
+
+function normalizePalette(raw: string | null | undefined): PreviewPalette {
+  if (
+    raw === "matcha" ||
+    raw === "twilight" ||
+    raw === "rose" ||
+    raw === "ink"
+  ) {
+    return raw;
+  }
+  return "linen";
 }
 
 function readInitialRedesign(): RedesignEdition {
   if (typeof window === "undefined") return "classic";
   const params = new URLSearchParams(window.location.search);
   return normalizeRedesign(params.get("design"));
+}
+
+function readInitialPalette(): PreviewPalette {
+  if (typeof window === "undefined") return "linen";
+  const params = new URLSearchParams(window.location.search);
+  return normalizePalette(params.get("palette"));
 }
 
 function applyRedesignAttr(edition: RedesignEdition): void {
@@ -99,6 +150,20 @@ function applyRedesignAttr(edition: RedesignEdition): void {
     const url = new URL(window.location.href);
     if (safe === "classic") url.searchParams.delete("design");
     else url.searchParams.set("design", safe);
+    window.history.replaceState({}, "", url.toString());
+  } catch {
+    // ignore history errors in restricted sandboxes
+  }
+}
+
+function applyPaletteAttr(palette: PreviewPalette): void {
+  const safe = normalizePalette(palette);
+  document.documentElement.setAttribute("data-palette", safe);
+  document.body.setAttribute("data-palette", safe);
+  try {
+    const url = new URL(window.location.href);
+    if (safe === "linen") url.searchParams.delete("palette");
+    else url.searchParams.set("palette", safe);
     window.history.replaceState({}, "", url.toString());
   } catch {
     // ignore history errors in restricted sandboxes
@@ -271,12 +336,20 @@ const PreviewShell: React.FC = () => {
   const [redesign, setRedesignState] = useState<RedesignEdition>(() =>
     readInitialRedesign()
   );
+  const [palette, setPaletteState] = useState<PreviewPalette>(() =>
+    readInitialPalette()
+  );
   const redesignRef = React.useRef<RedesignEdition>(redesign);
   const setRedesign = (edition: RedesignEdition) => {
     const safe = normalizeRedesign(edition);
     redesignRef.current = safe;
     setRedesignState(safe);
     applyRedesignAttr(safe);
+  };
+  const setPalette = (next: PreviewPalette) => {
+    const safe = normalizePalette(next);
+    setPaletteState(safe);
+    applyPaletteAttr(safe);
   };
   const viewModeRef = React.useRef<"workspace" | "sidebar">("workspace");
   const setViewMode = (mode: "workspace" | "sidebar") => {
@@ -567,6 +640,7 @@ const PreviewShell: React.FC = () => {
       className="preview-shell"
       data-preview-mode={mockMode}
       data-redesign={redesign}
+      data-palette={palette}
     >
       <header className="preview-topbar" role="banner" aria-label="预览沙盒控制条">
         <div className="preview-topbar-left">
@@ -593,6 +667,28 @@ const PreviewShell: React.FC = () => {
                 >
                   <span>{ed.label}</span>
                 </button>
+              );
+            })}
+          </div>
+          <div
+            className="preview-palette-group"
+            role="group"
+            aria-label="Atelier 主题配色切换"
+          >
+            {PREVIEW_PALETTES.map((p) => {
+              const active = palette === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  data-palette-opt={p.id}
+                  aria-label={`配色：${p.label}`}
+                  aria-pressed={active}
+                  title={`配色：${p.label}`}
+                  className={`preview-palette-dot ${active ? "is-active" : ""}`}
+                  style={{ backgroundColor: p.swatch }}
+                  onClick={() => setPalette(p.id)}
+                />
               );
             })}
           </div>
@@ -719,6 +815,7 @@ if (
   applyBodyTheme(false);
 }
 applyRedesignAttr(readInitialRedesign());
+applyPaletteAttr(readInitialPalette());
 
 const mountEl = document.getElementById("preview-root");
 if (mountEl) {

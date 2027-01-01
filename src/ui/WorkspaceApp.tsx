@@ -89,6 +89,10 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   );
 
   const [tab, setTab] = useState<WorkspaceTab>("studio");
+  const [focusMode, setFocusMode] = useState<boolean>(() => {
+    const r = typeof document !== "undefined" ? document.documentElement.getAttribute("data-redesign") : null;
+    return r === "atelier-zen" || r === "atelier-gallery";
+  });
   const [coachOrbOpen, setCoachOrbOpen] = useState(false);
   const [shortcutDialogOpen, setShortcutDialogOpen] = useState(false);
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
@@ -106,6 +110,17 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const [jdPanelOpen, setJdPanelOpen] = useState(false);
   const [jdText, setJdText] = useState("");
   const [jdActivePresetId, setJdActivePresetId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const sync = () => {
+      const r = document.documentElement.getAttribute("data-redesign");
+      setFocusMode(r === "atelier-zen" || r === "atelier-gallery");
+    };
+    const obs = new MutationObserver(sync);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-redesign"] });
+    return () => obs.disconnect();
+  }, []);
 
   // Consume cross-view tab navigation requests from SidebarApp (idempotent, no extra notify)
   useEffect(() => {
@@ -435,57 +450,28 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const triggerActiveSubmit = useCallback((): boolean => {
     const now = Date.now();
     if (now - lastCtrlEnterAtRef.current < 150) return false;
-
     if (tab === "studio" && q && slot) {
-      const isPending = slot.status === "queued" || slot.status === "grading";
-      if (isPending) return false;
-      if (slot.evalRounds.length > 0 && slot.followUpDraft.trim()) {
-        lastCtrlEnterAtRef.current = now;
-        ctrl.submitSlot(q.id, true, false);
-        return true;
-      }
-      if (slot.draft.trim()) {
-        lastCtrlEnterAtRef.current = now;
-        ctrl.submitSlot(q.id, false, hasNextIdle);
-        return true;
-      }
+      if (slot.status === "queued" || slot.status === "grading") return false;
+      if (slot.evalRounds.length > 0 && slot.followUpDraft.trim()) { lastCtrlEnterAtRef.current = now; ctrl.submitSlot(q.id, true, false); return true; }
+      if (slot.draft.trim()) { lastCtrlEnterAtRef.current = now; ctrl.submitSlot(q.id, false, hasNextIdle); return true; }
       return false;
     }
-
     if (tab === "mock" && ctrl.mockSession) {
-      const session = ctrl.mockSession;
-      const mockSlot = session.slots[session.activeSlotIndex];
-      if (!mockSlot) return false;
-      const isPending =
-        mockSlot.status === "queued" || mockSlot.status === "grading";
-      if (isPending) return false;
-      if (mockSlot.evalRounds.length > 0 && mockSlot.followUpDraft.trim()) {
-        lastCtrlEnterAtRef.current = now;
-        ctrl.submitMockSlot(mockSlot.question.id, true, false);
-        return true;
-      }
-      if (mockSlot.draft.trim()) {
-        const nextIdleIdx = session.slots.findIndex(
-          (s, idx) =>
-            idx !== session.activeSlotIndex &&
-            s.status === "idle" &&
-            s.evalRounds.length === 0
-        );
-        lastCtrlEnterAtRef.current = now;
-        ctrl.submitMockSlot(mockSlot.question.id, false, nextIdleIdx !== -1);
-        return true;
+      const s = ctrl.mockSession;
+      const ms = s.slots[s.activeSlotIndex];
+      if (!ms || ms.status === "queued" || ms.status === "grading") return false;
+      if (ms.evalRounds.length > 0 && ms.followUpDraft.trim()) { lastCtrlEnterAtRef.current = now; ctrl.submitMockSlot(ms.question.id, true, false); return true; }
+      if (ms.draft.trim()) {
+        const nextIdx = s.slots.findIndex((it, i) => i !== s.activeSlotIndex && it.status === "idle" && it.evalRounds.length === 0);
+        lastCtrlEnterAtRef.current = now; ctrl.submitMockSlot(ms.question.id, false, nextIdx !== -1); return true;
       }
       return false;
     }
-
     if (tab === "english" && appRef.current) {
       lastCtrlEnterAtRef.current = now;
-      appRef.current.dispatchEvent(
-        new CustomEvent("career-drill:submit-english-l2", { bubbles: true })
-      );
+      appRef.current.dispatchEvent(new CustomEvent("career-drill:submit-english-l2", { bubbles: true }));
       return true;
     }
-
     return false;
   }, [ctrl, tab, q, slot, hasNextIdle]);
 
@@ -802,6 +788,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
               tab === "studio" && mocItems.length > 0 ? "cd-main--with-moc" : ""
             }`}
           >
+            <div key={tab} className="cd-tab-stage">
             {tab === "studio" && (
               <StudioTab
                 ctrl={ctrl}
@@ -829,6 +816,8 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                 onOpenDiff={openDiffForQuestion}
                 onOpenCheatSheet={() => setCheatSheetOpen(true)}
                 cheatSheetBtnRef={cheatSheetBtnRef}
+                focusMode={focusMode}
+                onToggleFocusMode={() => setFocusMode((v) => !v)}
               />
             )}
 
@@ -892,6 +881,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                 allSoftRules={allSoftRules}
               />
             )}
+            </div>
           </main>
         </div>
 

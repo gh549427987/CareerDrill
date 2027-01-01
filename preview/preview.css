@@ -219,6 +219,47 @@ body.theme-dark .preview-mode-btn.is-active[data-redesign-opt="atelier"] {
   color: #f2a089;
 }
 
+.preview-mode-btn.is-active[data-redesign-opt="atelier-zen"],
+.preview-mode-btn.is-active[data-redesign-opt="atelier-gallery"] {
+  background: rgba(181, 70, 42, 0.14);
+  color: #96341c;
+}
+
+body.theme-dark .preview-mode-btn.is-active[data-redesign-opt="atelier-zen"],
+body.theme-dark .preview-mode-btn.is-active[data-redesign-opt="atelier-gallery"] {
+  background: rgba(212, 93, 63, 0.24);
+  color: #f2a089;
+}
+
+.preview-palette-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--pv-surface);
+  border: 1px solid var(--pv-bar-border);
+}
+
+.preview-palette-dot {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 150ms var(--jhua-ease-out), box-shadow 150ms ease;
+}
+
+.preview-palette-dot:hover {
+  transform: scale(1.14);
+}
+
+.preview-palette-dot.is-active {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2px var(--pv-surface), 0 0 0 3.5px var(--pv-fg);
+}
+
 .preview-mode-btn.is-active[data-redesign-opt="apple"] {
   background: rgba(0, 113, 236, 0.14);
   color: #0062ce;

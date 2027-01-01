@@ -18,8 +18,12 @@ import {
   Send,
   Sparkles,
   Trash2,
-  Undo2
+  Undo2,
+  Volume2,
+  VolumeX
 } from "lucide-react";
+import { speakEnglishText, stopEnglishSpeech } from "../tts";
+import { buildAskAiPrompt } from "./aiCoachHelpers";
 import { MAX_ROUNDS_PER_SLOT } from "../engine";
 import {
   L2_DURATION_TARGETS,
@@ -134,6 +138,33 @@ export const EnglishL2Tab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
     text: string;
     canUndo: boolean;
   } | null>(null);
+  const [ttsRate, setTtsRate] = useState<0.8 | 0.95 | 1.1>(0.95);
+  const [speakingKey, setSpeakingKey] = useState<string | null>(null);
+  const [ttsNotice, setTtsNotice] = useState<string | null>(null);
+
+  useEffect(() => () => stopEnglishSpeech(), []);
+
+  const handleToggleSpeak = (key: string, text: string) => {
+    if (speakingKey === key) {
+      stopEnglishSpeech();
+      setSpeakingKey(null);
+      setTtsNotice(null);
+      return;
+    }
+    setTtsNotice(null);
+    const ok = speakEnglishText(text, {
+      rate: ttsRate,
+      onStart: () => setSpeakingKey(key),
+      onEnd: () => setSpeakingKey((cur) => (cur === key ? null : cur)),
+      onError: (msg) => {
+        setSpeakingKey(null);
+        setTtsNotice(msg);
+      }
+    });
+    if (ok) {
+      setSpeakingKey(key);
+    }
+  };
   const [copyNote, setCopyNote] = useState<string>("");
 
   const feedbackTimerRef = useRef<number | null>(null);
@@ -192,6 +223,12 @@ export const EnglishL2Tab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   );
   const activeQuestion: DrillQuestion | null =
     activeIndex >= 0 ? filteredDeck[activeIndex] : filteredDeck[0] ?? null;
+
+  useEffect(() => {
+    stopEnglishSpeech();
+    setSpeakingKey(null);
+    setTtsNotice(null);
+  }, [activeQuestion?.id]);
 
   const activeGuide = activeQuestion
     ? ctrl.getSpokenGuide(activeQuestion.id)
@@ -652,6 +689,78 @@ export const EnglishL2Tab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                       className="cd-l2-sentences"
                       data-testid="l2-bilingual-lines"
                     >
+                      {cueData.bilingualLines.length > 0 && (
+                        <div className="cd-l2-tts-bar" data-testid="l2-tts-bar">
+                          <div className="cd-row-gap-xs cd-wrap">
+                            <Button
+                              type="button"
+                              variant={speakingKey === "full" ? "secondary" : "outline"}
+                              size="sm"
+                              className={`cd-l2-tts-btn ${
+                                speakingKey === "full" ? "is-speaking" : ""
+                              }`}
+                              data-testid="l2-tts-full-btn"
+                              onClick={() =>
+                                handleToggleSpeak(
+                                  "full",
+                                  cueData.bilingualLines.map((l) => l.en).join(" ")
+                                )
+                              }
+                            >
+                              {speakingKey === "full" ? (
+                                <VolumeX size={13} />
+                              ) : (
+                                <Volume2 size={13} />
+                              )}
+                              {speakingKey === "full" ? "停止朗读" : "朗读整段"}
+                            </Button>
+                            <div className="cd-seg-group" role="group" aria-label="朗读语速">
+                              {([0.8, 0.95, 1.1] as const).map((r) => (
+                                <button
+                                  key={r}
+                                  type="button"
+                                  aria-pressed={ttsRate === r}
+                                  className={`cd-seg-pill cd-mono cd-tabular ${
+                                    ttsRate === r ? "is-active" : ""
+                                  }`}
+                                  onClick={() => setTtsRate(r)}
+                                >
+                                  {r}x
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="cd-row-gap-xs cd-wrap">
+                            {ttsNotice && (
+                              <span className="cd-muted-xs" role="status">
+                                {ttsNotice}
+                              </span>
+                            )}
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() =>
+                                void handleCopyPhrase(
+                                  "ask-ai-en",
+                                  buildAskAiPrompt(activeQuestion, {
+                                    draft: activeDraft,
+                                    language: "en-l2"
+                                  })
+                                )
+                              }
+                            >
+                              {phraseFeedback?.id === "ask-ai-en" &&
+                              phraseFeedback.kind === "ok" ? (
+                                <Check size={12} />
+                              ) : (
+                                <Copy size={12} />
+                              )}
+                              复制问 AI
+                            </Button>
+                          </div>
+                        </div>
+                      )}
                       {cueData.bilingualLines.map((line) => (
                         <div key={line.index} className="cd-l2-sentence-row">
                           <div className="cd-l2-sentence-head">
@@ -663,6 +772,27 @@ export const EnglishL2Tab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                               <span className="cd-muted-xs cd-mono cd-tabular">
                                 {line.wordCount}w · {line.minSec}–{line.maxSec}s
                               </span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className={`cd-l2-tts-btn ${
+                                  speakingKey === `sent-${line.index}`
+                                    ? "is-speaking"
+                                    : ""
+                                }`}
+                                title="TTS 朗读本句"
+                                aria-label={`朗读第 ${line.index} 句`}
+                                onClick={() =>
+                                  handleToggleSpeak(`sent-${line.index}`, line.en)
+                                }
+                              >
+                                {speakingKey === `sent-${line.index}` ? (
+                                  <VolumeX size={12} />
+                                ) : (
+                                  <Volume2 size={12} />
+                                )}
+                              </Button>
                               <Button
                                 type="button"
                                 variant="ghost"

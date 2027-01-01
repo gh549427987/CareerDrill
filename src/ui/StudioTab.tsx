@@ -2,15 +2,22 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import {
   AlertCircle,
   BookMarked,
+  BookOpen,
+  Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Copy,
+  ExternalLink,
   Eye,
   EyeOff,
   FileText,
   Flame,
+  Focus,
   GitCompare,
   History,
+  LayoutList,
   Loader2,
   Send,
   Settings,
@@ -18,6 +25,10 @@ import {
   Sparkles,
   Trash2
 } from "lucide-react";
+import { Notice } from "obsidian";
+import { copyTextSafely } from "../dailySprint";
+import { buildAskAiPrompt } from "./aiCoachHelpers";
+import { SmoothCollapse } from "./SmoothCollapse";
 import {
   applyTwoSpaceTabIndent,
   detectQuestionArchetype,
@@ -91,6 +102,8 @@ export interface StudioTabProps {
   ) => void;
   onOpenCheatSheet?: () => void;
   cheatSheetBtnRef?: React.RefObject<HTMLButtonElement>;
+  focusMode?: boolean;
+  onToggleFocusMode?: () => void;
 }
 
 export const StudioTab: React.FC<StudioTabProps> = ({
@@ -118,13 +131,20 @@ export const StudioTab: React.FC<StudioTabProps> = ({
   onScrollToAnchor,
   onOpenDiff,
   onOpenCheatSheet,
-  cheatSheetBtnRef
+  cheatSheetBtnRef,
+  focusMode = false,
+  onToggleFocusMode
 }) => {
   const [showQRules, setShowQRules] = useState(false);
   const [showFrameworkDrawer, setShowFrameworkDrawer] = useState(false);
   const [monospaceEnabled, setMonospaceEnabled] = useState(false);
   const [tabIndentEnabled, setTabIndentEnabled] = useState(false);
   const [assistNotice, setAssistNotice] = useState("");
+  const [focusChromeOpen, setFocusChromeOpen] = useState(false);
+  const [focusScaffoldOpen, setFocusScaffoldOpen] = useState(false);
+  const [manualReveal, setManualReveal] = useState(false);
+  const [relatedDocsOpen, setRelatedDocsOpen] = useState(false);
+  const [copiedAskAi, setCopiedAskAi] = useState(false);
 
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const pendingSelectionRef = useRef<{ start: number; end: number } | null>(
@@ -137,9 +157,72 @@ export const StudioTab: React.FC<StudioTabProps> = ({
     const key = `${ctrl.activeSlotIndex}:${q?.id ?? ""}`;
     if (prevQKeyRef.current !== null && prevQKeyRef.current !== key) {
       setShowQRules(false);
+      setManualReveal(false);
+      setRelatedDocsOpen(false);
+      setCopiedAskAi(false);
     }
     prevQKeyRef.current = key;
   }, [ctrl.activeSlotIndex, q?.id]);
+
+  const showReviewPanels =
+    !focusMode || isPostSubmit || manualReveal || Boolean(slot?.nonBlindRevealed);
+
+  const relatedDocItems = React.useMemo(() => {
+    if (!q) return [];
+    const list: Array<{
+      id: string;
+      badge: string;
+      label: string;
+      sub: string;
+      onOpen: () => void;
+    }> = [];
+    if (qGuide?.sourceFile && qGuide.sourceFile !== "summary-only") {
+      list.push({
+        id: `guide-${q.id}`,
+        badge: "百题详答",
+        label: `本题专属详答 · ${q.id}`,
+        sub: qGuide.sourceFile,
+        onOpen: () => ctrl.openSpokenGuideOrNote(q, qGuide)
+      });
+    }
+    if (q.detailLink) {
+      list.push({
+        id: `detail-${q.id}`,
+        badge: "专题笔记",
+        label: q.detailLink,
+        sub: q.detailHeading ? `定位章节：${q.detailHeading}` : "题库总表对应专题 MD",
+        onOpen: () =>
+          ctrl.openDetailLink(
+            q.detailHeading ? `${q.detailLink}#${q.detailHeading}` : q.detailLink
+          )
+      });
+    }
+    for (const r of qRankedAmmo.slice(0, 3)) {
+      const card = r.card;
+      if (!card.sourceFile) continue;
+      list.push({
+        id: `ammo-${card.id}`,
+        badge: card.originKind === "personal-experiment" ? "个人预研" : "项目复盘",
+        label: card.title,
+        sub: card.sourceFile,
+        onOpen: () => ctrl.openVaultFilePath(card.sourceFile)
+      });
+    }
+    return list;
+  }, [ctrl, q, qGuide, qRankedAmmo]);
+
+  const handleCopyAskAi = useCallback(async () => {
+    if (!q) return;
+    const prompt = buildAskAiPrompt(q, { draft: slot?.draft, guide: qGuide });
+    const res = await copyTextSafely(prompt);
+    if (res.ok) {
+      setCopiedAskAi(true);
+      new Notice("已复制完整提问词，可直接粘贴去问任何 AI！");
+      window.setTimeout(() => setCopiedAskAi(false), 2200);
+    } else {
+      new Notice("复制失败，请手动选中题干复制");
+    }
+  }, [q, slot?.draft, qGuide]);
 
   // Reset Case/Code assist toggles on question switch (Tab indent ALWAYS defaults OFF)
   useEffect(() => {
@@ -198,8 +281,8 @@ export const StudioTab: React.FC<StudioTabProps> = ({
         ).toFixed(1)
       : null;
 
-  return (
-    <div className="cd-studio-stack">
+  const chromeContent = (
+    <>
       {/* 1. Toolbar */}
       <Card>
         <CardContent className="cd-toolbar-row cd-wrap">
@@ -379,6 +462,96 @@ export const StudioTab: React.FC<StudioTabProps> = ({
           </Card>
         </div>
       )}
+    </>
+  );
+
+  return (
+    <div className={`cd-studio-stack ${focusMode ? "is-focus-mode" : ""}`}>
+      {focusMode ? (
+        <>
+          <div className="cd-focus-strip" data-testid="studio-focus-strip">
+            <div className="cd-row-gap-sm cd-wrap">
+              <Badge variant="default" className="cd-mono cd-tabular">
+                {ctrl.sessionSlots.length > 0
+                  ? `${ctrl.activeSlotIndex + 1} / ${ctrl.sessionSlots.length}`
+                  : "0 / 0"}
+                {q ? ` · ${q.id}` : ""}
+              </Badge>
+              <span className="cd-muted-xs cd-mono cd-tabular">
+                已提交 {sessionAnsweredCount}/{ctrl.sessionSlots.length}
+                {sessionAvg !== null ? ` · 均分 ${sessionAvg}` : ""}
+              </span>
+              {showReviewPanels ? (
+                <Badge variant="green">复盘阶段</Badge>
+              ) : (
+                <Badge variant="secondary">专注作答</Badge>
+              )}
+            </div>
+            <div className="cd-row-gap-xs cd-wrap">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={ctrl.activeSlotIndex <= 0}
+                onClick={() => ctrl.selectSlot(ctrl.activeSlotIndex - 1)}
+              >
+                <ChevronLeft size={13} /> 上一题
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={ctrl.activeSlotIndex >= ctrl.sessionSlots.length - 1}
+                onClick={() => ctrl.selectSlot(ctrl.activeSlotIndex + 1)}
+              >
+                下一题 <ChevronRight size={13} />
+              </Button>
+              <Button
+                type="button"
+                variant={focusChromeOpen ? "secondary" : "outline"}
+                size="sm"
+                aria-expanded={focusChromeOpen}
+                onClick={() => setFocusChromeOpen((v) => !v)}
+              >
+                题卷与冲刺 <ChevronDown size={13} />
+              </Button>
+              {onToggleFocusMode && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onToggleFocusMode}
+                  title="切换专注作答 / 全景展示模式"
+                  data-testid="studio-focus-toggle"
+                >
+                  <LayoutList size={13} /> 全景
+                </Button>
+              )}
+            </div>
+          </div>
+          <SmoothCollapse id="cd-focus-chrome" open={focusChromeOpen}>
+            <div className="cd-studio-stack">{chromeContent}</div>
+          </SmoothCollapse>
+        </>
+      ) : (
+        <>
+          {onToggleFocusMode && (
+            <div className="cd-row-between cd-wrap">
+              <span className="cd-muted-xs">当前为全景工作台视图</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={onToggleFocusMode}
+                data-testid="studio-focus-toggle"
+              >
+                <Focus size={13} /> 切换专注模式
+              </Button>
+            </div>
+          )}
+          {chromeContent}
+        </>
+      )}
 
       {/* 3. Active Question Card */}
       {slot && q ? (
@@ -407,7 +580,8 @@ export const StudioTab: React.FC<StudioTabProps> = ({
               <CardDescription>{q.section}</CardDescription>
             </CardHeader>
             <CardContent className="cd-stack-md">
-              {qDiagnostic &&
+              {showReviewPanels &&
+                qDiagnostic &&
                 qDiagnostic.status !== "green" &&
                 ctrl.hasRescueAlert(q.id) && (
                   <RedRescueBanner
@@ -417,16 +591,44 @@ export const StudioTab: React.FC<StudioTabProps> = ({
                 )}
 
               <div className="cd-row-gap-sm cd-wrap">
-                {q.detailLink && (
+                {(qGuide?.sourceFile || q.detailLink) && (
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => ctrl.openDetailLink(q.detailLink)}
+                    onClick={() => ctrl.openSpokenGuideOrNote(q, qGuide)}
+                    title={
+                      qGuide?.sourceFile && qGuide.sourceFile !== "summary-only"
+                        ? `直达本题专属详答：${qGuide.sourceFile}`
+                        : `打开专题笔记：${q.detailLink}`
+                    }
                   >
                     <FileText size={14} /> 打开详答笔记
                   </Button>
                 )}
-                {q.anchor && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleCopyAskAi()}
+                  data-testid="studio-copy-ask-ai-btn"
+                  title="复制完整提问词，直接粘贴问 ChatGPT / Claude / Gemini / DeepSeek"
+                >
+                  {copiedAskAi ? <Check size={14} /> : <Copy size={14} />}
+                  {copiedAskAi ? "已复制问 AI" : "复制问 AI"}
+                </Button>
+                {relatedDocItems.length > 0 && (
+                  <Button
+                    type="button"
+                    variant={relatedDocsOpen ? "secondary" : "outline"}
+                    size="sm"
+                    aria-expanded={relatedDocsOpen}
+                    onClick={() => setRelatedDocsOpen((v) => !v)}
+                    data-testid="studio-related-docs-btn"
+                  >
+                    <BookOpen size={14} /> 关联文档 ({relatedDocItems.length})
+                  </Button>
+                )}
+                {showReviewPanels && q.anchor && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -440,7 +642,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
                     )}
                   </Button>
                 )}
-                {qMergedAttempts.length >= 2 && (
+                {showReviewPanels && qMergedAttempts.length >= 2 && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -451,7 +653,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
                     <GitCompare size={14} /> 对比历史演进
                   </Button>
                 )}
-                {qSoftRules.length > 0 && (
+                {showReviewPanels && qSoftRules.length > 0 && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -464,14 +666,36 @@ export const StudioTab: React.FC<StudioTabProps> = ({
                 )}
               </div>
 
-              <BlindHintCollapse
-                questionId={q.id}
-                guide={qGuide}
-                l2BufferLines={ctrl.plugin.spokenGuideBundle.l2BufferLines}
-                toggleSignal={hintToggleSignal}
-              />
+              <SmoothCollapse id={`cd-related-docs-${q.id}`} open={relatedDocsOpen}>
+                <div className="cd-related-docs-panel" data-testid="studio-related-docs-panel">
+                  {relatedDocItems.map((doc) => (
+                    <button
+                      key={doc.id}
+                      type="button"
+                      className="cd-related-doc-item"
+                      onClick={doc.onOpen}
+                    >
+                      <span className="cd-row-gap-xs cd-wrap">
+                        <Badge variant="outline">{doc.badge}</Badge>
+                        <span>{doc.label}</span>
+                        <span className="cd-muted-xs">{doc.sub}</span>
+                      </span>
+                      <ExternalLink size={13} className="cd-shrink-0" />
+                    </button>
+                  ))}
+                </div>
+              </SmoothCollapse>
 
-              {slot.showAnchor && q.anchor && (
+              {showReviewPanels && (
+                <BlindHintCollapse
+                  questionId={q.id}
+                  guide={qGuide}
+                  l2BufferLines={ctrl.plugin.spokenGuideBundle.l2BufferLines}
+                  toggleSignal={hintToggleSignal}
+                />
+              )}
+
+              {showReviewPanels && slot.showAnchor && q.anchor && (
                 <div className="cd-anchor-callout">
                   <div className="cd-callout-title">参考得分锚点</div>
                   <div>{q.anchor}</div>
@@ -538,12 +762,14 @@ export const StudioTab: React.FC<StudioTabProps> = ({
                   {slot.draft.trim().length} 字 · 提交即入后台队列，无需等待
                 </span>
               </div>
-              <FollowUpChainBar
-                persona={ctrl.plugin.settings.interviewerPersona}
-                onSelectPersona={(p) => void ctrl.setInterviewerPersona(p)}
-                evalRounds={slot.evalRounds}
-                isPending={isInitialPending || isFollowUpPending}
-              />
+              {!focusMode ? (
+                <FollowUpChainBar
+                  persona={ctrl.plugin.settings.interviewerPersona}
+                  onSelectPersona={(p) => void ctrl.setInterviewerPersona(p)}
+                  evalRounds={slot.evalRounds}
+                  isPending={isInitialPending || isFollowUpPending}
+                />
+              ) : null}
             </CardHeader>
             <CardContent className="cd-stack-sm">
               {isInitialPending && (
@@ -581,38 +807,96 @@ export const StudioTab: React.FC<StudioTabProps> = ({
                   </Button>
                 </div>
               )}
-              <OralScaffoldBar
-                questionId={q.id}
-                questionText={q.question}
-                draft={slot.draft}
-                onChangeDraft={(next) => ctrl.setSlotDraft(q.id, next)}
-                defaultTargetSec={ctrl.plugin.settings.defaultTargetDurationSec}
-                onPersistTargetSec={(sec) =>
-                  void ctrl.setDefaultTargetDuration(sec)
-                }
-                round={1}
-                elapsedSec={ctrl.stopwatchSec}
-              />
-              <CaseCodeAssistBar
-                questionId={q.id}
-                questionText={q.question}
-                questionTrack={q.track}
-                draft={slot.draft}
-                onChangeDraft={(next) => ctrl.setSlotDraft(q.id, next)}
-                monospaceEnabled={monospaceEnabled}
-                onToggleMonospace={(next) => setMonospaceEnabled(next)}
-                tabIndentEnabled={tabIndentEnabled}
-                onToggleTabIndent={(next) => {
-                  setTabIndentEnabled(next);
-                  setAssistNotice(
-                    next
-                      ? "已开启 Tab 2 空格缩进（按 Esc 立即退出）"
-                      : "已退出 Tab 缩进模式，Tab 已恢复焦点切换"
-                  );
-                }}
-                statusNotice={assistNotice}
-                onArchetypeChange={handleAssistArchetypeChange}
-              />
+              {focusMode ? (
+                <>
+                  <button
+                    type="button"
+                    className="cd-focus-scaffold-toggle"
+                    aria-expanded={focusScaffoldOpen}
+                    onClick={() => setFocusScaffoldOpen((v) => !v)}
+                  >
+                    <span>辅助脚手架（面试官人格 · 口述节奏 · 骨架）</span>
+                    <ChevronDown size={13} />
+                  </button>
+                  <SmoothCollapse id={`cd-focus-scaffold-${q.id}`} open={focusScaffoldOpen}>
+                    <div className="cd-stack-sm">
+                      <FollowUpChainBar
+                        persona={ctrl.plugin.settings.interviewerPersona}
+                        onSelectPersona={(p) => void ctrl.setInterviewerPersona(p)}
+                        evalRounds={slot.evalRounds}
+                        isPending={isInitialPending || isFollowUpPending}
+                      />
+                      <OralScaffoldBar
+                        questionId={q.id}
+                        questionText={q.question}
+                        draft={slot.draft}
+                        onChangeDraft={(next) => ctrl.setSlotDraft(q.id, next)}
+                        defaultTargetSec={ctrl.plugin.settings.defaultTargetDurationSec}
+                        onPersistTargetSec={(sec) =>
+                          void ctrl.setDefaultTargetDuration(sec)
+                        }
+                        round={1}
+                        elapsedSec={ctrl.stopwatchSec}
+                      />
+                      <CaseCodeAssistBar
+                        questionId={q.id}
+                        questionText={q.question}
+                        questionTrack={q.track}
+                        draft={slot.draft}
+                        onChangeDraft={(next) => ctrl.setSlotDraft(q.id, next)}
+                        monospaceEnabled={monospaceEnabled}
+                        onToggleMonospace={(next) => setMonospaceEnabled(next)}
+                        tabIndentEnabled={tabIndentEnabled}
+                        onToggleTabIndent={(next) => {
+                          setTabIndentEnabled(next);
+                          setAssistNotice(
+                            next
+                              ? "已开启 Tab 2 空格缩进（按 Esc 立即退出）"
+                              : "已退出 Tab 缩进模式，Tab 已恢复焦点切换"
+                          );
+                        }}
+                        statusNotice={assistNotice}
+                        onArchetypeChange={handleAssistArchetypeChange}
+                      />
+                    </div>
+                  </SmoothCollapse>
+                </>
+              ) : (
+                <>
+                  <OralScaffoldBar
+                    questionId={q.id}
+                    questionText={q.question}
+                    draft={slot.draft}
+                    onChangeDraft={(next) => ctrl.setSlotDraft(q.id, next)}
+                    defaultTargetSec={ctrl.plugin.settings.defaultTargetDurationSec}
+                    onPersistTargetSec={(sec) =>
+                      void ctrl.setDefaultTargetDuration(sec)
+                    }
+                    round={1}
+                    elapsedSec={ctrl.stopwatchSec}
+                  />
+                  <CaseCodeAssistBar
+                    questionId={q.id}
+                    questionText={q.question}
+                    questionTrack={q.track}
+                    draft={slot.draft}
+                    onChangeDraft={(next) => ctrl.setSlotDraft(q.id, next)}
+                    monospaceEnabled={monospaceEnabled}
+                    onToggleMonospace={(next) => setMonospaceEnabled(next)}
+                    tabIndentEnabled={tabIndentEnabled}
+                    onToggleTabIndent={(next) => {
+                      setTabIndentEnabled(next);
+                      setAssistNotice(
+                        next
+                          ? "已开启 Tab 2 空格缩进（按 Esc 立即退出）"
+                          : "已退出 Tab 缩进模式，Tab 已恢复焦点切换"
+                      );
+                    }}
+                    statusNotice={assistNotice}
+                    onArchetypeChange={handleAssistArchetypeChange}
+                  />
+                </>
+              )}
               <textarea
                 ref={composerRef}
                 className={`cd-textarea cd-textarea--lg ${
@@ -730,8 +1014,25 @@ export const StudioTab: React.FC<StudioTabProps> = ({
           </div>
         ))}
 
-      {/* 5b. Spoken Standard Guide & Project Ammo Cards */}
-      {slot && q && (
+      {/* 5b. Spoken Standard Guide & Project Ammo Cards (Focus-gated until submit/reveal) */}
+      {slot && q && !showReviewPanels && (
+        <div className="cd-focus-review-gate" data-testid="studio-focus-gate">
+          <span>专注作答中：提交后自动解锁详答解析、得分锚点、项目弹药与历史复盘。</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setManualReveal(true);
+              ctrl.markSlotNonBlindRevealed(ctrl.activeSlotIndex);
+            }}
+            data-testid="studio-focus-reveal-btn"
+          >
+            <Eye size={13} /> 不会？看提示与解析
+          </Button>
+        </div>
+      )}
+      {slot && q && showReviewPanels && (
         <>
           <PostAnswerGuidePanel
             questionId={q.id}
@@ -753,7 +1054,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
       )}
 
       {/* 6. Collapsible History Timeline (Expandable Full Review!) */}
-      {qProg && qProg.history.length > 0 && (
+      {showReviewPanels && qProg && qProg.history.length > 0 && (
         <details
           ref={historyDetailsRef}
           data-moc-id="anchor-history"
