@@ -341,15 +341,26 @@ export function buildRadarOption(
     },
     radar: {
       indicator: indicators,
-      radius: "56%",
+      radius: "52%",
       center: ["50%", "53%"],
       splitNumber: 4,
-      axisNameGap: 8,
+      axisNameGap: 7,
       axisName: {
         color: p.muted,
-        fontSize: 11,
-        overflow: "truncate",
-        width: 68
+        fontSize: 10.5,
+        lineHeight: 14,
+        formatter: (value?: string) => {
+          const s = String(value ?? "").trim();
+          if (s.length <= 7) return s;
+          if (s.includes(" / ")) {
+            const parts = s.split(" / ");
+            return parts.length >= 3
+              ? `${parts[0]} / ${parts[1]}\n${parts.slice(2).join(" / ")}`
+              : parts.join("\n");
+          }
+          const mid = Math.ceil(s.length / 2);
+          return `${s.slice(0, mid)}\n${s.slice(mid)}`;
+        }
       },
       splitLine: { lineStyle: { color: p.border } },
       splitArea: {

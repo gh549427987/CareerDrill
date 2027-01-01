@@ -849,6 +849,17 @@ html[data-redesign="atelier-glass"] body.theme-dark .cd-app .cd-btn--outline {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
+html[data-redesign="atelier-glass"] .cd-app .jhua-fab-orb,
+html[data-redesign="atelier-3d"] .cd-app .jhua-fab-orb,
+html[data-redesign="atelier-spatial"] .cd-app .jhua-fab-orb {
+  color: var(--primary);
+}
+html[data-redesign="atelier-glass"] body.theme-dark .cd-app .jhua-fab-orb,
+html[data-redesign="atelier-3d"] body.theme-dark .cd-app .jhua-fab-orb,
+html[data-redesign="atelier-spatial"] body.theme-dark .cd-app .jhua-fab-orb {
+  color: var(--foreground);
+}
+
 html[data-redesign="atelier-glass"] .cd-app .cd-focus-strip,
 html[data-redesign="atelier-glass"] .cd-app .cd-dock,
 html[data-redesign="atelier-glass"] .cd-app .cd-coach-panel,
