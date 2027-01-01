@@ -37,6 +37,7 @@ import {
   type L2MasteryFilter,
   type L2PracticeStep
 } from "../englishL2Coach";
+import { isCtrlOrMetaEnter } from "../shortcuts";
 import { getMastery } from "../sm2";
 import type { DrillController } from "../state";
 import type { DrillQuestion } from "../types";
@@ -329,6 +330,19 @@ export const EnglishL2Tab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
     ctrl.submitSlot(activeQuestion.id, false, false, "en-l2");
     setDraftNotice({ text: "已按 L2 实用英语标准送入后台评分", canUndo: false });
   };
+
+  const handleSubmitL2Ref = useRef(handleSubmitL2);
+  handleSubmitL2Ref.current = handleSubmitL2;
+
+  useEffect(() => {
+    const onSubmitL2 = () => handleSubmitL2Ref.current();
+    document.addEventListener("career-drill:submit-english-l2", onSubmitL2);
+    return () =>
+      document.removeEventListener(
+        "career-drill:submit-english-l2",
+        onSubmitL2
+      );
+  }, []);
 
   const handlePrevCard = () => {
     if (filteredDeck.length === 0) return;
@@ -1101,8 +1115,20 @@ export const EnglishL2Tab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                     if (draftNotice) setDraftNotice(null);
                   }}
                   onKeyDown={(e) => {
-                    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                    if (
+                      isCtrlOrMetaEnter({
+                        key: e.key,
+                        code: e.code,
+                        keyCode: e.keyCode,
+                        ctrlKey: e.ctrlKey,
+                        metaKey: e.metaKey,
+                        altKey: e.altKey,
+                        isComposing: e.nativeEvent.isComposing
+                      })
+                    ) {
                       e.preventDefault();
+                      e.stopPropagation();
+                      e.nativeEvent.stopImmediatePropagation();
                       handleSubmitL2();
                     }
                   }}

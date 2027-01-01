@@ -288,9 +288,21 @@ export class MockVault {
   }
 }
 
+export class Scope {
+  constructor(_parent?: Scope) {}
+  register(
+    _modifiers: string[],
+    _key: string | null,
+    _func: (...args: unknown[]) => unknown
+  ): Record<string, unknown> {
+    return {};
+  }
+}
+
 export class App {
   vault: MockVault;
   workspace: MockWorkspace;
+  scope: Scope;
   setting: {
     open: () => void;
     openTabById: (id: string) => void;
@@ -299,6 +311,7 @@ export class App {
   constructor(adapter?: FileSystemAdapter) {
     this.vault = new MockVault(adapter);
     this.workspace = new MockWorkspace();
+    this.scope = new Scope();
     this.setting = {
       open: () => new Notice("预览沙盒：设置面板由顶部工具栏模拟控制", 2400),
       openTabById: (_id: string) => {}
@@ -434,6 +447,7 @@ function decorateObsidianElement(el: HTMLElement): HTMLElement {
 
 export class ItemView {
   leaf: WorkspaceLeaf;
+  scope: Scope | null = null;
   contentEl: HTMLElement & {
     empty: () => void;
     addClass: (cls: string) => void;

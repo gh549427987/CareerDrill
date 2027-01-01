@@ -23,6 +23,7 @@ import {
   normalizePersona
 } from "../engine";
 import { analyzeSpokenFluency } from "../fluencyAnalyzer";
+import { isCtrlOrMetaEnter } from "../shortcuts";
 import type { DrillController } from "../state";
 import {
   normalizeUiThemePreset,
@@ -105,7 +106,7 @@ export function useThemeSnapshot(
     });
     const opts: MutationObserverInit = {
       attributes: true,
-      attributeFilter: ["class", "data-theme"]
+      attributeFilter: ["class", "data-theme", "data-redesign"]
     };
     obs.observe(document.body, opts);
     obs.observe(document.documentElement, opts);
@@ -129,7 +130,7 @@ export function useIsDark(): boolean {
     const obs = new MutationObserver(() => setDark(read()));
     const opts: MutationObserverInit = {
       attributes: true,
-      attributeFilter: ["class", "data-theme"]
+      attributeFilter: ["class", "data-theme", "data-redesign"]
     };
     obs.observe(document.body, opts);
     obs.observe(document.documentElement, opts);
@@ -955,8 +956,20 @@ export const EvalFeedbackCard: React.FC<{
                             : ctrl.setSlotFollowUpDraft(questionId, e.target.value)
                         }
                         onKeyDown={(e) => {
-                          if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                          if (
+                            isCtrlOrMetaEnter({
+                              key: e.key,
+                              code: e.code,
+                              keyCode: e.keyCode,
+                              ctrlKey: e.ctrlKey,
+                              metaKey: e.metaKey,
+                              altKey: e.altKey,
+                              isComposing: e.nativeEvent.isComposing
+                            })
+                          ) {
                             e.preventDefault();
+                            e.stopPropagation();
+                            e.nativeEvent.stopImmediatePropagation();
                             if (onSubmitFollowUp) onSubmitFollowUp();
                             else ctrl.submitSlot(questionId, true, false);
                           }

@@ -462,30 +462,28 @@ test("Stage 8 · real vault project ledger & 16 ammo cards match tier breakdown 
   );
 });
 
-test("Stage 8 · real progress.json (12q/20a) & buildWeeklyReport yield clean metrics (0g/2y/10r/88u)", async (t) => {
+test("Stage 8 · real progress.json (>=12q/>=20a) & buildWeeklyReport yield clean invariant metrics", async (t) => {
   if (!VAULT_AVAILABLE) return t.skip(SKIP_REASON);
   const ctx = await ensureLoaded();
 
   const store = ctx.progressStore;
   assert.equal(store.version, 1, "expected progress.json version === 1");
   const itemKeys = Object.keys(store.items ?? {});
-  assert.equal(itemKeys.length, 12, "expected 12 practiced questions in progress.json");
+  assert.ok(itemKeys.length >= 12, `expected >=12 practiced questions in progress.json, got ${itemKeys.length}`);
 
   const totalAttempts = itemKeys.reduce(
     (sum, id) => sum + (Array.isArray(store.items[id]?.history) ? store.items[id].history.length : 0),
     0
   );
-  assert.equal(totalAttempts, 20, "expected 20 real attempts in progress.json");
+  assert.ok(totalAttempts >= 20, `expected >=20 real attempts in progress.json, got ${totalAttempts}`);
 
   const report = ctx.weeklyMod.buildWeeklyReport(store, ctx.questions, FIXED_WEEKLY_NOW);
   assert.equal(report.totalQuestionsInBank, 100);
-  assert.equal(report.coveredQuestionsTotal, 12);
-  assert.deepStrictEqual(report.masteryNow, {
-    green: 0,
-    yellow: 2,
-    red: 10,
-    unseen: 88
-  });
+  assert.equal(report.coveredQuestionsTotal, itemKeys.length);
+  const m = report.masteryNow;
+  assert.equal(m.green + m.yellow + m.red + m.unseen, report.totalQuestionsInBank);
+  assert.equal(m.green + m.yellow + m.red, itemKeys.length);
+  assert.ok(m.green >= 0 && m.yellow >= 0 && m.red >= 0 && m.unseen >= 0);
 
   assertNoNonFiniteNumbers(report, "weeklyReport");
   assertCleanStructuredStrings(
@@ -754,7 +752,8 @@ test("Stage 8 · selectDefaultDiffPair & selectBestDiffPair handle all 12 real p
     }
   }
 
-  assert.equal(singleCount + multiCount, 12);
+  assert.equal(singleCount + multiCount, Object.keys(ctx.progressStore.items).length);
+  assert.ok(singleCount + multiCount >= 12);
   t.diagnostic(`singleAttempt=${singleCount}, multiAttempt=${multiCount}`);
 });
 

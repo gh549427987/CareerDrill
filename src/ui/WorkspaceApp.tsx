@@ -78,6 +78,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const stepperRef = useRef<HTMLDivElement | null>(null);
   const historyDetailsRef = useRef<HTMLDetailsElement | null>(null);
   const prevSlotKeyRef = useRef<string | null>(null);
+  const lastCtrlEnterAtRef = useRef(0);
 
   const themePreset = normalizeUiThemePreset(ctrl.plugin.settings.uiThemePreset);
   const themeSnap = useThemeSnapshot(appRef);
@@ -431,8 +432,68 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
     }, 0);
   }, [ctrl]);
 
+  const triggerActiveSubmit = useCallback((): boolean => {
+    const now = Date.now();
+    if (now - lastCtrlEnterAtRef.current < 150) return false;
+
+    if (tab === "studio" && q && slot) {
+      const isPending = slot.status === "queued" || slot.status === "grading";
+      if (isPending) return false;
+      if (slot.evalRounds.length > 0 && slot.followUpDraft.trim()) {
+        lastCtrlEnterAtRef.current = now;
+        ctrl.submitSlot(q.id, true, false);
+        return true;
+      }
+      if (slot.draft.trim()) {
+        lastCtrlEnterAtRef.current = now;
+        ctrl.submitSlot(q.id, false, hasNextIdle);
+        return true;
+      }
+      return false;
+    }
+
+    if (tab === "mock" && ctrl.mockSession) {
+      const session = ctrl.mockSession;
+      const mockSlot = session.slots[session.activeSlotIndex];
+      if (!mockSlot) return false;
+      const isPending =
+        mockSlot.status === "queued" || mockSlot.status === "grading";
+      if (isPending) return false;
+      if (mockSlot.evalRounds.length > 0 && mockSlot.followUpDraft.trim()) {
+        lastCtrlEnterAtRef.current = now;
+        ctrl.submitMockSlot(mockSlot.question.id, true, false);
+        return true;
+      }
+      if (mockSlot.draft.trim()) {
+        const nextIdleIdx = session.slots.findIndex(
+          (s, idx) =>
+            idx !== session.activeSlotIndex &&
+            s.status === "idle" &&
+            s.evalRounds.length === 0
+        );
+        lastCtrlEnterAtRef.current = now;
+        ctrl.submitMockSlot(mockSlot.question.id, false, nextIdleIdx !== -1);
+        return true;
+      }
+      return false;
+    }
+
+    if (tab === "english" && appRef.current) {
+      lastCtrlEnterAtRef.current = now;
+      appRef.current.dispatchEvent(
+        new CustomEvent("career-drill:submit-english-l2", { bubbles: true })
+      );
+      return true;
+    }
+
+    return false;
+  }, [ctrl, tab, q, slot, hasNextIdle]);
+
   // Global keyboard shortcuts (focus-safe for editable targets)
   useEffect(() => {
+    const onScopeSubmit = () => {
+      triggerActiveSubmit();
+    };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
       const targetNode = e.target as Node | null;
@@ -451,6 +512,8 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
       const action = resolveShortcutAction(
         {
           key: e.key,
+          code: e.code,
+          keyCode: e.keyCode,
           ctrlKey: e.ctrlKey,
           metaKey: e.metaKey,
           altKey: e.altKey,
@@ -523,19 +586,19 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
 
       if (action.type === "submit-active") {
         if (e.defaultPrevented) return;
-        if (tab === "studio" && q && slot) {
-          const isPending =
-            slot.status === "queued" || slot.status === "grading";
-          if (!isPending && slot.draft.trim()) {
-            e.preventDefault();
-            ctrl.submitSlot(q.id, false, hasNextIdle);
-          }
+        if (triggerActiveSubmit()) {
+          e.preventDefault();
         }
       }
     };
 
+    const appEl = appRef.current;
+    appEl?.addEventListener("career-drill:submit-active", onScopeSubmit);
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      appEl?.removeEventListener("career-drill:submit-active", onScopeSubmit);
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [
     ctrl,
     tab,
@@ -547,7 +610,8 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
     diffTarget,
     coachOrbOpen,
     toggleCoachOrb,
-    closeCoachOrb
+    closeCoachOrb,
+    triggerActiveSubmit
   ]);
 
   const handleInsertL2Phrase = useCallback(

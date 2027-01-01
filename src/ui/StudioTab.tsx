@@ -23,6 +23,7 @@ import {
   detectQuestionArchetype,
   type QuestionArchetype
 } from "../caseAndCodeScaffold";
+import { isCtrlOrMetaEnter } from "../shortcuts";
 import type { DrillController } from "../state";
 import type {
   DiagnosticRescueEntry,
@@ -642,8 +643,20 @@ export const StudioTab: React.FC<StudioTabProps> = ({
                     else pendingSelectionRef.current = null;
                     return;
                   }
-                  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                  if (
+                    isCtrlOrMetaEnter({
+                      key: e.key,
+                      code: e.code,
+                      keyCode: e.keyCode,
+                      ctrlKey: e.ctrlKey,
+                      metaKey: e.metaKey,
+                      altKey: e.altKey,
+                      isComposing: e.nativeEvent.isComposing
+                    })
+                  ) {
                     e.preventDefault();
+                    e.stopPropagation();
+                    e.nativeEvent.stopImmediatePropagation();
                     ctrl.submitSlot(q.id, false, hasNextIdle);
                   }
                 }}

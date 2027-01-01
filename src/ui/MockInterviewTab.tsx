@@ -32,6 +32,7 @@ import {
   getMockTemplatePoolSummary,
   MOCK_TEMPLATES
 } from "../mockInterview";
+import { isCtrlOrMetaEnter } from "../shortcuts";
 import { getMastery } from "../sm2";
 import type { DrillController } from "../state";
 import type { Mastery, MockInterviewReport } from "../types";
@@ -743,8 +744,20 @@ export const MockInterviewTab: React.FC<{
                 value={slot.draft}
                 onChange={(e) => ctrl.setMockSlotDraft(q.id, e.target.value)}
                 onKeyDown={(e) => {
-                  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                  if (
+                    isCtrlOrMetaEnter({
+                      key: e.key,
+                      code: e.code,
+                      keyCode: e.keyCode,
+                      ctrlKey: e.ctrlKey,
+                      metaKey: e.metaKey,
+                      altKey: e.altKey,
+                      isComposing: e.nativeEvent.isComposing
+                    })
+                  ) {
                     e.preventDefault();
+                    e.stopPropagation();
+                    e.nativeEvent.stopImmediatePropagation();
                     ctrl.submitMockSlot(q.id, false, nextIdleIdx !== -1);
                   }
                 }}

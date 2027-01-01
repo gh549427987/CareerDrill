@@ -118,6 +118,8 @@ export interface EditableLikeTarget {
 
 export interface ShortcutKeyInput {
   key: string;
+  code?: string;
+  keyCode?: number;
   ctrlKey?: boolean;
   metaKey?: boolean;
   altKey?: boolean;
@@ -192,6 +194,25 @@ export function isEditableTarget(target: unknown): boolean {
 }
 
 /**
+ * Returns true for Ctrl/Cmd + Enter (including NumpadEnter, LF "\n", and keyCode 13)
+ * while ignoring IME composition and AltGr/Alt combinations.
+ */
+export function isCtrlOrMetaEnter(event: ShortcutKeyInput): boolean {
+  if (event.isComposing) return false;
+  const ctrlOrMeta = Boolean(event.ctrlKey || event.metaKey);
+  if (!ctrlOrMeta || Boolean(event.altKey)) return false;
+  const key = String(event.key ?? "");
+  const code = String(event.code ?? "");
+  return (
+    key === "Enter" ||
+    key === "\n" ||
+    code === "Enter" ||
+    code === "NumpadEnter" ||
+    event.keyCode === 13
+  );
+}
+
+/**
  * Pure keyboard shortcut resolver with strict focus safety and Escape layering.
  */
 export function resolveShortcutAction(
@@ -226,7 +247,7 @@ export function resolveShortcutAction(
   }
 
   // 3. Ctrl/Cmd + Enter submits active composer.
-  if (ctrlOrMeta && !alt && key === "Enter") {
+  if (isCtrlOrMetaEnter(event)) {
     return { type: "submit-active" };
   }
 

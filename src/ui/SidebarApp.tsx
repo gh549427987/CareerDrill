@@ -16,6 +16,7 @@ import {
   Target,
   Zap
 } from "lucide-react";
+import { isCtrlOrMetaEnter } from "../shortcuts";
 import { getMastery } from "../sm2";
 import type { DrillController } from "../state";
 import {
@@ -212,6 +213,62 @@ export const SidebarApp: React.FC<{
     ctrl.plugin.projectAmmoBundle.cards.length,
     ctrl.version
   ]);
+
+  const lastCtrlEnterAtRef = useRef(0);
+  const triggerSidebarSubmit = () => {
+    const now = Date.now();
+    if (now - lastCtrlEnterAtRef.current < 150) return;
+    if (!q || !slot || isPending) return;
+    if (slot.evalRounds.length > 0 && slot.followUpDraft.trim()) {
+      lastCtrlEnterAtRef.current = now;
+      ctrl.submitSlot(q.id, true, false);
+      return;
+    }
+    if (slot.draft.trim()) {
+      lastCtrlEnterAtRef.current = now;
+      ctrl.submitSlot(q.id, false, true);
+    }
+  };
+  const triggerSidebarSubmitRef = useRef(triggerSidebarSubmit);
+  triggerSidebarSubmitRef.current = triggerSidebarSubmit;
+
+  useEffect(() => {
+    const onScopeSubmit = () => triggerSidebarSubmitRef.current();
+    const onWindowKeyDown = (e: KeyboardEvent) => {
+      const rootEl = rootRef.current;
+      const targetNode = e.target as Node | null;
+      if (
+        rootEl &&
+        targetNode &&
+        targetNode !== document.body &&
+        targetNode !== document.documentElement &&
+        !rootEl.contains(targetNode)
+      ) {
+        return;
+      }
+      if (
+        isCtrlOrMetaEnter({
+          key: e.key,
+          code: e.code,
+          keyCode: e.keyCode,
+          ctrlKey: e.ctrlKey,
+          metaKey: e.metaKey,
+          altKey: e.altKey,
+          isComposing: e.isComposing
+        })
+      ) {
+        e.preventDefault();
+        triggerSidebarSubmitRef.current();
+      }
+    };
+    const rootEl = rootRef.current;
+    rootEl?.addEventListener("career-drill:submit-active", onScopeSubmit);
+    window.addEventListener("keydown", onWindowKeyDown);
+    return () => {
+      rootEl?.removeEventListener("career-drill:submit-active", onScopeSubmit);
+      window.removeEventListener("keydown", onWindowKeyDown);
+    };
+  }, []);
 
   const handleOpenWorkspace = () => {
     if (onOpenWorkspace) {
@@ -416,11 +473,21 @@ export const SidebarApp: React.FC<{
             value={slot.draft}
             onChange={(e) => ctrl.setSlotDraft(q.id, e.target.value)}
             onKeyDown={(e) => {
-              if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+              if (
+                isCtrlOrMetaEnter({
+                  key: e.key,
+                  code: e.code,
+                  keyCode: e.keyCode,
+                  ctrlKey: e.ctrlKey,
+                  metaKey: e.metaKey,
+                  altKey: e.altKey,
+                  isComposing: e.nativeEvent.isComposing
+                })
+              ) {
                 e.preventDefault();
-                if (!isPending) {
-                  ctrl.submitSlot(q.id, false, true);
-                }
+                e.stopPropagation();
+                e.nativeEvent.stopImmediatePropagation();
+                triggerSidebarSubmit();
               }
             }}
           />
