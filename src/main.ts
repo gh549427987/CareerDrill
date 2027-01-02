@@ -38,6 +38,8 @@ import {
   type DrillQuestion,
   type FactInboxStore,
   type MockReportStore,
+  normalizeUiColorPalette,
+  normalizeUiSurfaceEdition,
   normalizeUiThemePreset,
   type ProgressStore,
   type ProjectAmmoBundle,
@@ -288,6 +290,12 @@ export default class CareerDrillPlugin extends Plugin {
     );
     this.settings.uiThemePreset = normalizeUiThemePreset(
       this.settings.uiThemePreset
+    );
+    this.settings.uiSurfaceEdition = normalizeUiSurfaceEdition(
+      this.settings.uiSurfaceEdition
+    );
+    this.settings.uiColorPalette = normalizeUiColorPalette(
+      this.settings.uiColorPalette
     );
   }
 

@@ -11,6 +11,10 @@ import type CareerDrillPlugin from "./main";
 import { PACING_TARGETS, normalizeTargetDuration } from "./oralScaffold";
 import {
   DEFAULT_SETTINGS,
+  UI_COLOR_PALETTES,
+  UI_SURFACE_EDITIONS,
+  normalizeUiColorPalette,
+  normalizeUiSurfaceEdition,
   normalizeUiThemePreset,
   type AgyEffort,
   type ApiFormat,
@@ -310,10 +314,63 @@ export class CareerDrillSettingTab extends PluginSettingTab {
       });
     }
 
-    const themeSetting = new Setting(containerEl)
-      .setName("界面主题预设")
+    const surfaceSetting = new Setting(containerEl)
+      .setName("界面外观风格")
       .setDesc(
-        "与工作台顶栏切换器同步（均完整支持 Light / Dark 双模）：瓷白默认、暖纸适合长口语阅读、晴空适合仪表盘与模拟面试。"
+        "默认启用「3D 软浮雕」。4 套 Atelier 风格均自带悬浮胶囊顶栏、完整浅/深色支持，可与顶栏外观切换器实时同步。"
+      );
+    const surfaceGroup = surfaceSetting.controlEl.createDiv({
+      cls: "cd-setting-pill-group"
+    });
+    surfaceGroup.setAttribute("role", "radiogroup");
+    surfaceGroup.setAttribute("aria-label", "界面外观风格");
+    const activeSurface = normalizeUiSurfaceEdition(
+      this.plugin.settings.uiSurfaceEdition
+    );
+    for (const opt of UI_SURFACE_EDITIONS) {
+      const btn = surfaceGroup.createEl("button", {
+        text: opt.label,
+        cls: `cd-setting-pill ${activeSurface === opt.id ? "is-active" : ""}`
+      });
+      btn.type = "button";
+      btn.title = opt.desc;
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", activeSurface === opt.id ? "true" : "false");
+      btn.addEventListener("click", async () => {
+        await this.plugin.controller.setSurfaceEdition(opt.id);
+        this.display();
+      });
+    }
+
+    const paletteSetting = new Setting(containerEl)
+      .setName("Atelier 主题配色")
+      .setDesc("作用于全部 4 套 Atelier 外观，并自动同步 ECharts 图表色板。");
+    const paletteGroup = paletteSetting.controlEl.createDiv({
+      cls: "cd-setting-pill-group"
+    });
+    paletteGroup.setAttribute("role", "radiogroup");
+    paletteGroup.setAttribute("aria-label", "Atelier 主题配色");
+    const activePalette = normalizeUiColorPalette(
+      this.plugin.settings.uiColorPalette
+    );
+    for (const opt of UI_COLOR_PALETTES) {
+      const btn = paletteGroup.createEl("button", {
+        text: opt.label,
+        cls: `cd-setting-pill ${activePalette === opt.id ? "is-active" : ""}`
+      });
+      btn.type = "button";
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", activePalette === opt.id ? "true" : "false");
+      btn.addEventListener("click", async () => {
+        await this.plugin.controller.setColorPalette(opt.id);
+        this.display();
+      });
+    }
+
+    const themeSetting = new Setting(containerEl)
+      .setName("经典主题预设（原版模式生效）")
+      .setDesc(
+        "仅在外观切换为「原版经典」时生效：瓷白默认、暖纸适合长口语阅读、晴空适合仪表盘与模拟面试。"
       );
     const themeGroup = themeSetting.controlEl.createDiv({
       cls: "cd-setting-pill-group"

@@ -20,6 +20,8 @@ import { isCtrlOrMetaEnter } from "../shortcuts";
 import { getMastery } from "../sm2";
 import type { DrillController } from "../state";
 import {
+  normalizeUiColorPalette,
+  normalizeUiSurfaceEdition,
   normalizeUiThemePreset,
   type Mastery,
   type SpokenGuideEntry
@@ -187,6 +189,12 @@ export const SidebarApp: React.FC<{
   const themePreset = ctrl.plugin.settings.uiThemePreset
     ? normalizeUiThemePreset(ctrl.plugin.settings.uiThemePreset)
     : themeSnap.preset;
+  const surfaceEdition = normalizeUiSurfaceEdition(
+    ctrl.plugin.settings.uiSurfaceEdition
+  );
+  const colorPalette = normalizeUiColorPalette(
+    ctrl.plugin.settings.uiColorPalette
+  );
 
   const slot = ctrl.currentSlot;
   const q = slot?.question ?? null;
@@ -288,6 +296,8 @@ export const SidebarApp: React.FC<{
       ref={rootRef}
       className="cd-app cd-sidebar"
       data-theme={themePreset}
+      data-redesign={surfaceEdition}
+      data-palette={colorPalette}
       data-testid="sidebar-app"
     >
       <div className="cd-sb-header">

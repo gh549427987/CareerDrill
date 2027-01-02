@@ -11,6 +11,19 @@ export type InterviewerPersona =
 export type PacingTargetSec = 60 | 90 | 120;
 export type DrillLanguageMode = "zh" | "en-l2";
 export type UiThemePreset = "porcelain" | "sage" | "azure";
+export type UiSurfaceEdition =
+  | "atelier-3d"
+  | "atelier-glass"
+  | "atelier-spatial"
+  | "atelier-zen"
+  | "classic";
+export type UiColorPalette =
+  | "linen"
+  | "matcha"
+  | "twilight"
+  | "aurora"
+  | "rose"
+  | "ink";
 export type WorkspaceTab =
   | "studio"
   | "english"
@@ -48,6 +61,81 @@ export function normalizeUiThemePreset(raw: unknown): UiThemePreset {
     return raw;
   }
   return "porcelain";
+}
+
+export const UI_SURFACE_EDITIONS: ReadonlyArray<{
+  id: UiSurfaceEdition;
+  label: string;
+  desc: string;
+}> = [
+  {
+    id: "atelier-3d",
+    label: "3D 软浮雕",
+    desc: "立体双层阴影 · 可按压 3D 按钮（默认）"
+  },
+  {
+    id: "atelier-glass",
+    label: "毛玻璃流光",
+    desc: "氛围极光画布 · 通透毛玻璃面板"
+  },
+  {
+    id: "atelier-spatial",
+    label: "空间景深",
+    desc: "点阵舞台 · 悬浮空间玻璃窗"
+  },
+  {
+    id: "atelier-zen",
+    label: "Atelier 基准",
+    desc: "静谧纸本 · 极简阅读"
+  },
+  {
+    id: "classic",
+    label: "原版经典",
+    desc: "Classic v4.6（瓷白 / 暖纸 / 晴空）"
+  }
+];
+
+export const UI_COLOR_PALETTES: ReadonlyArray<{
+  id: UiColorPalette;
+  label: string;
+  swatch: string;
+}> = [
+  { id: "linen", label: "暖亚麻", swatch: "#b5462a" },
+  { id: "matcha", label: "青瓷抹茶", swatch: "#1f6b52" },
+  { id: "twilight", label: "暮光靛蓝", swatch: "#2553a8" },
+  { id: "aurora", label: "极光紫青", swatch: "#6d28d9" },
+  { id: "rose", label: "烟粉陶釉", swatch: "#9d3454" },
+  { id: "ink", label: "玄墨黑金", swatch: "#18181b" }
+];
+
+export function normalizeUiSurfaceEdition(raw: unknown): UiSurfaceEdition {
+  if (
+    raw === "atelier-3d" ||
+    raw === "atelier-glass" ||
+    raw === "atelier-spatial" ||
+    raw === "atelier-zen" ||
+    raw === "classic"
+  ) {
+    return raw;
+  }
+  if (raw === "atelier" || raw === "atelier-gallery") {
+    return "atelier-zen";
+  }
+  return "atelier-3d";
+}
+
+export function normalizeUiColorPalette(raw: unknown): UiColorPalette {
+  if (
+    raw === "linen" ||
+    raw === "matcha" ||
+    raw === "twilight" ||
+    raw === "aurora" ||
+    raw === "rose" ||
+    raw === "ink"
+  ) {
+    return raw;
+  }
+  return "linen";
 }
 
 export interface FollowUpHistoryDigestItem {
@@ -471,6 +559,8 @@ export interface CareerDrillSettings {
   defaultTargetDurationSec: PacingTargetSec;
   defaultLanguageMode?: DrillLanguageMode;
   uiThemePreset?: UiThemePreset;
+  uiSurfaceEdition?: UiSurfaceEdition;
+  uiColorPalette?: UiColorPalette;
 }
 
 export const DEFAULT_SETTINGS: CareerDrillSettings = {
@@ -500,5 +590,7 @@ export const DEFAULT_SETTINGS: CareerDrillSettings = {
   interviewerPersona: "friendly-lead",
   defaultTargetDurationSec: 60,
   defaultLanguageMode: "zh",
-  uiThemePreset: "porcelain"
+  uiThemePreset: "porcelain",
+  uiSurfaceEdition: "atelier-3d",
+  uiColorPalette: "linen"
 };

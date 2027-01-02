@@ -41,6 +41,8 @@ import {
 } from "./store";
 import {
   isWorkspaceTab,
+  normalizeUiColorPalette,
+  normalizeUiSurfaceEdition,
   normalizeUiThemePreset,
   type DiagnosticRescueEntry,
   type DrillLanguageMode,
@@ -63,6 +65,8 @@ import {
   type SoftPointRule,
   type SoftPointScope,
   type SpokenGuideEntry,
+  type UiColorPalette,
+  type UiSurfaceEdition,
   type UiThemePreset,
   type WorkspaceTab
 } from "./types";
@@ -557,6 +561,22 @@ export class DrillController {
     const safe = normalizeUiThemePreset(preset);
     if (this.plugin.settings.uiThemePreset === safe) return;
     this.plugin.settings.uiThemePreset = safe;
+    await this.plugin.saveSettings();
+    this.notify();
+  }
+
+  async setSurfaceEdition(edition: UiSurfaceEdition): Promise<void> {
+    const safe = normalizeUiSurfaceEdition(edition);
+    if (this.plugin.settings.uiSurfaceEdition === safe) return;
+    this.plugin.settings.uiSurfaceEdition = safe;
+    await this.plugin.saveSettings();
+    this.notify();
+  }
+
+  async setColorPalette(palette: UiColorPalette): Promise<void> {
+    const safe = normalizeUiColorPalette(palette);
+    if (this.plugin.settings.uiColorPalette === safe) return;
+    this.plugin.settings.uiColorPalette = safe;
     await this.plugin.saveSettings();
     this.notify();
   }

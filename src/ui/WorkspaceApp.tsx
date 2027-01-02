@@ -21,6 +21,8 @@ import { formatLocalDate, getMastery } from "../sm2";
 import type { DrillController } from "../state";
 import {
   isWorkspaceTab,
+  normalizeUiColorPalette,
+  normalizeUiSurfaceEdition,
   normalizeUiThemePreset,
   type DrillAttempt,
   type Mastery,
@@ -28,6 +30,7 @@ import {
   type WorkspaceTab
 } from "../types";
 import { AiCoachOrb } from "./AiCoachOrb";
+import { AtelierThemePicker } from "./AtelierThemePicker";
 import { appendL2PhraseSafe } from "./aiCoachHelpers";
 import { AnalyticsTab } from "./AnalyticsTab";
 import { AnswerDiffPanel } from "./AnswerDiffPanel";
@@ -81,6 +84,8 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const lastCtrlEnterAtRef = useRef(0);
 
   const themePreset = normalizeUiThemePreset(ctrl.plugin.settings.uiThemePreset);
+  const surfaceEdition = normalizeUiSurfaceEdition(ctrl.plugin.settings.uiSurfaceEdition);
+  const colorPalette = normalizeUiColorPalette(ctrl.plugin.settings.uiColorPalette);
   const themeSnap = useThemeSnapshot(appRef);
   const isDark = themeSnap.isDark;
   const chartTokens = useMemo(
@@ -89,10 +94,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   );
 
   const [tab, setTab] = useState<WorkspaceTab>("studio");
-  const [focusMode, setFocusMode] = useState<boolean>(() => {
-    const r = typeof document !== "undefined" ? document.documentElement.getAttribute("data-redesign") : null;
-    return Boolean(r?.startsWith("atelier"));
-  });
+  const [focusMode, setFocusMode] = useState<boolean>(() => surfaceEdition.startsWith("atelier"));
   const [coachOrbOpen, setCoachOrbOpen] = useState(false);
   const [shortcutDialogOpen, setShortcutDialogOpen] = useState(false);
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
@@ -112,15 +114,8 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const [jdActivePresetId, setJdActivePresetId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (typeof document === "undefined") return;
-    const sync = () => {
-      const r = document.documentElement.getAttribute("data-redesign");
-      setFocusMode(Boolean(r?.startsWith("atelier")));
-    };
-    const obs = new MutationObserver(sync);
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-redesign"] });
-    return () => obs.disconnect();
-  }, []);
+    setFocusMode(surfaceEdition.startsWith("atelier"));
+  }, [surfaceEdition]);
 
   // Consume cross-view tab navigation requests from SidebarApp (idempotent, no extra notify)
   useEffect(() => {
@@ -671,6 +666,8 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
       ref={appRef}
       className="cd-app cd-workspace-shell"
       data-theme={themePreset}
+      data-redesign={surfaceEdition}
+      data-palette={colorPalette}
     >
       {/* Top SaaS Navbar */}
       <header className="cd-navbar">
@@ -738,6 +735,11 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
               );
             })}
           </div>
+          <AtelierThemePicker
+            ctrl={ctrl}
+            surfaceEdition={surfaceEdition}
+            colorPalette={colorPalette}
+          />
           <Button
             variant="outline"
             size="sm"

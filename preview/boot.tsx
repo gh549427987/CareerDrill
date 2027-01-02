@@ -52,7 +52,9 @@ const PREVIEW_DEFAULT_SETTINGS: Partial<CareerDrillSettings> = {
   apiModel: "preview-mock-grader",
   apiTemperature: 0.2,
   autoSyncDashboard: true,
-  autoWriteDailyLog: true
+  autoWriteDailyLog: true,
+  uiSurfaceEdition: "classic",
+  uiColorPalette: "linen"
 };
 
 export type RedesignEdition =
@@ -357,12 +359,14 @@ const PreviewShell: React.FC = () => {
     redesignRef.current = safe;
     setRedesignState(safe);
     applyRedesignAttr(safe);
+    void plugin.controller.setSurfaceEdition(safe);
   };
   const setPalette = (next: PreviewPalette) => {
     const safe = normalizePalette(next);
     paletteRef.current = safe;
     setPaletteState(safe);
     applyPaletteAttr(safe);
+    void plugin.controller.setColorPalette(safe);
   };
   const viewModeRef = React.useRef<"workspace" | "sidebar">("workspace");
   const setViewMode = (mode: "workspace" | "sidebar") => {
@@ -386,10 +390,32 @@ const PreviewShell: React.FC = () => {
       applyThemePresetAttr(
         normalizeUiThemePreset(plugin.settings.uiThemePreset)
       );
+      const nextRedesign = normalizeRedesign(plugin.settings.uiSurfaceEdition);
+      if (redesignRef.current !== nextRedesign) {
+        redesignRef.current = nextRedesign;
+        setRedesignState(nextRedesign);
+        applyRedesignAttr(nextRedesign);
+      }
+      const nextPalette = normalizePalette(plugin.settings.uiColorPalette);
+      if (paletteRef.current !== nextPalette) {
+        paletteRef.current = nextPalette;
+        setPaletteState(nextPalette);
+        applyPaletteAttr(nextPalette);
+      }
     });
 
     initPlugin()
       .then(() => {
+        const initEd = readInitialRedesign();
+        const initPal = readInitialPalette();
+        plugin.settings.uiSurfaceEdition = initEd;
+        plugin.settings.uiColorPalette = initPal;
+        redesignRef.current = initEd;
+        paletteRef.current = initPal;
+        setRedesignState(initEd);
+        setPaletteState(initPal);
+        applyRedesignAttr(initEd);
+        applyPaletteAttr(initPal);
         applyThemePresetAttr(
           normalizeUiThemePreset(plugin.settings.uiThemePreset)
         );

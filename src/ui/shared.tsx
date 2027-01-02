@@ -71,8 +71,15 @@ function readThemeSnapshot(hostEl?: Element | null): ThemeSnapshot {
       document.documentElement.getAttribute("data-theme") ??
       document.body.getAttribute("data-theme")
   );
-  const paletteAttr = document.documentElement.getAttribute("data-palette") ?? "";
-  let tokenSignature = `${preset}:${paletteAttr}:${isDark ? "dark" : "light"}`;
+  const redesignAttr =
+    host?.getAttribute("data-redesign") ??
+    document.documentElement.getAttribute("data-redesign") ??
+    "";
+  const paletteAttr =
+    host?.getAttribute("data-palette") ??
+    document.documentElement.getAttribute("data-palette") ??
+    "";
+  let tokenSignature = `${preset}:${redesignAttr}:${paletteAttr}:${isDark ? "dark" : "light"}`;
   if (typeof getComputedStyle === "function" && host) {
     const cs = getComputedStyle(host);
     tokenSignature += `|${cs.getPropertyValue("--background").trim()}|${cs

@@ -32,6 +32,35 @@ async function loadTs(entry) {
 
 const tts = await loadTs("src/tts.ts");
 const aiHelpers = await loadTs("src/ui/aiCoachHelpers.ts");
+const typesMod = await loadTs("src/types.ts");
+
+describe("Production Atelier themes · types normalization", () => {
+  it("defaults to atelier-3d surface and linen palette", () => {
+    assert.equal(typesMod.DEFAULT_SETTINGS.uiSurfaceEdition, "atelier-3d");
+    assert.equal(typesMod.DEFAULT_SETTINGS.uiColorPalette, "linen");
+    assert.equal(typesMod.DEFAULT_SETTINGS.uiThemePreset, "porcelain");
+  });
+
+  it("normalizes surface editions with legacy aliases and safe fallback", () => {
+    for (const ed of ["atelier-3d", "atelier-glass", "atelier-spatial", "atelier-zen", "classic"]) {
+      assert.equal(typesMod.normalizeUiSurfaceEdition(ed), ed);
+    }
+    assert.equal(typesMod.normalizeUiSurfaceEdition("atelier"), "atelier-zen");
+    assert.equal(typesMod.normalizeUiSurfaceEdition("atelier-gallery"), "atelier-zen");
+    for (const bad of ["", null, undefined, "neon", "__proto__", 123]) {
+      assert.equal(typesMod.normalizeUiSurfaceEdition(bad), "atelier-3d");
+    }
+  });
+
+  it("normalizes all 6 color palettes safely", () => {
+    for (const pal of ["linen", "matcha", "twilight", "aurora", "rose", "ink"]) {
+      assert.equal(typesMod.normalizeUiColorPalette(pal), pal);
+    }
+    for (const bad of ["", null, undefined, "rainbow", "__proto__"]) {
+      assert.equal(typesMod.normalizeUiColorPalette(bad), "linen");
+    }
+  });
+});
 
 describe("UX upgrades · TTS helper (src/tts.ts)", () => {
   it("clamps TTS rate safely into [0.6, 1.5] with 0.95 default", () => {
