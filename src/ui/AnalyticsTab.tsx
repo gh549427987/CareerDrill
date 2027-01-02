@@ -383,62 +383,70 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       </div>
 
       <div className="cd-charts-grid">
-        <CollapsibleSectionCard
-          id="cd-chart-donut"
-          title="掌握度环形分布图"
-        >
-          <EChartBox
-            height={250}
-            option={buildDonutOption(
-              {
-                green: stats.green,
-                yellow: stats.yellow,
-                red: stats.red,
-                unseen: stats.unseen
-              },
-              isDark,
-              chartTokens
-            )}
-          />
-        </CollapsibleSectionCard>
+        <Card id="cd-chart-donut">
+          <CardHeader>
+            <CardTitle>掌握度环形分布图</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <EChartBox
+              height={250}
+              option={buildDonutOption(
+                {
+                  green: stats.green,
+                  yellow: stats.yellow,
+                  red: stats.red,
+                  unseen: stats.unseen
+                },
+                isDark,
+                chartTokens
+              )}
+            />
+          </CardContent>
+        </Card>
 
-        <CollapsibleSectionCard
-          id="cd-chart-radar"
-          title="7 大模块能力雷达图"
-        >
-          <EChartBox
-            height={250}
-            option={buildRadarOption(stats.moduleRows, isDark, chartTokens)}
-          />
-        </CollapsibleSectionCard>
+        <Card id="cd-chart-radar">
+          <CardHeader>
+            <CardTitle>7 大模块能力雷达图</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <EChartBox
+              height={250}
+              option={buildRadarOption(stats.moduleRows, isDark, chartTokens)}
+            />
+          </CardContent>
+        </Card>
 
-        <CollapsibleSectionCard
-          id="cd-chart-trend"
-          title="近 15 次得分趋势图"
-        >
-          <EChartBox
-            height={250}
-            option={buildTrendOption(
-              collectRecentTrendPoints(ctrl.plugin.progressStore, 15),
-              isDark,
-              chartTokens
-            )}
-          />
-        </CollapsibleSectionCard>
+        <Card id="cd-chart-trend">
+          <CardHeader>
+            <CardTitle>近 15 次得分趋势图</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <EChartBox
+              height={250}
+              option={buildTrendOption(
+                collectRecentTrendPoints(ctrl.plugin.progressStore, 15),
+                isDark,
+                chartTokens
+              )}
+            />
+          </CardContent>
+        </Card>
 
-        <CollapsibleSectionCard
-          id="cd-chart-stacked"
-          title="分模块掌握度堆叠条状图"
-        >
-          <EChartBox
-            height={250}
-            option={buildModuleStackedBarOption(
-              stats.moduleRows,
-              isDark,
-              chartTokens
-            )}
-          />
-        </CollapsibleSectionCard>
+        <Card id="cd-chart-stacked">
+          <CardHeader>
+            <CardTitle>分模块掌握度堆叠条状图</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <EChartBox
+              height={250}
+              option={buildModuleStackedBarOption(
+                stats.moduleRows,
+                isDark,
+                chartTokens
+              )}
+            />
+          </CardContent>
+        </Card>
       </div>
 
       <CollapsibleSectionCard

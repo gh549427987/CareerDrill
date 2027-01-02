@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from "react";
 import {
   ChevronDown,
-  ChevronUp,
   Clock,
   FileText,
   GitCompare,
@@ -305,11 +304,12 @@ export const HistoryReviewTab: React.FC<HistoryReviewTabProps> = ({
                       onClick={toggle}
                       title={isExpanded ? "收起详情" : "展开详情"}
                     >
-                      {isExpanded ? (
-                        <ChevronUp size={15} />
-                      ) : (
+                      <span
+                        className="cd-collapse-chevron--down"
+                        data-open={isExpanded ? "true" : "false"}
+                      >
                         <ChevronDown size={15} />
-                      )}
+                      </span>
                     </button>
                   </div>
                 </div>

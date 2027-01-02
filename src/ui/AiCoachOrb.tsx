@@ -129,13 +129,27 @@ export const AiCoachOrb: React.FC<AiCoachOrbProps> = ({
     : "打开 AI 教练助手 (Ctrl+K)";
 
   const showBadgeCount = unreadCount > 0 ? unreadCount : 0;
+  const [panelMounted, setPanelMounted] = useState(open);
+  const [panelVisible, setPanelVisible] = useState(open);
+
+  useEffect(() => {
+    if (open) {
+      setPanelMounted(true);
+      const raf = window.requestAnimationFrame(() => setPanelVisible(true));
+      return () => window.cancelAnimationFrame(raf);
+    }
+    setPanelVisible(false);
+    const timer = window.setTimeout(() => setPanelMounted(false), 260);
+    return () => window.clearTimeout(timer);
+  }, [open]);
 
   return (
     <>
-      {open && (
+      {panelMounted && (
         <section
           id="cd-ai-coach-panel"
-          className="cd-coach-panel jhua-popover-in"
+          className="cd-coach-panel"
+          data-open={panelVisible ? "true" : "false"}
           role="dialog"
           aria-label="AI 教练助手"
         >

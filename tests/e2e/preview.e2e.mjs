@@ -1153,7 +1153,7 @@ async function main() {
     );
     // Esc closes coach orb and restores focus to orb button
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(150);
+    await page.locator("#cd-ai-coach-panel").waitFor({ state: "detached", timeout: 1500 });
     assert.equal(await page.locator("#cd-ai-coach-panel").count(), 0);
     console.log("[e2e] Stage 4 GJ-04 (AiCoachOrb, non-spoiler hint, L2 insert, zero silent fallback) passed.");
 

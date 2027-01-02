@@ -25,6 +25,7 @@ import {
 import { analyzeSpokenFluency } from "../fluencyAnalyzer";
 import { isCtrlOrMetaEnter } from "../shortcuts";
 import type { DrillController } from "../state";
+import { SmoothCollapse } from "./SmoothCollapse";
 import {
   normalizeUiThemePreset,
   type Mastery,
@@ -555,7 +556,11 @@ export const EvalFeedbackCard: React.FC<{
         </div>
 
         {/* Inline Manual Fact Capture */}
-        {manualFactOpen && (
+        <SmoothCollapse
+          id={`cd-manual-fact-${questionId}-${evalRound.round}`}
+          open={manualFactOpen}
+          unmountWhenClosed
+        >
           <div className="cd-manual-fact-form">
             <div className="cd-callout-title">
               <Lightbulb size={14} /> 手动收入经验待审池（写入 OB 库，支持 Syncthing 同步）
@@ -620,7 +625,7 @@ export const EvalFeedbackCard: React.FC<{
               </Button>
             </div>
           </div>
-        )}
+        </SmoothCollapse>
 
         {/* If follow-up round, show what prompt was answered */}
         {evalRound.isFollowUp && (
@@ -670,7 +675,11 @@ export const EvalFeedbackCard: React.FC<{
                           <span className="cd-miss-text">• {p}</span>
                           <span className="cd-miss-action">仅了解</span>
                         </button>
-                        {isOpen && (
+                        <SmoothCollapse
+                          id={`cd-soft-editor-${questionId}-${evalRound.round}-${i}`}
+                          open={isOpen}
+                          unmountWhenClosed
+                        >
                           <div className="cd-soft-editor">
                             <input
                               className="cd-soft-input"
@@ -731,7 +740,7 @@ export const EvalFeedbackCard: React.FC<{
                               </div>
                             </div>
                           </div>
-                        )}
+                        </SmoothCollapse>
                       </div>
                     );
                   })}
@@ -840,7 +849,7 @@ export const EvalFeedbackCard: React.FC<{
                 <Clipboard size={13} /> 复制
               </Button>
             </div>
-            <div className="cd-ideal-body">
+            <div key={idealLang} className="cd-ideal-body cd-fade-swap">
               <FormattedIdealText text={activeIdeal} />
             </div>
           </div>

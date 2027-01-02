@@ -662,6 +662,12 @@ export const EnglishL2Tab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                     }
                   >
                     <span className="cd-row-gap-xs">
+                      <span
+                        className="cd-collapse-chevron"
+                        data-open={showBilingual ? "true" : "false"}
+                      >
+                        <ChevronRight size={14} />
+                      </span>
                       <BookOpenCheck size={14} />
                       <span>
                         {cueData.hasDedicatedL2
@@ -893,6 +899,12 @@ export const EnglishL2Tab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                     }
                   >
                     <span className="cd-row-gap-xs">
+                      <span
+                        className="cd-collapse-chevron"
+                        data-open={showCueCards ? "true" : "false"}
+                      >
+                        <ChevronRight size={14} />
+                      </span>
                       <Sparkles size={14} />
                       <span>Cue-Cards 关键词提示（脱稿抓手）</span>
                     </span>
@@ -1020,6 +1032,12 @@ export const EnglishL2Tab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                 onClick={() => setFramesOpen((v) => !v)}
               >
                 <span className="cd-row-gap-xs cd-wrap">
+                  <span
+                    className="cd-collapse-chevron"
+                    data-open={framesOpen ? "true" : "false"}
+                  >
+                    <ChevronRight size={15} />
+                  </span>
                   <MessageSquareQuote size={16} />
                   <span className="cd-card-title">L2 句式库与救命缓冲句</span>
                   <Badge variant="outline" className="cd-mono cd-tabular">

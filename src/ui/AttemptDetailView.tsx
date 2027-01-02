@@ -13,6 +13,7 @@ import type { DrillController } from "../state";
 import type { DrillAttempt, SoftPointScope } from "../types";
 import { Button } from "./primitives";
 import { FormattedIdealText } from "./shared";
+import { SmoothCollapse } from "./SmoothCollapse";
 
 const FACT_CATEGORIES = [
   "工作经历细节",
@@ -131,54 +132,60 @@ export const AttemptDetailView: React.FC<{
       </div>
 
       {/* Inline Manual Experience Capture Form */}
-      {showManualFactButton && factOpen && (
-        <div className="cd-manual-fact-form">
-          <div className="cd-callout-title">
-            <Lightbulb size={14} /> 手动收入经验待审池（写入 OB 库，支持 Syncthing 同步）
-          </div>
-          <div className="cd-row-gap-sm cd-wrap">
-            {FACT_CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                className={`cd-filter-pill ${
-                  factCategory === cat ? "is-active" : ""
-                }`}
-                onClick={() => setFactCategory(cat)}
+      {showManualFactButton && (
+        <SmoothCollapse
+          id={`cd-attempt-fact-${questionId}`}
+          open={factOpen}
+          unmountWhenClosed
+        >
+          <div className="cd-manual-fact-form">
+            <div className="cd-callout-title">
+              <Lightbulb size={14} /> 手动收入经验待审池（写入 OB 库，支持 Syncthing 同步）
+            </div>
+            <div className="cd-row-gap-sm cd-wrap">
+              {FACT_CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  className={`cd-filter-pill ${
+                    factCategory === cat ? "is-active" : ""
+                  }`}
+                  onClick={() => setFactCategory(cat)}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+            <input
+              className="cd-soft-input"
+              placeholder="一句话事实提炼（必填）：如“在某压测中通过分桶定位端到端延迟尖刺”"
+              value={factSummary}
+              onChange={(e) => setFactSummary(e.target.value)}
+            />
+            <textarea
+              className="cd-textarea cd-textarea--sm"
+              placeholder="原话内容（保留细节）"
+              value={factQuote}
+              onChange={(e) => setFactQuote(e.target.value)}
+            />
+            <div className="cd-row-gap-sm">
+              <Button
+                size="sm"
+                disabled={savingFact}
+                onClick={handleSaveManualFact}
               >
-                {cat}
-              </button>
-            ))}
+                保存到待审池
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setFactOpen(false)}
+              >
+                取消
+              </Button>
+            </div>
           </div>
-          <input
-            className="cd-soft-input"
-            placeholder="一句话事实提炼（必填）：如“在某压测中通过分桶定位端到端延迟尖刺”"
-            value={factSummary}
-            onChange={(e) => setFactSummary(e.target.value)}
-          />
-          <textarea
-            className="cd-textarea cd-textarea--sm"
-            placeholder="原话内容（保留细节）"
-            value={factQuote}
-            onChange={(e) => setFactQuote(e.target.value)}
-          />
-          <div className="cd-row-gap-sm">
-            <Button
-              size="sm"
-              disabled={savingFact}
-              onClick={handleSaveManualFact}
-            >
-              保存到待审池
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setFactOpen(false)}
-            >
-              取消
-            </Button>
-          </div>
-        </div>
+        </SmoothCollapse>
       )}
 
       {/* AI Summary */}
@@ -233,7 +240,11 @@ export const AttemptDetailView: React.FC<{
                         <span className="cd-miss-text">• {p}</span>
                         <span className="cd-miss-action">仅了解</span>
                       </button>
-                      {isOpen && (
+                      <SmoothCollapse
+                        id={`cd-attempt-soft-${questionId}-${i}`}
+                        open={isOpen}
+                        unmountWhenClosed
+                      >
                         <div className="cd-soft-editor">
                           <input
                             className="cd-soft-input"
@@ -287,7 +298,7 @@ export const AttemptDetailView: React.FC<{
                             </div>
                           </div>
                         </div>
-                      )}
+                      </SmoothCollapse>
                     </div>
                   );
                 })}
@@ -400,7 +411,7 @@ export const AttemptDetailView: React.FC<{
               <Clipboard size={13} /> 复制
             </Button>
           </div>
-          <div className="cd-ideal-body">
+          <div key={idealLang} className="cd-ideal-body cd-fade-swap">
             <FormattedIdealText text={activeIdeal} />
           </div>
         </div>

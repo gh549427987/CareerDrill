@@ -409,6 +409,22 @@ html[data-redesign^="atelier"] .cd-app .cd-main--with-moc {
   padding: 26px 28px 96px;
 }
 
+@media (min-width: 1141px) {
+  html[data-redesign^="atelier"] .cd-app .cd-workspace-scroll:has(.cd-l2-shell) > .cd-main,
+  html[data-redesign^="atelier"] .cd-app .cd-workspace-scroll:has(.cd-l2-shell) > .cd-main--with-moc {
+    padding-bottom: 0;
+  }
+
+  html[data-redesign^="atelier"] .cd-app .cd-workspace-scroll:has(.cd-l2-shell) .cd-l2-studio-col {
+    padding: 26px 24px 96px 10px;
+    margin: -26px -24px 0 -10px;
+  }
+
+  html[data-redesign^="atelier"] .cd-app .cd-workspace-scroll.has-dock-open:has(.cd-l2-shell) .cd-l2-studio-col {
+    padding-bottom: 260px;
+  }
+}
+
 html[data-redesign^="atelier"] .cd-app .cd-moc-dock {
   display: none;
 }
@@ -499,7 +515,17 @@ html[data-redesign^="atelier"] .cd-app .cd-callout,
 html[data-redesign^="atelier"] .cd-app .cd-anchor-callout,
 html[data-redesign^="atelier"] .cd-app .cd-rescue-banner,
 html[data-redesign^="atelier"] .cd-app .cd-guide-sec,
-html[data-redesign^="atelier"] .cd-app .cd-sb-takeaway-row {
+html[data-redesign^="atelier"] .cd-app .cd-sb-takeaway-row,
+html[data-redesign^="atelier"] .cd-app .cd-jd-card,
+html[data-redesign^="atelier"] .cd-app .cd-jd-q-item,
+html[data-redesign^="atelier"] .cd-app .cd-jd-q-item.is-red,
+html[data-redesign^="atelier"] .cd-app .cd-jd-q-item.is-yellow,
+html[data-redesign^="atelier"] .cd-app .cd-jd-q-item.is-green,
+html[data-redesign^="atelier"] .cd-app .cd-attempt-answer,
+html[data-redesign^="atelier"] .cd-app .cd-framework-drawer,
+html[data-redesign^="atelier"] .cd-app .cd-guide-core,
+html[data-redesign^="atelier"] .cd-app .cd-guide-l2-quote,
+html[data-redesign^="atelier"] .cd-app .cd-cheatsheet-ammo-hook {
   border-left-width: 1px !important;
   border-left-color: var(--border) !important;
 }
@@ -692,19 +718,29 @@ html[data-redesign="atelier-glass"] .cd-app .cd-workspace-scroll {
   background: transparent;
 }
 
+/* Detached floating frosted-glass capsule navbar */
 html[data-redesign="atelier-glass"] .cd-app .cd-navbar {
-  background: color-mix(in srgb, var(--card) 62%, transparent);
+  margin: 12px 20px 0;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--card) 66%, transparent);
   backdrop-filter: blur(26px) saturate(180%);
   -webkit-backdrop-filter: blur(26px) saturate(180%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.58);
-  box-shadow: inset 0 -1px 0 rgba(15, 23, 42, 0.04), 0 8px 28px -12px rgba(15, 23, 42, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 1px 0 0 rgba(255, 255, 255, 0.45),
+    0 12px 32px -12px color-mix(in srgb, var(--primary) 16%, rgba(15, 23, 42, 0.14)),
+    0 2px 6px rgba(15, 23, 42, 0.05);
 }
 
 html[data-redesign="atelier-glass"] body.theme-dark .cd-app .cd-navbar,
 html[data-redesign="atelier-glass"].theme-dark .cd-app .cd-navbar {
-  background: color-mix(in srgb, var(--card) 56%, transparent);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 30px -12px rgba(0, 0, 0, 0.55);
+  background: color-mix(in srgb, var(--card) 60%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 1px 0 0 rgba(255, 255, 255, 0.06),
+    0 16px 38px -12px rgba(0, 0, 0, 0.56);
 }
 
 html[data-redesign="atelier-glass"] .cd-app .cd-tabs-list {
@@ -749,6 +785,13 @@ html[data-redesign="atelier-glass"] .cd-app .cd-kpi-card {
     inset 1px 0 0 rgba(255, 255, 255, 0.48),
     0 12px 32px -12px color-mix(in srgb, var(--primary) 15%, rgba(15, 23, 42, 0.12)),
     0 2px 6px rgba(15, 23, 42, 0.04);
+  overflow: visible;
+}
+html[data-redesign="atelier-glass"] .cd-app .cd-card.cd-collapsible-card,
+html[data-redesign="atelier-glass"] .cd-app .cd-card.cd-history-card,
+html[data-redesign="atelier-glass"] .cd-app .cd-card.cd-guide-card,
+html[data-redesign="atelier-glass"] .cd-app .cd-card.cd-ammo-card,
+html[data-redesign="atelier-glass"] .cd-app .cd-card.cd-l2-deck-card {
   overflow: hidden;
 }
 
@@ -907,19 +950,27 @@ html[data-redesign="atelier-3d"].theme-dark .cd-app {
     var(--background);
 }
 
+/* Detached floating sculpted 3D capsule navbar */
 html[data-redesign="atelier-3d"] .cd-app .cd-navbar {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--card) 96%, #fff) 0%, color-mix(in srgb, var(--background) 38%, var(--card)) 100%);
-  border-bottom: 1.5px solid var(--border);
+  margin: 12px 20px 0;
+  border-radius: 22px;
+  background: linear-gradient(165deg, var(--card) 0%, color-mix(in srgb, var(--background) 32%, var(--card)) 100%);
+  border: 1.5px solid color-mix(in srgb, #ffffff 76%, var(--border));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 6px 20px -6px rgba(15, 23, 42, 0.1),
-    0 2px 4px rgba(15, 23, 42, 0.04);
+    inset 0 2px 3px rgba(255, 255, 255, 0.94),
+    inset 0 -3px 6px rgba(15, 23, 42, 0.04),
+    0 14px 28px -10px rgba(15, 23, 42, 0.12),
+    0 4px 0 -1px color-mix(in srgb, var(--border) 72%, rgba(15, 23, 42, 0.08));
 }
 html[data-redesign="atelier-3d"] body.theme-dark .cd-app .cd-navbar,
 html[data-redesign="atelier-3d"].theme-dark .cd-app .cd-navbar {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--card) 92%, #fff 8%) 0%, var(--card) 100%);
-  border-bottom: 1.5px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 8px 24px rgba(0, 0, 0, 0.48);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--card) 92%, #fff 8%) 0%, var(--card) 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.12),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.44),
+    0 16px 34px -10px rgba(0, 0, 0, 0.65),
+    0 4px 0 -1px rgba(0, 0, 0, 0.42);
 }
 
 /* Carved-in 3D tab track + raised 3D floating pill */
@@ -966,8 +1017,15 @@ html[data-redesign="atelier-3d"] .cd-app .cd-kpi-card {
     inset 0 -3px 6px rgba(15, 23, 42, 0.04),
     0 14px 28px -10px rgba(15, 23, 42, 0.12),
     0 4px 0 -1px color-mix(in srgb, var(--border) 72%, rgba(15, 23, 42, 0.08));
-  overflow: hidden;
+  overflow: visible;
   transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-redesign="atelier-3d"] .cd-app .cd-card.cd-collapsible-card,
+html[data-redesign="atelier-3d"] .cd-app .cd-card.cd-history-card,
+html[data-redesign="atelier-3d"] .cd-app .cd-card.cd-guide-card,
+html[data-redesign="atelier-3d"] .cd-app .cd-card.cd-ammo-card,
+html[data-redesign="atelier-3d"] .cd-app .cd-card.cd-l2-deck-card {
+  overflow: hidden;
 }
 html[data-redesign="atelier-3d"] body.theme-dark .cd-app .cd-card,
 html[data-redesign="atelier-3d"] body.theme-dark .cd-app .cd-stepper-card,
@@ -1191,10 +1249,17 @@ html[data-redesign="atelier-spatial"] .cd-app .cd-kpi-card {
     inset 0 1px 0 rgba(255, 255, 255, 0.92),
     0 22px 52px -18px rgba(15, 23, 42, 0.18),
     0 4px 12px -2px rgba(15, 23, 42, 0.06);
-  overflow: hidden;
+  overflow: visible;
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 220ms ease,
     box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-redesign="atelier-spatial"] .cd-app .cd-card.cd-collapsible-card,
+html[data-redesign="atelier-spatial"] .cd-app .cd-card.cd-history-card,
+html[data-redesign="atelier-spatial"] .cd-app .cd-card.cd-guide-card,
+html[data-redesign="atelier-spatial"] .cd-app .cd-card.cd-ammo-card,
+html[data-redesign="atelier-spatial"] .cd-app .cd-card.cd-l2-deck-card {
+  overflow: hidden;
 }
 html[data-redesign="atelier-spatial"] body.theme-dark .cd-app .cd-card,
 html[data-redesign="atelier-spatial"] body.theme-dark .cd-app .cd-stepper-card,
@@ -1331,6 +1396,114 @@ html[data-redesign="atelier-spatial"] body.theme-dark .cd-app .jhua-fab-orb {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
+}
+
+/* ============================================================
+   8. HIGH-CONTRAST DARK ACCENT TEXT + FLOATING PARITY + MICRO-MOTION
+   Ensures >= 4.5:1 contrast in dark mode across all 6 palettes
+   and unified smooth transitions on popovers, pills, and switchers.
+   ============================================================ */
+html[data-redesign^="atelier"] body.theme-dark .cd-app .cd-kpi-val,
+html[data-redesign^="atelier"] body.theme-dark .cd-app .cd-sprint-pill-ammo,
+html[data-redesign^="atelier"] body.theme-dark .cd-app .cd-assist-reset-btn,
+html[data-redesign^="atelier"] body.theme-dark .cd-app .cd-assist-status,
+html[data-redesign^="atelier"] body.theme-dark .cd-app .cd-cheatsheet-ammo-metric,
+html[data-redesign^="atelier"] body.theme-dark .cd-app .cd-color-accent,
+html[data-redesign^="atelier"] body.theme-dark .cd-app .cd-coach-hint-lbl,
+html[data-redesign^="atelier"] body.theme-dark .cd-app .cd-scaffold-status {
+  color: var(--accent-foreground);
+}
+
+html[data-redesign^="atelier"] .cd-app .cd-card-head-round,
+html[data-redesign^="atelier"] .cd-app .cd-collapsible-head {
+  border-top-left-radius: calc(var(--cd-radius) - 1px);
+  border-top-right-radius: calc(var(--cd-radius) - 1px);
+  transition:
+    background-color 200ms ease,
+    border-color 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-redesign^="atelier"] .cd-app .cd-collapsible-head:not(.is-open) {
+  border-bottom-color: transparent !important;
+  border-bottom-left-radius: calc(var(--cd-radius) - 1px);
+  border-bottom-right-radius: calc(var(--cd-radius) - 1px);
+}
+
+html[data-redesign^="atelier"] .cd-app .cd-l2-step-btn,
+html[data-redesign^="atelier"] .cd-app .cd-l2-deck-item,
+html[data-redesign^="atelier"] .cd-app .cd-seg-pill,
+html[data-redesign^="atelier"] .cd-app .cd-scope-pill,
+html[data-redesign^="atelier"] .cd-app .cd-l2-collapse-trigger,
+html[data-redesign^="atelier"] .cd-app .cd-l2-drawer-head,
+html[data-redesign^="atelier"] .cd-app .cd-history-head-btn,
+html[data-redesign^="atelier"] .cd-app .cd-mock-hist-btn,
+html[data-redesign^="atelier"] .cd-app .cd-timeline-head-btn {
+  transition:
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms ease,
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-redesign^="atelier"] .cd-app .cd-l2-step-btn:active,
+html[data-redesign^="atelier"] .cd-app .cd-seg-pill:active,
+html[data-redesign^="atelier"] .cd-app .cd-scope-pill:active {
+  transform: scale(0.97);
+}
+
+/* Match floating dock-pill, float-switcher, and dropdown popover to Atelier glass/3D/spatial materials */
+html[data-redesign="atelier-glass"] .cd-app .cd-dock-pill,
+html[data-redesign="atelier-glass"] .cd-app .cd-float-switcher,
+html[data-redesign="atelier-glass"] .cd-app .cd-select-popover {
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.74);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 16px 38px -10px color-mix(in srgb, var(--primary) 18%, rgba(15, 23, 42, 0.16));
+}
+html[data-redesign="atelier-glass"] body.theme-dark .cd-app .cd-dock-pill,
+html[data-redesign="atelier-glass"] body.theme-dark .cd-app .cd-float-switcher,
+html[data-redesign="atelier-glass"] body.theme-dark .cd-app .cd-select-popover {
+  background: color-mix(in srgb, var(--popover) 84%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+html[data-redesign="atelier-3d"] .cd-app .cd-dock-pill,
+html[data-redesign="atelier-3d"] .cd-app .cd-float-switcher,
+html[data-redesign="atelier-3d"] .cd-app .cd-select-popover {
+  background: linear-gradient(165deg, var(--card) 0%, color-mix(in srgb, var(--background) 32%, var(--card)) 100%);
+  border: 1.5px solid color-mix(in srgb, #fff 74%, var(--border));
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 0.9),
+    0 3px 0 -1px color-mix(in srgb, var(--border) 82%, rgba(15, 23, 42, 0.1)),
+    0 14px 28px -10px rgba(15, 23, 42, 0.18);
+}
+html[data-redesign="atelier-3d"] body.theme-dark .cd-app .cd-dock-pill,
+html[data-redesign="atelier-3d"] body.theme-dark .cd-app .cd-float-switcher,
+html[data-redesign="atelier-3d"] body.theme-dark .cd-app .cd-select-popover {
+  background: linear-gradient(165deg, color-mix(in srgb, var(--card) 90%, #fff 10%) 0%, var(--card) 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+}
+
+html[data-redesign="atelier-spatial"] .cd-app .cd-dock-pill,
+html[data-redesign="atelier-spatial"] .cd-app .cd-float-switcher,
+html[data-redesign="atelier-spatial"] .cd-app .cd-select-popover {
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  backdrop-filter: blur(32px) saturate(185%);
+  -webkit-backdrop-filter: blur(32px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.76);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 18px 40px -12px rgba(15, 23, 42, 0.22);
+}
+html[data-redesign="atelier-spatial"] body.theme-dark .cd-app .cd-dock-pill,
+html[data-redesign="atelier-spatial"] body.theme-dark .cd-app .cd-float-switcher,
+html[data-redesign="atelier-spatial"] body.theme-dark .cd-app .cd-select-popover {
+  background: color-mix(in srgb, var(--popover) 82%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.18);
 }
 
 @media (prefers-reduced-motion: reduce) {

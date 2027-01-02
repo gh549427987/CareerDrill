@@ -517,7 +517,13 @@ export const StudioTab: React.FC<StudioTabProps> = ({
                 aria-expanded={focusChromeOpen}
                 onClick={() => setFocusChromeOpen((v) => !v)}
               >
-                题卷与冲刺 <ChevronDown size={13} />
+                题卷与冲刺{" "}
+                <span
+                  className="cd-collapse-chevron--down"
+                  data-open={focusChromeOpen ? "true" : "false"}
+                >
+                  <ChevronDown size={13} />
+                </span>
               </Button>
               {onToggleFocusMode && (
                 <Button
@@ -699,50 +705,57 @@ export const StudioTab: React.FC<StudioTabProps> = ({
                 />
               )}
 
-              {showReviewPanels && slot.showAnchor && q.anchor && (
-                <div className="cd-anchor-callout">
-                  <div className="cd-callout-title">参考得分锚点</div>
-                  <div>{q.anchor}</div>
-                </div>
+              {showReviewPanels && q.anchor && (
+                <SmoothCollapse
+                  id={`cd-anchor-callout-${q.id}`}
+                  open={Boolean(slot.showAnchor)}
+                >
+                  <div className="cd-anchor-callout">
+                    <div className="cd-callout-title">参考得分锚点</div>
+                    <div>{q.anchor}</div>
+                  </div>
+                </SmoothCollapse>
               )}
 
-              {showQRules && qSoftRules.length > 0 && (
-                <div
+              {qSoftRules.length > 0 && (
+                <SmoothCollapse
                   id={`cd-soft-rules-${q.id}`}
-                  className="cd-callout cd-callout--bonus"
+                  open={showQRules}
                 >
-                  <div className="cd-callout-title">
-                    本题生效的「仅了解·不扣分」校准规则
-                  </div>
-                  {qDiagnostic &&
-                    qDiagnostic.status !== "green" &&
-                    ctrl.hasRescueAlert(q.id) && (
-                      <div className="cd-rescue-override-warn">
-                        真面试仍可能扣分，建议仍覆盖该要点。
-                      </div>
-                    )}
-                  <div className="cd-bonus-list">
-                    {qSoftRules.map((r) => (
-                      <div key={r.id} className="cd-bonus-item">
-                        <div className="cd-row-between">
-                          <span className="cd-bonus-point">
-                            [{r.scope === "global" ? "全局" : "本题"}] {r.point}
-                          </span>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => ctrl.removeSoftRule(r.id)}
-                          >
-                            <Trash2 size={12} /> 移除
-                          </Button>
+                  <div className="cd-callout cd-callout--bonus">
+                    <div className="cd-callout-title">
+                      本题生效的「仅了解·不扣分」校准规则
+                    </div>
+                    {qDiagnostic &&
+                      qDiagnostic.status !== "green" &&
+                      ctrl.hasRescueAlert(q.id) && (
+                        <div className="cd-rescue-override-warn">
+                          真面试仍可能扣分，建议仍覆盖该要点。
                         </div>
-                        {r.note && (
-                          <div className="cd-bonus-note">备注：{r.note}</div>
-                        )}
-                      </div>
-                    ))}
+                      )}
+                    <div className="cd-bonus-list">
+                      {qSoftRules.map((r) => (
+                        <div key={r.id} className="cd-bonus-item">
+                          <div className="cd-row-between">
+                            <span className="cd-bonus-point">
+                              [{r.scope === "global" ? "全局" : "本题"}] {r.point}
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => ctrl.removeSoftRule(r.id)}
+                            >
+                              <Trash2 size={12} /> 移除
+                            </Button>
+                          </div>
+                          {r.note && (
+                            <div className="cd-bonus-note">备注：{r.note}</div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                </SmoothCollapse>
               )}
             </CardContent>
           </Card>

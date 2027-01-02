@@ -946,9 +946,8 @@ export const MockInterviewTab: React.FC<{
                       title={isExpanded ? "收起报告" : "展开完整报告"}
                     >
                       <span
-                        className="cd-collapse-chevron"
+                        className="cd-collapse-chevron--down"
                         data-open={isExpanded ? "true" : "false"}
-                        style={{ transform: isExpanded ? "rotate(90deg)" : "none" }}
                       >
                         <ChevronDown size={15} />
                       </span>
