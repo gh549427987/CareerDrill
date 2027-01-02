@@ -453,6 +453,8 @@ export interface SpokenGuideEntry {
   questionId: string;
   title: string;
   sourceFile: string;
+  sourceHeading?: string;
+  sourceLine?: number;
   moduleTag: string;
   suggestedDuration: string;
   oneLiner: string;

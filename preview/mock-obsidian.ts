@@ -273,7 +273,12 @@ export class MockWorkspace {
     this.leaves.delete(type);
   }
 
-  openLinkText(link: string, _sourcePath?: string, _newLeaf?: boolean): void {
+  openLinkText(
+    link: string,
+    _sourcePath?: string,
+    _newLeaf?: boolean,
+    _openViewState?: Record<string, unknown>
+  ): void {
     this.openedLinks.push(link);
     new Notice(`预览沙盒：已拦截笔记跳转（${link}）`, 2600);
   }

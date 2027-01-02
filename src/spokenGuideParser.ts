@@ -84,17 +84,24 @@ function extractQuestionId(raw: string): string | null {
   return m ? `Q-${m[1]}` : null;
 }
 
-function stripFrontmatter(markdown: string): string {
+function stripFrontmatterWithOffset(markdown: string): {
+  body: string;
+  lineOffset: number;
+} {
   const text = String(markdown ?? "").replace(/^\uFEFF/, "");
-  if (!text.startsWith("---")) return text;
+  if (!text.startsWith("---")) return { body: text, lineOffset: 0 };
   const lines = text.split(/\r?\n/);
-  if (lines[0].trim() !== "---") return text;
+  if (lines[0].trim() !== "---") return { body: text, lineOffset: 0 };
   for (let i = 1; i < lines.length; i++) {
     if (lines[i].trim() === "---") {
-      return lines.slice(i + 1).join("\n");
+      return { body: lines.slice(i + 1).join("\n"), lineOffset: i + 1 };
     }
   }
-  return text;
+  return { body: text, lineOffset: 0 };
+}
+
+function stripFrontmatter(markdown: string): string {
+  return stripFrontmatterWithOffset(markdown).body;
 }
 
 interface ParsedMarkdownTable {
@@ -462,7 +469,7 @@ export function parseSpokenGuideModule(
     return { summaries, entries, l2BufferLines: [], warnings };
   }
 
-  const body = stripFrontmatter(markdown);
+  const { body, lineOffset } = stripFrontmatterWithOffset(markdown);
 
   // 1. Parse summary / overview tables (01, 05, 07 variations; gracefully ignores 02 8-dim table & 04 missing table)
   const tables = extractMarkdownTables(body, warnings, sourceFile);
@@ -519,7 +526,13 @@ export function parseSpokenGuideModule(
 
   // 3. Split by ### Q-xxx headings (ignoring lines inside fenced code blocks)
   const lines = body.split(/\r?\n/);
-  const headingIndices: Array<{ idx: number; qid: string; title: string }> = [];
+  const headingIndices: Array<{
+    idx: number;
+    qid: string;
+    title: string;
+    rawHeading: string;
+    lineNo: number;
+  }> = [];
   let activeFence: string | null = null;
   for (let i = 0; i < lines.length; i++) {
     const nextFence = updateFenceState(lines[i], activeFence);
@@ -536,7 +549,9 @@ export function parseSpokenGuideModule(
       headingIndices.push({
         idx: i,
         qid: m[1],
-        title: (m[2] ?? "").trim()
+        title: (m[2] ?? "").trim(),
+        rawHeading: lines[i].replace(/^###\s+/, "").trim(),
+        lineNo: lineOffset + i
       });
     }
   }
@@ -567,6 +582,8 @@ export function parseSpokenGuideModule(
       lines.slice(start, end),
       sourceFile
     );
+    entry.sourceHeading = cur.rawHeading;
+    entry.sourceLine = cur.lineNo;
     const sum = summaries[cur.qid];
     if (sum) {
       entry.oneLiner = sum.oneLiner;
@@ -643,7 +660,7 @@ export function parseDiagnosticManual(
     return { entries: [], snapshotSummary, warnings };
   }
 
-  const body = stripFrontmatter(markdown);
+  const { body, lineOffset } = stripFrontmatterWithOffset(markdown);
 
   // Extract optional top-level snapshot summary
   const distMatch = body.match(/(\d+\s*绿\s*\/\s*\d+\s*黄\s*\/\s*\d+\s*红)/);

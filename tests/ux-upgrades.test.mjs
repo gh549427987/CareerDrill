@@ -11,7 +11,11 @@ async function loadTs(entry) {
         namespace: "obsidian-stub"
       }));
       build.onLoad({ filter: /.*/, namespace: "obsidian-stub" }, () => ({
-        contents: "export class Notice { constructor(msg) { this.msg = msg; } }",
+        contents: [
+          "export class Notice { constructor(msg) { this.msg = msg; } }",
+          "export function normalizePath(p) { return String(p ?? '').replace(/\\\\/g, '/').replace(/\\/+$/, ''); }",
+          "export async function requestUrl() { throw new Error('unused'); }"
+        ].join("\n"),
         loader: "js"
       }));
     }
@@ -33,6 +37,117 @@ async function loadTs(entry) {
 const tts = await loadTs("src/tts.ts");
 const aiHelpers = await loadTs("src/ui/aiCoachHelpers.ts");
 const typesMod = await loadTs("src/types.ts");
+const guideParser = await loadTs("src/spokenGuideParser.ts");
+const stateMod = await loadTs("src/state.ts");
+
+describe("Spoken guide exact heading & line jump", () => {
+  it("parseSpokenGuideModule captures exact sourceHeading and YAML-adjusted sourceLine", () => {
+    const md = [
+      "---",
+      "title: 测试基础详答",
+      "---",
+      "",
+      "# 模块一",
+      "",
+      "### Q-012 · SQL `WHERE` vs `HAVING`、`LEFT JOIN` 找差集、索引失效 4 大诱因？",
+      "- **一句话核心结论**：WHERE 过滤行，HAVING 过滤组。",
+      ""
+    ].join("\n");
+    const parsed = guideParser.parseSpokenGuideModule(md, "01-详解.md");
+    assert.equal(parsed.entries.length, 1);
+    assert.equal(
+      parsed.entries[0].sourceHeading,
+      "Q-012 · SQL `WHERE` vs `HAVING`、`LEFT JOIN` 找差集、索引失效 4 大诱因？"
+    );
+    assert.equal(parsed.entries[0].sourceLine, 6);
+  });
+
+  it("openSpokenGuideOrNote passes exact metadataCache heading and eState.line to openLinkText", () => {
+    const calls = [];
+    const fakeFile = { path: "guides/01-详解.md" };
+    const fakePlugin = {
+      settings: {
+        ...typesMod.DEFAULT_SETTINGS,
+        spokenGuideFolder: "guides",
+        questionBankPath: "bank.md"
+      },
+      app: {
+        vault: { getAbstractFileByPath: (p) => (p === "guides/01-详解.md" ? fakeFile : null) },
+        metadataCache: {
+          getFileCache: (f) =>
+            f === fakeFile
+              ? {
+                  headings: [
+                    { heading: "模块一", position: { start: { line: 0 } } },
+                    {
+                      heading: "Q-012 · SQL WHERE vs HAVING、LEFT JOIN 找差集？",
+                      position: { start: { line: 120 } }
+                    }
+                  ]
+                }
+              : null
+        },
+        workspace: {
+          openLinkText: (...args) => calls.push(args)
+        }
+      }
+    };
+    const ctrl = new stateMod.DrillController(fakePlugin);
+    ctrl.openSpokenGuideOrNote(
+      { id: "Q-012", detailLink: "fallback" },
+      {
+        questionId: "Q-012",
+        sourceFile: "01-详解.md",
+        sourceHeading: "Q-012 · SQL `WHERE` vs `HAVING`",
+        sourceLine: 6
+      }
+    );
+    assert.equal(calls.length, 1);
+    assert.equal(
+      calls[0][0],
+      "guides/01-详解.md#Q-012 · SQL WHERE vs HAVING、LEFT JOIN 找差集？"
+    );
+    assert.equal(calls[0][1], "bank.md");
+    assert.equal(calls[0][2], false);
+    assert.deepEqual(calls[0][3], {
+      eState: {
+        line: 120,
+        subpath: "#Q-012 · SQL WHERE vs HAVING、LEFT JOIN 找差集？"
+      }
+    });
+  });
+
+  it("openSpokenGuideOrNote falls back to sanitized sourceHeading and sourceLine when metadataCache misses", () => {
+    const calls = [];
+    const fakePlugin = {
+      settings: {
+        ...typesMod.DEFAULT_SETTINGS,
+        spokenGuideFolder: "guides",
+        questionBankPath: "bank.md"
+      },
+      app: {
+        vault: { getAbstractFileByPath: () => null },
+        metadataCache: { getFirstLinkpathDest: () => null, getFileCache: () => null },
+        workspace: { openLinkText: (...args) => calls.push(args) }
+      }
+    };
+    const ctrl = new stateMod.DrillController(fakePlugin);
+    ctrl.openSpokenGuideOrNote(
+      { id: "Q-012", detailLink: "fallback" },
+      {
+        questionId: "Q-012",
+        sourceFile: "01-详解.md",
+        sourceHeading: "Q-012 · SQL `WHERE` vs `HAVING`",
+        sourceLine: 42
+      }
+    );
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0][0], "guides/01-详解.md#Q-012 · SQL WHERE vs HAVING");
+    assert.deepEqual(calls[0][3], {
+      eState: { line: 42, subpath: "#Q-012 · SQL WHERE vs HAVING" }
+    });
+  });
+});
 
 describe("Production Atelier themes · types normalization", () => {
   it("defaults to atelier-3d surface and linen palette", () => {

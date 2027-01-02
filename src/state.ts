@@ -2081,25 +2081,108 @@ export class DrillController {
     );
   }
 
+  private resolveHeadingTarget(
+    normalizedPath: string,
+    questionId?: string,
+    fallbackHeading?: string,
+    fallbackLine?: number
+  ): { heading?: string; line?: number } {
+    const app = this.plugin.app as unknown as {
+      vault?: { getAbstractFileByPath?: (p: string) => unknown };
+      metadataCache?: {
+        getFirstLinkpathDest?: (link: string, src: string) => unknown;
+        getFileCache?: (file: unknown) => {
+          headings?: Array<{
+            heading?: string;
+            position?: { start?: { line?: number } };
+          }>;
+        } | null;
+      };
+    };
+
+    const file =
+      app.vault?.getAbstractFileByPath?.(normalizedPath) ??
+      app.metadataCache?.getFirstLinkpathDest?.(
+        normalizedPath,
+        this.plugin.settings.questionBankPath
+      );
+    const cache = file ? app.metadataCache?.getFileCache?.(file) : null;
+    const headings = cache?.headings;
+
+    if (questionId && Array.isArray(headings) && headings.length > 0) {
+      const escaped = questionId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const qRe = new RegExp(`^\`?${escaped}\\b`, "i");
+      const hit = headings.find(
+        (h) => typeof h?.heading === "string" && qRe.test(h.heading.trim())
+      );
+      if (hit?.heading) {
+        return {
+          heading: hit.heading,
+          line:
+            typeof hit.position?.start?.line === "number"
+              ? hit.position.start.line
+              : fallbackLine
+        };
+      }
+    }
+
+    const sanitized = fallbackHeading
+      ? fallbackHeading
+          .replace(/^#+\s*/, "")
+          .replace(/`/g, "")
+          .replace(/\*\*/g, "")
+          .trim()
+      : undefined;
+    return {
+      heading: sanitized || undefined,
+      line: typeof fallbackLine === "number" ? fallbackLine : undefined
+    };
+  }
+
   /**
-   * Opens a vault markdown file path (e.g. spoken guide or project review note).
-   * Falls back to question bank base when resolving wiki-links.
+   * Opens a vault markdown file path (e.g. spoken guide or project review note)
+   * and jumps directly to the exact heading/line in both Reading & Editing modes.
    */
-  openVaultFilePath(filePath: string, heading?: string): void {
+  openVaultFilePath(
+    filePath: string,
+    heading?: string,
+    options?: { questionId?: string; line?: number }
+  ): void {
     const cleaned = String(filePath ?? "").trim();
     if (!cleaned) return;
     const normalized = cleaned.replace(/\\/g, "/");
-    const target = heading ? `${normalized}#${heading}` : normalized;
+    const resolved = this.resolveHeadingTarget(
+      normalized,
+      options?.questionId,
+      heading,
+      options?.line
+    );
+    const target = resolved.heading
+      ? `${normalized}#${resolved.heading}`
+      : normalized;
+    const openState =
+      resolved.heading || typeof resolved.line === "number"
+        ? {
+            eState: {
+              ...(typeof resolved.line === "number"
+                ? { line: resolved.line }
+                : {}),
+              ...(resolved.heading ? { subpath: `#${resolved.heading}` } : {})
+            }
+          }
+        : undefined;
     this.plugin.app.workspace.openLinkText(
       target,
       this.plugin.settings.questionBankPath,
-      false
+      false,
+      openState
     );
   }
 
   /**
-   * Prioritizes opening the exact per-question spoken guide note (with #Q-ID anchor)
-   * when available, otherwise falls back to the question bank's topic detailLink.
+   * Prioritizes opening the exact per-question spoken guide note (jumping straight
+   * to the exact ### Q-NNN heading & line) when available, otherwise falls back
+   * to the question bank's topic detailLink.
    */
   openSpokenGuideOrNote(
     question: DrillQuestion,
@@ -2112,14 +2195,17 @@ export class DrillController {
       const rawFile = guide.sourceFile.replace(/\\/g, "/").replace(/^\/+/, "");
       const fullPath =
         rawFile.includes("/") || !folder ? rawFile : `${folder}/${rawFile}`;
-      this.openVaultFilePath(fullPath, question.id);
+      this.openVaultFilePath(fullPath, guide.sourceHeading ?? question.id, {
+        questionId: question.id,
+        line: guide.sourceLine
+      });
       return;
     }
     if (question.detailLink) {
-      this.openDetailLink(
-        question.detailHeading
-          ? `${question.detailLink}#${question.detailHeading}`
-          : question.detailLink
+      this.openVaultFilePath(
+        question.detailLink,
+        question.detailHeading,
+        { questionId: question.id }
       );
     }
   }
