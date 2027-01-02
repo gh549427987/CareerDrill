@@ -714,7 +714,53 @@ function buildDeterministicLearnDiagram(promptText: string): Record<string, unkn
   const qTextMatch = promptText.match(/题目[：:]\s*([^\n]+)/);
   const qid = qidMatch?.[1]?.trim() || "Q-000";
   const qText = qTextMatch?.[1]?.trim() || `${qid} 核心原理`;
+  const isBlackBox = qid === "Q-001" || /黑盒|用例设计/i.test(qText);
   const isCompare = /vs|区别|对比/i.test(qText);
+
+  if (isBlackBox) {
+    return {
+      schemaVersion: 2,
+      title: "黑盒测试用例设计：六大方法全景图（预览 Mock）",
+      analogy: "把海量输入测试想象成挑作业检查：先分抽屉挑代表（等价类），盯紧刚好及格的边缘人（边界值），多条件组合用表格（判定表/正交），有流程状态就画流转图（状态迁移），最后靠经验抓调皮鬼（错误推测）。",
+      diagramKind: "pipeline",
+      steps: [
+        { id: "s1", label: "① 等价类", caption: "把无穷输入分成有效/无效几大抽屉，每组挑 1 个代表，先砍重复。", highlightIds: ["n1"], tone: "accent" },
+        { id: "s2", label: "② 边界值", caption: "专门在等价类边沿补刀（最小-1/最小/最大/最大+1），抓 < 与 <= 错误。", highlightIds: ["n2"], tone: "warn" },
+        { id: "s3", label: "③ 判定表", caption: "多条件互相组合（如券+会员+满减）时，用真值表穷举无遗漏规则。", highlightIds: ["n3"], tone: "ok" },
+        { id: "s4", label: "④ 正交实验", caption: "因子太多爆炸时，挑正交代表组合用最少用例覆盖两两交互。", highlightIds: ["n4"], tone: "accent" },
+        { id: "s5", label: "⑤ 状态迁移", caption: "针对订单/房间等有生命周期的功能，覆盖合法与非法跳转。", highlightIds: ["n5"], tone: "ok" },
+        { id: "s6", label: "⑥ 错误推测", caption: "靠经验与历史线上坑补漏：空值、粘贴空格、双击提交、弱网超时。", highlightIds: ["n6"], tone: "error" }
+      ],
+      keyFacts: [
+        { label: "必背数量", value: "6 大方法", note: "缺一易丢基本功分", tone: "accent" },
+        { label: "日常高频", value: "等价+边界+状态+经验", note: "工作里天天用", tone: "ok" },
+        { label: "加分进阶", value: "判定表+正交", note: "多条件组合场景", tone: "warn" }
+      ],
+      sections: [
+        {
+          heading: "六大方法怎么按场景选？（预览 Mock）",
+          badge: "OB 依据",
+          body: "单字段输入用等价类 + 边界值；多条件联动用判定表 / 正交；有生命周期状态用状态迁移；最后一律用错误推测兜底历史踩坑点。",
+          bullets: [
+            "正式接通 OB 库概念卡与 AGY CLI 后，会直接引用你的影核 / 驼崽派对 / 勇拳冲锋真实案例。",
+            "诚实边界：如未正式算过正交矩阵表，照实说凭经验挑变动组合即可。"
+          ]
+        }
+      ],
+      interviewTips: [
+        "先一口气报齐全部 6 个名字，再按「场景 + 1 个例子」展开。",
+        "主动区分「日常高频 4 种」和「面试加分 2 种（判定表/正交）」，非常真实可信。"
+      ],
+      pipelineNodes: [
+        { id: "n1", title: "1. 等价类划分", sub: "同类挑代表降冗余", tone: "accent" },
+        { id: "n2", title: "2. 边界值分析", sub: "卡临界抓 < 和 <=", tone: "warn" },
+        { id: "n3", title: "3. 判定表/因果图", sub: "多条件组合全覆盖", tone: "ok" },
+        { id: "n4", title: "4. 正交实验法", sub: "多因子少用例降维", tone: "accent" },
+        { id: "n5", title: "5. 状态迁移法", sub: "订单/房间状态流转", tone: "ok" },
+        { id: "n6", title: "6. 错误推测法", sub: "经验与历史坑补漏", tone: "error" }
+      ]
+    };
+  }
 
   if (isCompare) {
     return {

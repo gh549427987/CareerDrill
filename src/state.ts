@@ -73,7 +73,10 @@ import {
   type WorkspaceTab
 } from "./types";
 import { buildWeeklyReport } from "./weeklyReport";
-import { generateLearnLabWithActiveEngine } from "./learnLabGenerator";
+import {
+  collectLearnVaultContext,
+  generateLearnLabWithActiveEngine
+} from "./learnLabGenerator";
 import { TRACK_B_LABS } from "./learnLabTrackB";
 import type { LearnLabSpec } from "./learnLabTypes";
 
@@ -628,12 +631,23 @@ export class DrillController {
     this.notify();
     try {
       const guide = this.getSpokenGuide(question.id);
-      const spec = await generateLearnLabWithActiveEngine(
+      const diagnostic = this.getDiagnostic(question.id);
+      const vaultCtx = await collectLearnVaultContext(
+        this.plugin.app,
         this.plugin.settings,
         question,
         guide,
+        diagnostic
+      );
+      const spec = await generateLearnLabWithActiveEngine(
+        this.plugin.settings,
+        question,
+        vaultCtx,
         this.plugin.getVaultBasePath()
       );
+      if (vaultCtx.sourceDocs.length > 0 && (!spec.sourceDocs || spec.sourceDocs.length === 0)) {
+        spec.sourceDocs = vaultCtx.sourceDocs;
+      }
       await this.plugin.persistCachedLearnLab(spec);
       new Notice(`已生成并缓存 ${question.id} 原理图解`);
       return spec;

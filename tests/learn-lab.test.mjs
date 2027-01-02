@@ -260,6 +260,158 @@ describe("Mode A v2 AI concept diagram generator & store round-trip", () => {
     );
   });
 
+  it("supports 6-node pipeline, 6-row compare, 6-layer layers, 6 steps without truncation and preserves sourceDocs", () => {
+    const spec6 = genMod.parseGeneratedLearnLabJson(
+      JSON.stringify({
+        schemaVersion: 2,
+        diagramKind: "pipeline",
+        title: "黑盒六大方法",
+        analogy: "挑作业检查的六套组合拳。",
+        sourceDocs: ["概念-黑盒测试用例设计方法.md", "00-高频面试刷题总表.md"],
+        steps: [1, 2, 3, 4, 5, 6].map((n) => ({
+          id: `s${n}`,
+          label: `① 方法${n}`,
+          caption: `第 ${n} 个黑盒方法说明`,
+          highlightIds: [`n${n}`]
+        })),
+        keyFacts: [1, 2, 3, 4, 5, 6].map((n) => ({
+          label: `点${n}`,
+          value: `V${n}`
+        })),
+        sections: [{ heading: "总结", body: "六个方法缺一不可。" }],
+        pipelineNodes: [1, 2, 3, 4, 5, 6].map((n) => ({
+          id: `n${n}`,
+          title: `方法 ${n}`,
+          sub: `说明 ${n}`
+        }))
+      }),
+      "Q-001"
+    );
+    assert.equal(spec6.pipelineNodes?.length, 6);
+    assert.equal(spec6.steps.length, 6);
+    assert.equal(spec6.keyFacts.length, 6);
+    assert.deepEqual(spec6.sourceDocs, ["概念-黑盒测试用例设计方法.md", "00-高频面试刷题总表.md"]);
+
+    const cmp6 = genMod.parseGeneratedLearnLabJson(
+      JSON.stringify({
+        schemaVersion: 2,
+        diagramKind: "compare",
+        title: "六维对比",
+        analogy: "六个维度逐一对照。",
+        steps: [
+          { id: "s1", label: "① 维1", caption: "说明1" },
+          { id: "s2", label: "② 维2", caption: "说明2" }
+        ],
+        sections: [{ heading: "对比", body: "完整保留 6 行。" }],
+        compareData: {
+          leftTitle: "A",
+          rightTitle: "B",
+          rows: [1, 2, 3, 4, 5, 6].map((n) => ({
+            id: `r${n}`,
+            aspect: `维度${n}`,
+            left: `A${n}`,
+            right: `B${n}`
+          }))
+        }
+      }),
+      "Q-020"
+    );
+    assert.equal(cmp6.compareData?.rows.length, 6);
+
+    const lay6 = genMod.parseGeneratedLearnLabJson(
+      JSON.stringify({
+        schemaVersion: 2,
+        diagramKind: "layers",
+        title: "六层结构",
+        analogy: "像六层蛋糕。",
+        steps: [
+          { id: "s1", label: "① 层1", caption: "说明1" },
+          { id: "s2", label: "② 层2", caption: "说明2" }
+        ],
+        sections: [{ heading: "结构", body: "完整保留 6 层。" }],
+        layerItems: [1, 2, 3, 4, 5, 6].map((n) => ({
+          id: `l${n}`,
+          title: `层级 ${n}`,
+          sub: `职责 ${n}`
+        }))
+      }),
+      "Q-021"
+    );
+    assert.equal(lay6.layerItems?.length, 6);
+  });
+
+  it("collectLearnVaultContext auto-matches OB concept card and injects full grounding into buildLearnLabPrompt", async () => {
+    const files = new Map([
+      [
+        "职业OS/10-概念与经验知识网/概念-黑盒测试用例设计方法.md",
+        "---\ntitle: 黑盒\n---\n# 概念 · 黑盒测试用例设计方法\n对应题库：Q-001\n包含：等价类、边界值、判定表、正交实验、状态迁移、错误推测。"
+      ],
+      [
+        "职业OS/05-面试题库/QA全流程与避坑指南.md",
+        "# QA全流程与避坑指南\n阶段 2 用例设计必须覆盖等价类与边界值。"
+      ]
+    ]);
+    const fakeApp = {
+      vault: {
+        adapter: {
+          exists: async (p) => files.has(p) || Array.from(files.keys()).some((k) => k.startsWith(p + "/")),
+          read: async (p) => files.get(p),
+          list: async (dir) => ({
+            files: Array.from(files.keys()).filter((k) => k.startsWith(dir + "/"))
+          })
+        }
+      },
+      metadataCache: {
+        getFirstLinkpathDest: () => null
+      }
+    };
+    const q = {
+      id: "Q-001",
+      section: "一、测试基础与一面 30 秒快答",
+      track: "通用基础",
+      level: "P5",
+      question: "黑盒测试常用用例设计方法有哪些？各自适用什么场景？",
+      anchor: "等价类、边界值、判定表/因果图、正交实验、状态迁移、错误推测",
+      detailLink: "QA全流程与避坑指南"
+    };
+    const guide = {
+      questionId: "Q-001",
+      sourceFile: "01-测试基础与快答.md",
+      oneLiner: "六法名字必须报齐",
+      coreConclusion: "按输入/组合/状态/经验选打法",
+      actionHooks: ["单字段用等价+边界"],
+      pitfallGuard: "别只答边界值",
+      pitfallBoundary: ["没正式算过正交矩阵表"],
+      followUpDefenses: [{ question: "正交和判定表区别？", answer: "因子爆炸用正交" }],
+      ammoHint: "影核月度参数"
+    };
+    const diag = {
+      questionId: "Q-001",
+      lossReason: "首答只说了边界值",
+      p7Rewrite: "一口气报齐六法"
+    };
+    const ctx = await genMod.collectLearnVaultContext(
+      fakeApp,
+      { questionBankPath: "职业OS/05-面试题库/00-高频面试刷题总表.md" },
+      q,
+      guide,
+      diag
+    );
+    assert.equal(ctx.conceptNoteTitle, "概念-黑盒测试用例设计方法.md");
+    assert.ok(ctx.conceptNoteExcerpt?.includes("错误推测"));
+    assert.equal(ctx.detailNoteTitle, "QA全流程与避坑指南.md");
+    assert.ok(ctx.sourceDocs.includes("概念-黑盒测试用例设计方法.md"));
+    assert.ok(ctx.sourceDocs.includes("00-高频面试刷题总表.md"));
+    assert.ok(ctx.sourceDocs.includes("01-测试基础与快答.md"));
+
+    const prompt = genMod.buildLearnLabPrompt(q, ctx);
+    assert.ok(prompt.includes("等价类、边界值、判定表/因果图、正交实验、状态迁移、错误推测"));
+    assert.ok(prompt.includes("概念-黑盒测试用例设计方法.md"));
+    assert.ok(prompt.includes("严禁为了凑 4 个而强行合并"));
+    assert.ok(prompt.includes("首答只说了边界值"));
+    assert.ok(prompt.includes("没正式算过正交矩阵表"));
+  });
+
   it("rejects malformed JSON and legacy v1 controls-only JSON", () => {
     assert.throws(() => genMod.parseGeneratedLearnLabJson("not json", "Q-099"));
     assert.throws(() =>

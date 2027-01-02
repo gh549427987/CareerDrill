@@ -743,39 +743,94 @@ const GenericDiagramSvg: React.FC<{ spec: LearnLabSpec; stepIndex: number }> = (
   const hi = new Set(activeStep?.highlightIds ?? []);
 
   if (spec.diagramKind === "pipeline" && spec.pipelineNodes && spec.pipelineNodes.length > 0) {
-    const nodes = spec.pipelineNodes.slice(0, 5);
+    const nodes = spec.pipelineNodes.slice(0, 8);
+    if (nodes.length >= 5) {
+      const cols = Math.ceil(nodes.length / 2);
+      const gapX = 18;
+      const gapY = 24;
+      const padX = 32;
+      const padY = 26;
+      const totalW = 680 - padX * 2;
+      const nodeW = Math.floor((totalW - gapX * (cols - 1)) / cols);
+      const nodeH = 112;
+      const h = padY * 2 + nodeH * 2 + gapY;
+      return (
+        <svg viewBox={`0 0 680 ${h}`} className="cd-learn-svg" role="img" aria-label={spec.title}>
+          <SvgDefs />
+          <rect x="0" y="0" width="680" height={h} rx="16" className="cd-svg-bg" />
+          {nodes.map((node, i) => {
+            const row = Math.floor(i / cols);
+            const col = i % cols;
+            const x = padX + col * (nodeW + gapX);
+            const y = padY + row * (nodeH + gapY);
+            const isHi = hi.size > 0 ? hi.has(node.id) : i === Math.min(stepIndex, nodes.length - 1);
+            const hasRightArrow = col < cols - 1 && i + 1 < nodes.length;
+            return (
+              <g key={node.id} opacity={isHi ? 1 : 0.62}>
+                <rect
+                  x={x}
+                  y={y}
+                  width={nodeW}
+                  height={nodeH}
+                  rx="14"
+                  className={isHi ? "cd-svg-panel-accent cd-svg-pulse" : "cd-svg-panel"}
+                />
+                <circle cx={x + nodeW / 2} cy={y + 28} r="12" className={isHi ? toneFill(node.tone) : "cd-svg-fill-muted-solid"} />
+                <text x={x + nodeW / 2} y={y + 32} textAnchor="middle" className="cd-svg-on-solid">{i + 1}</text>
+                <text x={x + nodeW / 2} y={y + 62} textAnchor="middle" className="cd-svg-label">{node.title}</text>
+                {node.sub && (
+                  <text x={x + nodeW / 2} y={y + 86} textAnchor="middle" className="cd-svg-muted">{node.sub}</text>
+                )}
+                {hasRightArrow && (
+                  <line
+                    x1={x + nodeW + 2}
+                    y1={y + nodeH / 2}
+                    x2={x + nodeW + gapX - 3}
+                    y2={y + nodeH / 2}
+                    strokeWidth="2.2"
+                    strokeDasharray="4 3"
+                    className="cd-svg-stroke-primary cd-svg-flow"
+                    markerEnd="url(#cd-arr-primary)"
+                  />
+                )}
+              </g>
+            );
+          })}
+        </svg>
+      );
+    }
     const gap = 22;
     const totalW = 612;
     const nodeW = Math.floor((totalW - gap * (nodes.length - 1)) / nodes.length);
     return (
-      <svg viewBox="0 0 680 248" className="cd-learn-svg" role="img" aria-label={spec.title}>
+      <svg viewBox="0 0 680 236" className="cd-learn-svg" role="img" aria-label={spec.title}>
         <SvgDefs />
-        <rect x="0" y="0" width="680" height="248" rx="16" className="cd-svg-bg" />
+        <rect x="0" y="0" width="680" height="236" rx="16" className="cd-svg-bg" />
         {nodes.map((node, i) => {
           const x = 34 + i * (nodeW + gap);
           const isHi = hi.size > 0 ? hi.has(node.id) : i === Math.min(stepIndex, nodes.length - 1);
           return (
-            <g key={node.id} opacity={isHi ? 1 : 0.52}>
+            <g key={node.id} opacity={isHi ? 1 : 0.6}>
               <rect
                 x={x}
-                y="62"
+                y="58"
                 width={nodeW}
                 height="120"
                 rx="14"
                 className={isHi ? "cd-svg-panel-accent cd-svg-pulse" : "cd-svg-panel"}
               />
-              <circle cx={x + nodeW / 2} cy="92" r="12" className={isHi ? toneFill(node.tone) : "cd-svg-fill-muted-solid"} />
-              <text x={x + nodeW / 2} y="96" textAnchor="middle" className="cd-svg-on-solid">{i + 1}</text>
-              <text x={x + nodeW / 2} y="128" textAnchor="middle" className="cd-svg-label">{node.title}</text>
+              <circle cx={x + nodeW / 2} cy="88" r="12" className={isHi ? toneFill(node.tone) : "cd-svg-fill-muted-solid"} />
+              <text x={x + nodeW / 2} y="92" textAnchor="middle" className="cd-svg-on-solid">{i + 1}</text>
+              <text x={x + nodeW / 2} y="124" textAnchor="middle" className="cd-svg-label">{node.title}</text>
               {node.sub && (
-                <text x={x + nodeW / 2} y="152" textAnchor="middle" className="cd-svg-muted">{node.sub}</text>
+                <text x={x + nodeW / 2} y="148" textAnchor="middle" className="cd-svg-muted">{node.sub}</text>
               )}
               {i < nodes.length - 1 && (
                 <line
                   x1={x + nodeW + 2}
-                  y1="122"
+                  y1="118"
                   x2={x + nodeW + gap - 4}
-                  y2="122"
+                  y2="118"
                   strokeWidth="2.5"
                   strokeDasharray="4 3"
                   className="cd-svg-stroke-primary cd-svg-flow"
@@ -790,11 +845,12 @@ const GenericDiagramSvg: React.FC<{ spec: LearnLabSpec; stepIndex: number }> = (
   }
 
   if (spec.diagramKind === "compare" && spec.compareData) {
-    const rows = spec.compareData.rows.slice(0, 4);
+    const rows = spec.compareData.rows.slice(0, 8);
+    const h = Math.max(248, 76 + rows.length * 42 + 16);
     return (
-      <svg viewBox="0 0 680 248" className="cd-learn-svg" role="img" aria-label={spec.title}>
+      <svg viewBox={`0 0 680 ${h}`} className="cd-learn-svg" role="img" aria-label={spec.title}>
         <SvgDefs />
-        <rect x="0" y="0" width="680" height="248" rx="16" className="cd-svg-bg" />
+        <rect x="0" y="0" width="680" height={h} rx="16" className="cd-svg-bg" />
         <rect x="190" y="20" width="218" height="32" rx="10" className="cd-svg-fill-primary" />
         <text x="299" y="41" textAnchor="middle" className="cd-svg-on-solid">{spec.compareData.leftTitle}</text>
         <rect x="424" y="20" width="222" height="32" rx="10" className="cd-svg-fill-ok" />
@@ -803,7 +859,7 @@ const GenericDiagramSvg: React.FC<{ spec: LearnLabSpec; stepIndex: number }> = (
           const y = 66 + i * 42;
           const isHi = hi.size > 0 ? hi.has(row.id) : i === stepIndex % rows.length;
           return (
-            <g key={row.id} opacity={isHi ? 1 : 0.55}>
+            <g key={row.id} opacity={isHi ? 1 : 0.62}>
               <rect x="34" y={y} width="612" height="34" rx="10" className={isHi ? "cd-svg-panel-accent cd-svg-pulse" : "cd-svg-panel"} />
               <text x="52" y={y + 21} className="cd-svg-label">{row.aspect}</text>
               <text x="299" y={y + 21} textAnchor="middle" className="cd-svg-muted">{row.left}</text>
@@ -816,19 +872,20 @@ const GenericDiagramSvg: React.FC<{ spec: LearnLabSpec; stepIndex: number }> = (
   }
 
   if (spec.diagramKind === "timeline" && spec.timelineLanes && spec.timelineLanes.length > 0) {
-    const lanes = spec.timelineLanes.slice(0, 4);
+    const lanes = spec.timelineLanes.slice(0, 6);
     const marker = spec.timelineMarker;
+    const h = Math.max(248, 56 + lanes.length * 46 + 18);
     return (
-      <svg viewBox="0 0 680 248" className="cd-learn-svg" role="img" aria-label={spec.title}>
+      <svg viewBox={`0 0 680 ${h}`} className="cd-learn-svg" role="img" aria-label={spec.title}>
         <SvgDefs />
-        <rect x="0" y="0" width="680" height="248" rx="16" className="cd-svg-bg" />
+        <rect x="0" y="0" width="680" height={h} rx="16" className="cd-svg-bg" />
         {marker && (
           <g>
             <line
               x1={150 + (marker.pct / 100) * 480}
               y1="26"
               x2={150 + (marker.pct / 100) * 480}
-              y2="218"
+              y2={h - 24}
               strokeDasharray="6 4"
               strokeWidth="2"
               className="cd-svg-stroke-error"
@@ -844,7 +901,7 @@ const GenericDiagramSvg: React.FC<{ spec: LearnLabSpec; stepIndex: number }> = (
           const w = Math.max(24, (Math.max(5, Math.min(100, lane.widthPct)) / 100) * 480);
           const isHi = hi.size > 0 ? hi.has(lane.id) : i === stepIndex % lanes.length;
           return (
-            <g key={lane.id} opacity={isHi ? 1 : 0.55}>
+            <g key={lane.id} opacity={isHi ? 1 : 0.62}>
               <text x="138" y={y + 20} textAnchor="end" className="cd-svg-label">{lane.label}</text>
               <rect x="150" y={y} width="480" height="30" rx="9" className="cd-svg-track" />
               <rect x={x} y={y} width={Math.min(630 - x, w)} height="30" rx="9" className={`${toneFill(lane.tone)} ${isHi ? "cd-svg-pulse" : ""}`} />
@@ -858,17 +915,18 @@ const GenericDiagramSvg: React.FC<{ spec: LearnLabSpec; stepIndex: number }> = (
     );
   }
 
-  const layers = (spec.layerItems ?? []).slice(0, 5);
+  const layers = (spec.layerItems ?? []).slice(0, 8);
+  const lh = Math.max(248, 36 + layers.length * 42 + 20);
   return (
-    <svg viewBox="0 0 680 248" className="cd-learn-svg" role="img" aria-label={spec.title}>
+    <svg viewBox={`0 0 680 ${lh}`} className="cd-learn-svg" role="img" aria-label={spec.title}>
       <SvgDefs />
-      <rect x="0" y="0" width="680" height="248" rx="16" className="cd-svg-bg" />
-      <line x1="60" y1="36" x2="60" y2="212" strokeWidth="3" strokeDasharray="6 4" className="cd-svg-stroke-primary cd-svg-flow" markerEnd="url(#cd-arr-primary)" />
+      <rect x="0" y="0" width="680" height={lh} rx="16" className="cd-svg-bg" />
+      <line x1="60" y1="36" x2="60" y2={lh - 30} strokeWidth="3" strokeDasharray="6 4" className="cd-svg-stroke-primary cd-svg-flow" markerEnd="url(#cd-arr-primary)" />
       {layers.map((layer, i) => {
         const y = 26 + i * 42;
         const isHi = hi.size > 0 ? hi.has(layer.id) : i === stepIndex % Math.max(1, layers.length);
         return (
-          <g key={layer.id} opacity={isHi ? 1 : 0.5}>
+          <g key={layer.id} opacity={isHi ? 1 : 0.62}>
             <rect x="92" y={y} width="552" height="34" rx="10" className={isHi ? "cd-svg-panel-accent cd-svg-pulse" : "cd-svg-panel"} />
             <circle cx="60" cy={y + 17} r="8" className={isHi ? toneFill(layer.tone) : "cd-svg-fill-muted-solid"} />
             <text x="114" y={y + 22} className="cd-svg-label">{layer.title}</text>

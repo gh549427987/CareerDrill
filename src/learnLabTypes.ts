@@ -99,6 +99,7 @@ export interface LearnLabSpec {
   keyFacts: LearnKeyFact[];
   sections: LearnExplanationSection[];
   interviewTips: string[];
+  sourceDocs?: string[];
   pipelineNodes?: LearnPipelineNode[];
   compareData?: LearnCompareData;
   layerItems?: LearnLayerItem[];

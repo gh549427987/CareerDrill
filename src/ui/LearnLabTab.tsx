@@ -8,6 +8,7 @@ import {
   Loader2,
   Pause,
   Play,
+  RefreshCw,
   Search,
   Sparkles
 } from "lucide-react";
@@ -275,6 +276,25 @@ export const LearnLabTab: React.FC<{
                     )}
                   </div>
                   <div className="cd-row-gap-xs cd-wrap">
+                    {activeSpec?.source === "ai-cached" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={isGenerating}
+                        data-testid="learn-regenerate-btn"
+                        title="结合最新 OB 知识库文档重新生成本题原理图解"
+                        onClick={() =>
+                          void ctrl.generateAndCacheLearnLab(activeQuestion)
+                        }
+                      >
+                        {isGenerating ? (
+                          <Loader2 size={13} className="cd-spin" />
+                        ) : (
+                          <RefreshCw size={13} />
+                        )}
+                        重新生成
+                      </Button>
+                    )}
                     {onJumpToStudio && (
                       <Button
                         variant="outline"
@@ -334,7 +354,20 @@ export const LearnLabTab: React.FC<{
                     {/* Animated Principle Diagram Frame */}
                     <div className="cd-learn-diagram-frame">
                       <div className="cd-learn-diagram-head">
-                        <span className="cd-bold">{activeSpec.title}</span>
+                        <div className="cd-row-gap-xs cd-wrap">
+                          <span className="cd-bold">{activeSpec.title}</span>
+                          {activeSpec.sourceDocs && activeSpec.sourceDocs.length > 0 && (
+                            <Badge
+                              variant="outline"
+                              title={`参考来源：${activeSpec.sourceDocs.join("、")}`}
+                            >
+                              依据 OB 库：{activeSpec.sourceDocs[0]}
+                              {activeSpec.sourceDocs.length > 1
+                                ? ` 等 ${activeSpec.sourceDocs.length} 份`
+                                : ""}
+                            </Badge>
+                          )}
+                        </div>
                         <button
                           type="button"
                           className={`cd-learn-play-btn ${
