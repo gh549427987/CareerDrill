@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   BookOpen,
   CheckCircle2,
   Lightbulb,
@@ -38,7 +39,10 @@ function prefersReducedMotion(): boolean {
   }
 }
 
-export const LearnLabTab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
+export const LearnLabTab: React.FC<{
+  ctrl: DrillController;
+  onJumpToStudio?: (qid: string) => void;
+}> = ({ ctrl, onJumpToStudio }) => {
   useController(ctrl);
   const questions = ctrl.plugin.questions;
 
@@ -95,6 +99,26 @@ export const LearnLabTab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
 
   const activeQuestion =
     questions.find((q) => q.id === activeQid) ?? filteredQuestions[0] ?? null;
+
+  // Consume navigation target jumped from StudioTab ("去学习工坊")
+  useEffect(() => {
+    const targetId = ctrl.learnTargetQid;
+    if (!targetId) return;
+    const targetQ = questions.find((q) => q.id === targetId);
+    ctrl.setLearnTargetQuestion(null);
+    if (!targetQ) return;
+    setSearch("");
+    if (sectionFilter !== "ALL" && sectionFilter !== targetQ.section) {
+      setSectionFilter(targetQ.section);
+    }
+    setActiveQid(targetQ.id);
+    window.requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-learn-qid="${targetQ.id}"]`);
+      if (el && typeof (el as HTMLElement).scrollIntoView === "function") {
+        (el as HTMLElement).scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    });
+  }, [ctrl.learnTargetQid, questions, sectionFilter]);
   const activeSpec = activeQuestion
     ? ctrl.getLearnLabSpec(activeQuestion.id)
     : null;
@@ -190,6 +214,7 @@ export const LearnLabTab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                   key={q.id}
                   type="button"
                   role="listitem"
+                  data-learn-qid={q.id}
                   className={`cd-learn-deck-item ${isActive ? "is-active" : ""} ${
                     mastered ? "is-mastered" : ""
                   }`}
@@ -249,27 +274,39 @@ export const LearnLabTab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                       <Badge variant="green">已学懂</Badge>
                     )}
                   </div>
-                  <Button
-                    variant={
-                      activeProgress?.status === "mastered"
-                        ? "outline"
-                        : "default"
-                    }
-                    size="sm"
-                    onClick={() =>
-                      void ctrl.setLearnProgress(
-                        activeQuestion.id,
+                  <div className="cd-row-gap-xs cd-wrap">
+                    {onJumpToStudio && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        data-testid="learn-jump-studio-btn"
+                        onClick={() => onJumpToStudio(activeQuestion.id)}
+                      >
+                        去刷这题 <ArrowRight size={13} />
+                      </Button>
+                    )}
+                    <Button
+                      variant={
                         activeProgress?.status === "mastered"
-                          ? "learning"
-                          : "mastered"
-                      )
-                    }
-                  >
-                    <CheckCircle2 size={13} />
-                    {activeProgress?.status === "mastered"
-                      ? "取消已学懂"
-                      : "标记已学懂"}
-                  </Button>
+                          ? "outline"
+                          : "default"
+                      }
+                      size="sm"
+                      onClick={() =>
+                        void ctrl.setLearnProgress(
+                          activeQuestion.id,
+                          activeProgress?.status === "mastered"
+                            ? "learning"
+                            : "mastered"
+                        )
+                      }
+                    >
+                      <CheckCircle2 size={13} />
+                      {activeProgress?.status === "mastered"
+                        ? "取消已学懂"
+                        : "标记已学懂"}
+                    </Button>
+                  </div>
                 </div>
                 <CardTitle className="cd-q-headline">
                   {activeQuestion.question}

@@ -7067,11 +7067,16 @@ html.theme-dark .cd-app[data-redesign^="atelier"][data-palette="ink"][data-theme
    - Smooth GPU-sliding tab indicator + smooth collapse
    ============================================================ */
 .cd-app[data-redesign^="atelier"] {
-  --atelier-max-w: 960px;
+  --atelier-max-w: 80%;
+}
+
+@media (max-width: 1140px) {
+  .cd-app[data-redesign^="atelier"] {
+    --atelier-max-w: 94%;
+  }
 }
 
 .cd-app[data-redesign="atelier-zen"] {
-  --atelier-max-w: 880px;
   --cd-radius: 20px;
   --cd-radius-sm: 12px;
   --cd-shadow: 0 1px 3px rgba(15, 12, 10, 0.03), 0 10px 30px rgba(15, 12, 10, 0.04);

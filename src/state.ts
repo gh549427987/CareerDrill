@@ -580,6 +580,12 @@ export class DrillController {
 
   generatingLabQid: string | null = null;
   labGenerateError: string | null = null;
+  learnTargetQid: string | null = null;
+
+  setLearnTargetQuestion(questionId: string | null): void {
+    this.learnTargetQid = questionId;
+    this.notify();
+  }
 
   getLearnLabSpec(questionId: string): LearnLabSpec | null {
     return (

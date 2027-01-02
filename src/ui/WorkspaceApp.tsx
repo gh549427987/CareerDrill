@@ -799,7 +799,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
             }`}
           >
             <div key={tab} className="cd-tab-stage">
-            {tab === "learn" && <LearnLabTab ctrl={ctrl} />}
+            {tab === "learn" && <LearnLabTab ctrl={ctrl} onJumpToStudio={(qid) => { if (ctrl.jumpToQuestionId(qid)) jumpToStudio(true); }} />}
             {tab === "studio" && (
               <StudioTab
                 ctrl={ctrl}
@@ -829,6 +829,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                 cheatSheetBtnRef={cheatSheetBtnRef}
                 focusMode={focusMode}
                 onToggleFocusMode={() => setFocusMode((v) => !v)}
+                onJumpToLearn={(qid) => { ctrl.setLearnTargetQuestion(qid); setTab("learn"); }}
               />
             )}
 

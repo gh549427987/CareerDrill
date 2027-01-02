@@ -18,6 +18,7 @@ import {
   GitCompare,
   History,
   LayoutList,
+  Lightbulb,
   Loader2,
   Send,
   Settings,
@@ -106,6 +107,7 @@ export interface StudioTabProps {
   cheatSheetBtnRef?: React.RefObject<HTMLButtonElement>;
   focusMode?: boolean;
   onToggleFocusMode?: () => void;
+  onJumpToLearn?: (qid: string) => void;
 }
 
 export const StudioTab: React.FC<StudioTabProps> = ({
@@ -135,7 +137,8 @@ export const StudioTab: React.FC<StudioTabProps> = ({
   onOpenCheatSheet,
   cheatSheetBtnRef,
   focusMode = false,
-  onToggleFocusMode
+  onToggleFocusMode,
+  onJumpToLearn
 }) => {
   const [showQRules, setShowQRules] = useState(false);
   const [showFrameworkDrawer, setShowFrameworkDrawer] = useState(false);
@@ -627,6 +630,18 @@ export const StudioTab: React.FC<StudioTabProps> = ({
                   {copiedAskAi ? <Check size={14} /> : <Copy size={14} />}
                   {copiedAskAi ? "已复制问 AI" : "复制问 AI"}
                 </Button>
+                {onJumpToLearn && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onJumpToLearn(q.id)}
+                    data-testid="studio-jump-learn-btn"
+                    title="跳转到学习工坊查看本题原理图解与通俗讲解"
+                  >
+                    <Lightbulb size={14} /> 去学习工坊
+                  </Button>
+                )}
                 {relatedDocItems.length > 0 && (
                   <Button
                     type="button"
