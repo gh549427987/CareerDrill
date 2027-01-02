@@ -181,6 +181,41 @@ describe("Mode A v2 AI concept diagram generator & store round-trip", () => {
     assert.equal(timelineSpec.timelineMarker?.label, "SLA 200ms");
   });
 
+  it("accepts omitted or string '2' schemaVersion when v2 fields are valid, while rejecting v1 and unknown versions", () => {
+    const validBase = {
+      diagramKind: "pipeline",
+      title: "兼容测试图解",
+      analogy: "就像一条清晰的三站流水线。",
+      steps: [
+        { id: "s1", label: "① 入口", caption: "接收并校验输入" },
+        { id: "s2", label: "② 处理", caption: "完成核心计算" }
+      ],
+      sections: [{ heading: "核心原理", body: "按顺序流转保证清晰可维护。" }],
+      pipelineNodes: [
+        { id: "n1", title: "入口" },
+        { id: "n2", title: "处理" }
+      ]
+    };
+
+    const omittedSpec = genMod.parseGeneratedLearnLabJson(JSON.stringify(validBase), "Q-015");
+    assert.equal(omittedSpec.schemaVersion, 2);
+    assert.equal(omittedSpec.questionId, "Q-015");
+
+    const strVerSpec = genMod.parseGeneratedLearnLabJson(
+      JSON.stringify({ ...validBase, schemaVersion: "2" }),
+      "Q-016"
+    );
+    assert.equal(strVerSpec.schemaVersion, 2);
+    assert.equal(strVerSpec.questionId, "Q-016");
+
+    assert.throws(() =>
+      genMod.parseGeneratedLearnLabJson(JSON.stringify({ ...validBase, schemaVersion: 1 }), "Q-099")
+    );
+    assert.throws(() =>
+      genMod.parseGeneratedLearnLabJson(JSON.stringify({ ...validBase, schemaVersion: 99 }), "Q-099")
+    );
+  });
+
   it("rejects malformed JSON and legacy v1 controls-only JSON", () => {
     assert.throws(() => genMod.parseGeneratedLearnLabJson("not json", "Q-099"));
     assert.throws(() =>

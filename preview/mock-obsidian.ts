@@ -709,6 +709,138 @@ function buildDeterministicEval(promptText: string) {
   };
 }
 
+function buildDeterministicLearnDiagram(promptText: string): Record<string, unknown> {
+  const qidMatch = promptText.match(/题号[：:]\s*([^\s|]+)/);
+  const qTextMatch = promptText.match(/题目[：:]\s*([^\n]+)/);
+  const qid = qidMatch?.[1]?.trim() || "Q-000";
+  const qText = qTextMatch?.[1]?.trim() || `${qid} 核心原理`;
+  const isCompare = /vs|区别|对比/i.test(qText);
+
+  if (isCompare) {
+    return {
+      schemaVersion: 2,
+      title: `${qid} 核心概念对比图解（预览 Mock）`,
+      analogy: `把「${qText.slice(0, 22)}${qText.length > 22 ? "…" : ""}」想象成工厂里的不同分工：先搞清楚各自管什么资源、边界在哪里，再记它们怎么协作。`,
+      diagramKind: "compare",
+      steps: [
+        {
+          id: "s1",
+          label: "① 资源边界",
+          caption: "核心区别先看「是否共享资源」：独立隔离更安全，共享通信更轻量。",
+          highlightIds: ["r1"],
+          tone: "accent"
+        },
+        {
+          id: "s2",
+          label: "② 切换成本",
+          caption: "粒度越细切换越快，但也越依赖调度与并发安全控制。",
+          highlightIds: ["r2"],
+          tone: "ok"
+        },
+        {
+          id: "s3",
+          label: "③ 故障影响",
+          caption: "隔离强的方案崩溃只影响自己；共享内存一旦越界可能连累同组任务。",
+          highlightIds: ["r3"],
+          tone: "warn"
+        }
+      ],
+      keyFacts: [
+        { label: "记忆主线", value: "边界 → 成本", note: "先抓本质差异", tone: "accent" },
+        { label: "高频追问", value: "场景选型", note: "何时用哪一个", tone: "ok" },
+        { label: "缓存状态", value: "离线已缓存", note: "预览 Mock 生成", tone: "warn" }
+      ],
+      sections: [
+        {
+          heading: "一句话抓本质（预览 Mock 示例）",
+          badge: "核心拆解",
+          body: `这道题考察的是对「${qText}」的结构化区分能力。回答时不要背字典定义，先按「资源隔离、切换开销、故障半径」三个维度拉开对比。`,
+          bullets: [
+            "真正上线到 Obsidian 并接通 AGY CLI / LLM API 后，这里会生成贴合本题具体术语的专属图解。",
+            "本预览沙盒零外部请求，返回确定性 Mock 数据仅用于验证渲染与缓存闭环。"
+          ]
+        },
+        {
+          heading: "怎么回答最不容易被追问卡住",
+          badge: "避坑重点",
+          body: "说完对比表格后主动补一个真实工程取舍例子（例如稳定性优先选隔离、高并发 IO 选轻量协同），面试官会立刻觉得你是懂落地的。",
+          bullets: [
+            "先说结论，再给 2–3 条对照维度。",
+            "结尾落到「测试视角下怎么验边界与故障隔离」。"
+          ]
+        }
+      ],
+      interviewTips: [
+        "对比类题目固定套路：一句话定位 → 3 个对比维度 → 典型使用场景。",
+        "正式环境点击生成后，数据会永久缓存在 _drill_data/learn-labs/<Q-ID>.json。"
+      ],
+      compareData: {
+        leftTitle: "重隔离方案",
+        rightTitle: "轻协同方案",
+        rows: [
+          { id: "r1", aspect: "资源边界", left: "独立空间 / 强隔离", right: "共享上下文 / 易通信" },
+          { id: "r2", aspect: "切换成本", left: "开销较高", right: "轻量快速" },
+          { id: "r3", aspect: "故障半径", left: "局部可控", right: "需防并发污染" }
+        ]
+      }
+    };
+  }
+
+  return {
+    schemaVersion: 2,
+    title: `${qid} 原理链路图解（预览 Mock）`,
+    analogy: `理解「${qText.slice(0, 22)}${qText.length > 22 ? "…" : ""}」就像看一条流水线：请求从入口进来，逐站校验和处理，哪一站慢或出错就在哪一站亮红灯。`,
+    diagramKind: "pipeline",
+    steps: [
+      {
+        id: "s1",
+        label: "① 输入与边界",
+        caption: "先看输入怎么进来、有哪些合法/异常边界和前置校验。",
+        highlightIds: ["n1"],
+        tone: "accent"
+      },
+      {
+        id: "s2",
+        label: "② 核心处理",
+        caption: "中间层负责核心逻辑与状态流转，重点关注并发与幂等。",
+        highlightIds: ["n2"],
+        tone: "ok"
+      },
+      {
+        id: "s3",
+        label: "③ 异常兜底",
+        caption: "最后看超时、重试、降级与日志证据是否能形成闭环。",
+        highlightIds: ["n3"],
+        tone: "warn"
+      }
+    ],
+    keyFacts: [
+      { label: "拆解顺序", value: "输入→核心→兜底", note: "通用链路模板", tone: "accent" },
+      { label: "缓存状态", value: "离线已缓存", note: "预览 Mock 生成", tone: "ok" }
+    ],
+    sections: [
+      {
+        heading: "通用原理拆解（预览 Mock 示例）",
+        badge: "预览演示",
+        body: `围绕「${qText}」，建议沿数据流向一步步梳理：谁触发、经过哪些节点、失败时怎么保护系统并留下可定位日志。`,
+        bullets: [
+          "接通真实 AGY CLI / LLM API 后会替换为针对本题的深度通俗图解。",
+          "本次结果仅在预览内存沙盒中演示生成 → 渲染 → 缓存完整流程。"
+        ]
+      }
+    ],
+    interviewTips: [
+      "顺着流水线节点讲清主路径，再补 1–2 个异常兜底与监控指标。",
+      "正式环境会持久化保存到 _drill_data/learn-labs/<Q-ID>.json，二次打开 0 token。"
+    ],
+    pipelineNodes: [
+      { id: "n1", title: "输入校验", sub: "边界 / 合法性", tone: "accent" },
+      { id: "n2", title: "核心处理", sub: "状态 / 并发", tone: "ok" },
+      { id: "n3", title: "兜底监控", sub: "降级 / 证据", tone: "warn" }
+    ]
+  };
+}
+
 function extractPromptFromBody(body?: string): string {
   if (!body) return "";
   try {
@@ -760,8 +892,13 @@ export async function requestUrl(
 
   const promptText = extractPromptFromBody(param.body);
   mockState.lastPrompt = promptText;
-  const evalObj = buildDeterministicEval(promptText);
-  const contentStr = JSON.stringify(evalObj);
+  const isLearnDiagramPrompt =
+    promptText.includes("可视化原理图解") &&
+    promptText.includes('"diagramKind"');
+  const payloadObj = isLearnDiagramPrompt
+    ? buildDeterministicLearnDiagram(promptText)
+    : buildDeterministicEval(promptText);
+  const contentStr = JSON.stringify(payloadObj);
 
   if (url.includes(":generateContent")) {
     const geminiPayload = {

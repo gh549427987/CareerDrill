@@ -152,7 +152,20 @@ export function parseGeneratedLearnLabJson(
   const obj = extractJsonObject(rawText);
 
   // Reject legacy v1 interactive-lab JSON (controls-only) cleanly
-  if (obj.schemaVersion !== 2) {
+  if (
+    obj.schemaVersion === 1 ||
+    obj.schemaVersion === "1" ||
+    (!obj.diagramKind && Array.isArray(obj.controls))
+  ) {
+    throw new Error("检测到旧版实验台缓存格式（v1），请重新生成新版原理图解。");
+  }
+
+  // Tolerate missing or string "2" schemaVersion when LLM outputs a valid v2 concept payload
+  if (
+    obj.schemaVersion !== undefined &&
+    obj.schemaVersion !== 2 &&
+    obj.schemaVersion !== "2"
+  ) {
     throw new Error("原理图解配置版本不兼容（需要 schemaVersion: 2）。");
   }
 
