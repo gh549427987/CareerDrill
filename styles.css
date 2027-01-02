@@ -8438,9 +8438,33 @@ html.theme-dark .cd-app[data-redesign="atelier-3d"] .cd-theme-picker-popover {
    LEARN LAB WORKBENCH (学习工坊 · 4 Interactive Engines)
    Zero hardcoded white/black hex; pure semantic tokens.
    ============================================================ */
-@media (max-width: 1280px) {
+.cd-app[data-redesign^="atelier"] .cd-navbar {
+  padding: 10px 16px;
+  gap: 8px;
+}
+
+.cd-app[data-redesign^="atelier"] .cd-navbar-tabs .cd-tabs-trigger {
+  padding: 0 9px;
+  font-size: 12.5px;
+  gap: 5px;
+}
+
+.cd-app[data-redesign^="atelier"] .cd-navbar-right {
+  gap: 5px;
+}
+
+.cd-app[data-redesign^="atelier"] .cd-card:has(.cd-select-popover) {
+  position: relative;
+  z-index: 55;
+}
+
+.cd-app .cd-select-popover {
+  z-index: 90;
+}
+
+@media (max-width: 1320px) {
   .cd-app .cd-navbar-tabs .cd-tabs-trigger {
-    padding: 0 8px;
+    padding: 0 7px;
     font-size: 12px;
     gap: 4px;
   }
@@ -8864,7 +8888,8 @@ html.theme-dark .cd-app[data-redesign="atelier-3d"] .cd-theme-picker-popover {
 
 @media (min-width: 1141px) {
   .cd-workspace-scroll:has(.cd-learn-shell) {
-    overflow: hidden;
+    overflow: hidden !important;
+    scrollbar-gutter: auto;
     padding-bottom: 0;
     display: flex;
     flex-direction: column;
@@ -8907,7 +8932,6 @@ html.theme-dark .cd-app[data-redesign="atelier-3d"] .cd-theme-picker-popover {
     min-height: 0;
     overflow-y: auto;
     overflow-anchor: none;
-    scrollbar-gutter: stable;
     padding: 20px 20px 96px 10px;
     margin: -20px -20px 0 -10px;
   }
