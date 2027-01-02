@@ -2,12 +2,16 @@ import { spawn } from "child_process";
 import { requestUrl } from "obsidian";
 import { resolveAgyBinary } from "./engine";
 import type {
-  LabControl,
-  LabDiagnosisRule,
-  LabRuleClause,
-  LabSeverity,
-  LearnLabEngine,
-  LearnLabSpec
+  LearnCompareData,
+  LearnDiagramKind,
+  LearnExplanationSection,
+  LearnKeyFact,
+  LearnLabSpec,
+  LearnLayerItem,
+  LearnPipelineNode,
+  LearnTimelineLane,
+  LearnTone,
+  LearnWalkthroughStep
 } from "./learnLabTypes";
 import type {
   CareerDrillSettings,
@@ -15,22 +19,14 @@ import type {
   SpokenGuideEntry
 } from "./types";
 
-const ALLOWED_ENGINES = new Set<LearnLabEngine>([
-  "signal-lab",
-  "profiler-lab",
-  "layer-lab"
+const ALLOWED_GENERIC_KINDS = new Set<LearnDiagramKind>([
+  "pipeline",
+  "compare",
+  "layers",
+  "timeline"
 ]);
 
-const ALLOWED_OPS = new Set<LabRuleClause["op"]>([
-  "eq",
-  "neq",
-  "gt",
-  "gte",
-  "lt",
-  "lte"
-]);
-
-const ALLOWED_SEVERITIES = new Set<LabSeverity>(["ok", "warn", "error"]);
+const ALLOWED_TONES = new Set<LearnTone>(["ok", "warn", "error", "accent"]);
 
 function safeStr(raw: unknown, maxLen: number): string {
   return String(raw ?? "")
@@ -44,6 +40,10 @@ function safeId(raw: unknown, fallback: string): string {
     .replace(/[^a-zA-Z0-9_-]/g, "")
     .slice(0, 32);
   return cleaned || fallback;
+}
+
+function safeTone(raw: unknown, fallback: LearnTone = "accent"): LearnTone {
+  return ALLOWED_TONES.has(raw as LearnTone) ? (raw as LearnTone) : fallback;
 }
 
 function extractJsonObject(raw: string): Record<string, unknown> {
@@ -72,90 +72,74 @@ function extractJsonObject(raw: string): Record<string, unknown> {
     const parsed = tryParse(trimmed.slice(first, last + 1));
     if (parsed) return parsed;
   }
-  throw new Error("未能从 AI 响应中提取合法 JSON 实验台配置。");
+  throw new Error("未能从 AI 响应中提取合法 JSON 原理图解配置。");
 }
 
-function sanitizeControls(raw: unknown): LabControl[] {
+function sanitizeSteps(raw: unknown): LearnWalkthroughStep[] {
   if (!Array.isArray(raw)) return [];
-  const out: LabControl[] = [];
-  for (let i = 0; i < Math.min(6, raw.length); i++) {
+  const out: LearnWalkthroughStep[] = [];
+  for (let i = 0; i < Math.min(4, raw.length); i++) {
     const item = raw[i] as Record<string, unknown> | null;
     if (!item || typeof item !== "object") continue;
-    const id = safeId(item.id, `ctrl_${i}`);
-    const label = safeStr(item.label, 48);
-    if (!label) continue;
-    if (item.kind === "slider") {
-      const min = Number.isFinite(Number(item.min)) ? Number(item.min) : 0;
-      const max =
-        Number.isFinite(Number(item.max)) && Number(item.max) > min
-          ? Number(item.max)
-          : min + 10;
-      const step =
-        Number.isFinite(Number(item.step)) && Number(item.step) > 0
-          ? Number(item.step)
-          : 1;
-      const def = Number.isFinite(Number(item.defaultValue))
-        ? Math.min(max, Math.max(min, Number(item.defaultValue)))
-        : min;
-      out.push({
-        kind: "slider",
-        id,
-        label,
-        min,
-        max,
-        step,
-        defaultValue: def,
-        unit: safeStr(item.unit, 10) || undefined
-      });
-    } else if (item.kind === "toggle") {
-      out.push({
-        kind: "toggle",
-        id,
-        label,
-        defaultValue: item.defaultValue === true
-      });
-    } else if (item.kind === "choice" && Array.isArray(item.options)) {
-      const options = item.options
-        .slice(0, 4)
-        .map((opt) => {
-          const o = opt as Record<string, unknown>;
-          return {
-            value: safeStr(o?.value, 32),
-            label: safeStr(o?.label, 36)
-          };
-        })
-        .filter((o) => o.value && o.label);
-      if (options.length >= 2) {
-        const def = options.some((o) => o.value === item.defaultValue)
-          ? String(item.defaultValue)
-          : options[0].value;
-        out.push({ kind: "choice", id, label, options, defaultValue: def });
-      }
-    }
+    const label = safeStr(item.label, 32);
+    const caption = safeStr(item.caption, 220);
+    if (!label || !caption) continue;
+    const highlightIds = Array.isArray(item.highlightIds)
+      ? item.highlightIds
+          .slice(0, 6)
+          .map((id) => safeId(id, ""))
+          .filter(Boolean)
+      : undefined;
+    out.push({
+      id: safeId(item.id, `step_${i}`),
+      label,
+      caption,
+      highlightIds: highlightIds && highlightIds.length > 0 ? highlightIds : undefined,
+      tone: safeTone(item.tone, "accent")
+    });
   }
   return out;
 }
 
-function sanitizeClauses(
-  raw: unknown,
-  validControlIds: Set<string>
-): LabRuleClause[] {
+function sanitizeKeyFacts(raw: unknown): LearnKeyFact[] {
   if (!Array.isArray(raw)) return [];
-  const out: LabRuleClause[] = [];
-  for (const c of raw.slice(0, 6)) {
-    const item = c as Record<string, unknown> | null;
+  const out: LearnKeyFact[] = [];
+  for (let i = 0; i < Math.min(4, raw.length); i++) {
+    const item = raw[i] as Record<string, unknown> | null;
     if (!item || typeof item !== "object") continue;
-    const controlId = String(item.controlId ?? "");
-    const op = String(item.op ?? "") as LabRuleClause["op"];
-    if (!validControlIds.has(controlId) || !ALLOWED_OPS.has(op)) continue;
-    const v = item.value;
-    if (typeof v !== "number" && typeof v !== "boolean" && typeof v !== "string") {
-      continue;
-    }
+    const label = safeStr(item.label, 32);
+    const value = safeStr(item.value, 32);
+    if (!label || !value) continue;
     out.push({
-      controlId,
-      op,
-      value: typeof v === "string" ? safeStr(v, 48) : v
+      label,
+      value,
+      note: safeStr(item.note, 48) || undefined,
+      tone: safeTone(item.tone, "accent")
+    });
+  }
+  return out;
+}
+
+function sanitizeSections(raw: unknown): LearnExplanationSection[] {
+  if (!Array.isArray(raw)) return [];
+  const out: LearnExplanationSection[] = [];
+  for (let i = 0; i < Math.min(4, raw.length); i++) {
+    const item = raw[i] as Record<string, unknown> | null;
+    if (!item || typeof item !== "object") continue;
+    const heading = safeStr(item.heading, 64);
+    const body = safeStr(item.body, 360);
+    if (!heading || !body) continue;
+    const bullets = Array.isArray(item.bullets)
+      ? item.bullets
+          .slice(0, 5)
+          .map((b) => safeStr(b, 160))
+          .filter(Boolean)
+      : undefined;
+    out.push({
+      heading,
+      badge: safeStr(item.badge, 24) || undefined,
+      body,
+      bullets: bullets && bullets.length > 0 ? bullets : undefined
     });
   }
   return out;
@@ -166,151 +150,150 @@ export function parseGeneratedLearnLabJson(
   questionId: string
 ): LearnLabSpec {
   const obj = extractJsonObject(rawText);
-  const rawEngine = String(obj.engine ?? "layer-lab") as LearnLabEngine;
-  const engine: LearnLabEngine = ALLOWED_ENGINES.has(rawEngine)
-    ? rawEngine
-    : "layer-lab";
 
-  const controls = sanitizeControls(obj.controls);
-  if (controls.length === 0) {
-    throw new Error("AI 生成的实验台缺少有效控件（controls）。");
-  }
-  const controlIds = new Set(controls.map((c) => c.id));
-
-  const title = safeStr(obj.title, 72) || `${questionId} 互动实验台`;
-  const subtitle = safeStr(obj.subtitle, 140) || "调整参数观察实时现象变化";
-
-  const diagnosisRules: LabDiagnosisRule[] = [];
-  if (Array.isArray(obj.diagnosisRules)) {
-    for (const r of obj.diagnosisRules.slice(0, 6)) {
-      const rule = r as Record<string, unknown> | null;
-      if (!rule) continue;
-      const when = sanitizeClauses(rule.when, controlIds);
-      const headline = safeStr(rule.headline, 100);
-      if (when.length === 0 || !headline) continue;
-      const sev = ALLOWED_SEVERITIES.has(rule.severity as LabSeverity)
-        ? (rule.severity as LabSeverity)
-        : "warn";
-      diagnosisRules.push({
-        when,
-        severity: sev,
-        headline,
-        detail: safeStr(rule.detail, 220)
-      });
-    }
+  // Reject legacy v1 interactive-lab JSON (controls-only) cleanly
+  if (obj.schemaVersion !== 2) {
+    throw new Error("原理图解配置版本不兼容（需要 schemaVersion: 2）。");
   }
 
-  const defRaw = (obj.defaultDiagnosis ?? {}) as Record<string, unknown>;
-  const defaultDiagnosis = {
-    severity: ALLOWED_SEVERITIES.has(defRaw.severity as LabSeverity)
-      ? (defRaw.severity as LabSeverity)
-      : ("ok" as LabSeverity),
-    headline: safeStr(defRaw.headline, 100) || "调节下方控件开始实验",
-    detail: safeStr(defRaw.detail, 220) || "通过切换开关或拖动滑块触发关键现象。"
-  };
+  const rawKind = String(obj.diagramKind ?? "") as LearnDiagramKind;
+  if (!ALLOWED_GENERIC_KINDS.has(rawKind)) {
+    throw new Error("diagramKind 必须为 pipeline / compare / layers / timeline。");
+  }
 
-  const chalRaw = (obj.challenge ?? {}) as Record<string, unknown>;
-  const challengeWhen = sanitizeClauses(chalRaw.when, controlIds);
-  const firstCtrl = controls[0];
-  const fallbackClause: LabRuleClause =
-    firstCtrl.kind === "toggle"
-      ? { controlId: firstCtrl.id, op: "eq", value: !firstCtrl.defaultValue }
-      : firstCtrl.kind === "slider"
-        ? {
-            controlId: firstCtrl.id,
-            op: "gte",
-            value: Math.round((firstCtrl.min + firstCtrl.max) / 2)
-          }
-        : {
-            controlId: firstCtrl.id,
-            op: "neq",
-            value: firstCtrl.defaultValue
-          };
+  const title = safeStr(obj.title, 72) || `${questionId} 原理图解`;
+  const analogy = safeStr(obj.analogy, 240);
+  if (!analogy) {
+    throw new Error("原理图解缺少通俗类比（analogy）。");
+  }
 
-  const challenge = {
-    label: safeStr(chalRaw.label, 90) || "动手任务：触发关键现象完成验证",
-    hint: safeStr(chalRaw.hint, 120) || "尝试修改控件组合观察诊断变化",
-    when: challengeWhen.length > 0 ? challengeWhen : [fallbackClause]
-  };
+  const steps = sanitizeSteps(obj.steps);
+  if (steps.length < 2) {
+    throw new Error("原理图解至少需要 2 个分步说明（steps）。");
+  }
 
-  const takeaways = Array.isArray(obj.takeaways)
-    ? obj.takeaways
+  const sections = sanitizeSections(obj.sections);
+  if (sections.length < 1) {
+    throw new Error("原理图解缺少正文讲解模块（sections）。");
+  }
+
+  const keyFacts = sanitizeKeyFacts(obj.keyFacts);
+  const interviewTips = Array.isArray(obj.interviewTips)
+    ? obj.interviewTips
         .slice(0, 4)
-        .map((t) => safeStr(t, 160))
+        .map((t) => safeStr(t, 180))
         .filter(Boolean)
     : [];
 
-  if (engine === "layer-lab") {
-    const rawLayers = Array.isArray(obj.layers) ? obj.layers : [];
-    const layers = rawLayers
-      .slice(0, 6)
-      .map((l, idx) => {
+  const base: LearnLabSpec = {
+    schemaVersion: 2,
+    questionId,
+    source: "ai-cached",
+    title,
+    analogy,
+    diagramKind: rawKind,
+    diagramCaption: safeStr(obj.diagramCaption, 140) || undefined,
+    steps,
+    keyFacts,
+    sections,
+    interviewTips
+  };
+
+  if (rawKind === "pipeline") {
+    const rawNodes = Array.isArray(obj.pipelineNodes) ? obj.pipelineNodes : [];
+    const pipelineNodes: LearnPipelineNode[] = rawNodes
+      .slice(0, 5)
+      .map((n, i) => {
+        const item = n as Record<string, unknown>;
+        return {
+          id: safeId(item?.id, `n_${i}`),
+          title: safeStr(item?.title, 28),
+          sub: safeStr(item?.sub, 32) || undefined,
+          tone: safeTone(item?.tone, "accent")
+        };
+      })
+      .filter((n) => n.title);
+    if (pipelineNodes.length < 2) {
+      throw new Error("pipeline 图解至少需要 2 个 pipelineNodes。");
+    }
+    base.pipelineNodes = pipelineNodes;
+  } else if (rawKind === "compare") {
+    const cmp = (obj.compareData ?? {}) as Record<string, unknown>;
+    const leftTitle = safeStr(cmp.leftTitle, 28) || "方案 A";
+    const rightTitle = safeStr(cmp.rightTitle, 28) || "方案 B";
+    const rowsRaw = Array.isArray(cmp.rows) ? cmp.rows : [];
+    const rows = rowsRaw
+      .slice(0, 4)
+      .map((r, i) => {
+        const item = r as Record<string, unknown>;
+        return {
+          id: safeId(item?.id, `r_${i}`),
+          aspect: safeStr(item?.aspect, 24),
+          left: safeStr(item?.left, 36),
+          right: safeStr(item?.right, 36)
+        };
+      })
+      .filter((r) => r.aspect && (r.left || r.right));
+    if (rows.length < 2) {
+      throw new Error("compare 图解至少需要 2 行对比项（compareData.rows）。");
+    }
+    const compareData: LearnCompareData = { leftTitle, rightTitle, rows };
+    base.compareData = compareData;
+  } else if (rawKind === "layers") {
+    const rawLayers = Array.isArray(obj.layerItems) ? obj.layerItems : [];
+    const layerItems: LearnLayerItem[] = rawLayers
+      .slice(0, 5)
+      .map((l, i) => {
         const item = l as Record<string, unknown>;
         return {
-          id: safeId(item?.id, `layer_${idx}`),
-          label: safeStr(item?.label, 48) || `节点 ${idx + 1}`,
-          sublabel: safeStr(item?.sublabel, 80),
-          controlId: controlIds.has(String(item?.controlId ?? ""))
-            ? String(item.controlId)
-            : undefined,
-          faultNote: safeStr(item?.faultNote, 80) || undefined
+          id: safeId(item?.id, `l_${i}`),
+          title: safeStr(item?.title, 36),
+          sub: safeStr(item?.sub, 48),
+          tag: safeStr(item?.tag, 24) || undefined,
+          tone: safeTone(item?.tone, "accent")
+        };
+      })
+      .filter((l) => l.title);
+    if (layerItems.length < 2) {
+      throw new Error("layers 图解至少需要 2 个层级（layerItems）。");
+    }
+    base.layerItems = layerItems;
+  } else if (rawKind === "timeline") {
+    const rawLanes = Array.isArray(obj.timelineLanes) ? obj.timelineLanes : [];
+    const timelineLanes: LearnTimelineLane[] = rawLanes
+      .slice(0, 4)
+      .map((l, i) => {
+        const item = l as Record<string, unknown>;
+        const startPct = Number.isFinite(Number(item?.startPct))
+          ? Math.max(0, Math.min(90, Number(item.startPct)))
+          : 0;
+        const widthPct = Number.isFinite(Number(item?.widthPct))
+          ? Math.max(8, Math.min(100, Number(item.widthPct)))
+          : 40;
+        return {
+          id: safeId(item?.id, `t_${i}`),
+          label: safeStr(item?.label, 24),
+          startPct,
+          widthPct,
+          valueText: safeStr(item?.valueText, 24),
+          tone: safeTone(item?.tone, "accent")
         };
       })
       .filter((l) => l.label);
-
-    return {
-      questionId,
-      engine: "layer-lab",
-      variant: "generic-layers",
-      title,
-      subtitle,
-      source: "ai-cached",
-      controls,
-      layers:
-        layers.length > 0
-          ? layers
-          : controls.map((c) => ({
-              id: c.id,
-              label: c.label,
-              sublabel: "点击切换状态观察链路影响",
-              controlId: c.id
-            })),
-      diagnosisRules,
-      defaultDiagnosis,
-      challenge,
-      takeaways
-    };
+    if (timelineLanes.length < 2) {
+      throw new Error("timeline 图解至少需要 2 条泳道（timelineLanes）。");
+    }
+    base.timelineLanes = timelineLanes;
+    const mk = obj.timelineMarker as Record<string, unknown> | undefined;
+    if (mk && Number.isFinite(Number(mk.pct))) {
+      base.timelineMarker = {
+        pct: Math.max(10, Math.min(95, Number(mk.pct))),
+        label: safeStr(mk.label, 24) || "阈值线"
+      };
+    }
   }
 
-  if (engine === "profiler-lab") {
-    return {
-      questionId,
-      engine: "profiler-lab",
-      variant: "generic-profiler",
-      title,
-      subtitle,
-      source: "ai-cached",
-      controls,
-      diagnosisRules,
-      defaultDiagnosis,
-      challenge,
-      takeaways
-    };
-  }
-
-  return {
-    questionId,
-    engine: "signal-lab",
-    variant: "generic-bars",
-    title,
-    subtitle,
-    source: "ai-cached",
-    controls,
-    diagnosisRules,
-    defaultDiagnosis,
-    challenge,
-    takeaways
-  };
+  return base;
 }
 
 export function buildLearnLabPrompt(
@@ -319,32 +302,36 @@ export function buildLearnLabPrompt(
 ): string {
   const anchor = guide?.coreConclusion || question.anchor || "";
   return [
-    "你是一名资深的交互式教学前端设计师。请为下面这道面试题设计一个「可动手试错的小实验台」JSON 配置。",
-    "严格只输出一个 JSON 对象（不要 Markdown 解释，不要 HTML，不要代码脚本）。",
+    "你是一名擅长「把晦涩技术讲得小学生都能听懂」的前端教学设计师。请为下面这道面试题设计一份「可视化原理图解 + 通俗讲解」JSON。",
+    "严格只输出一个 JSON 对象（不要 Markdown 解释文字，不要 HTML，不要脚本）。",
     `题号：${question.id}`,
     `赛道：${question.track} | 难度：${question.level}`,
     `题目：${question.question}`,
     anchor ? `核心知识点参考：${anchor}` : "",
     "",
-    "JSON 字段契约：",
-    '{',
-    '  "engine": "signal-lab" | "profiler-lab" | "layer-lab",',
+    "JSON 字段契约（务必包含 schemaVersion: 2）：",
+    "{",
+    '  "schemaVersion": 2,',
     '  "title": "简短标题",',
-    '  "subtitle": "一句话说明怎么玩",',
-    '  "controls": [ // 2~5 个控件，kind 可为 toggle / slider / choice',
-    '    { "kind": "toggle", "id": "c1", "label": "开关名", "defaultValue": false },',
-    '    { "kind": "slider", "id": "c2", "label": "参数名", "min": 0, "max": 100, "step": 10, "defaultValue": 20, "unit": "ms" }',
-    '  ],',
-    '  "layers": [ // 仅 layer-lab 必填',
-    '    { "id": "l1", "label": "层级/维度名", "sublabel": "关键特征", "controlId": "c1", "faultNote": "未开启时的风险" }',
-    '  ],',
-    '  "diagnosisRules": [',
-    '    { "when": [{ "controlId": "c1", "op": "eq", "value": true }], "severity": "ok"|"warn"|"error", "headline": "结论", "detail": "因果解释" }',
-    '  ],',
-    '  "defaultDiagnosis": { "severity": "warn", "headline": "初始状态", "detail": "提示用户动手操作" },',
-    '  "challenge": { "label": "动手任务", "hint": "提示", "when": [{ "controlId": "c1", "op": "eq", "value": true }] },',
-    '  "takeaways": ["记忆点1", "记忆点2", "记忆点3"]',
-    '}'
+    '  "analogy": "1-2 句生活化通俗类比，帮初学者秒懂",',
+    '  "diagramKind": "pipeline" | "compare" | "layers" | "timeline",',
+    '  "steps": [ // 3~4 步分步图解讲解，点击可切换高亮',
+    '    { "id": "s1", "label": "① 简短标题", "caption": "1-2 句大白话图解说明", "highlightIds": ["n1"], "tone": "accent"|"ok"|"warn"|"error" }',
+    "  ],",
+    '  "keyFacts": [ // 2~4 个关键指标/速查点',
+    '    { "label": "指标名", "value": "短值", "note": "补充", "tone": "accent"|"ok"|"warn"|"error" }',
+    "  ],",
+    '  "sections": [ // 2~3 个通俗易懂的核心知识点精讲块',
+    '    { "heading": "小标题", "badge": "标签", "body": "清晰连贯的解释段落", "bullets": ["要点1", "要点2"] }',
+    "  ],",
+    '  "interviewTips": ["面试答题技巧1", "面试答题技巧2"],',
+    '  // 按 diagramKind 填对应结构之一：',
+    '  "pipelineNodes": [{ "id": "n1", "title": "节点名", "sub": "短说明", "tone": "accent" }],',
+    '  "compareData": { "leftTitle": "A", "rightTitle": "B", "rows": [{ "id": "r1", "aspect": "维度", "left": "A表现", "right": "B表现" }] },',
+    '  "layerItems": [{ "id": "l1", "title": "层名", "sub": "作用", "tag": "重点", "tone": "accent" }],',
+    '  "timelineLanes": [{ "id": "t1", "label": "泳道", "startPct": 0, "widthPct": 40, "valueText": "5ms", "tone": "ok" }],',
+    '  "timelineMarker": { "pct": 65, "label": "阈值线" }',
+    "}"
   ]
     .filter(Boolean)
     .join("\n");
@@ -389,7 +376,7 @@ export async function generateLearnLabWithActiveEngine(
         } catch {
           // ignore
         }
-        reject(new Error(`AGY CLI 生成实验台超时（>${Math.round(timeoutMs / 1000)}s）。`));
+        reject(new Error(`AGY CLI 生成原理图解超时（>${Math.round(timeoutMs / 1000)}s）。`));
       }, timeoutMs);
       child.stdout.on("data", (chunk: Buffer) => {
         stdout += chunk.toString("utf8");

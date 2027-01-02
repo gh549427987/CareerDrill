@@ -1,22 +1,19 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
-  FlaskConical,
+  Lightbulb,
   Loader2,
-  RotateCcw,
+  Pause,
+  Play,
   Search,
-  Sparkles,
-  Trophy
+  Sparkles
 } from "lucide-react";
+import { clampStepIndex } from "../learnLabTypes";
 import { formatSectionLabel } from "../parser";
-import {
-  evaluateLabState,
-  getDefaultControlValues,
-  type LabControlValues
-} from "../learnLabTypes";
 import type { DrillController } from "../state";
-import { LearnLabEngineView } from "./LearnLabEngines";
+import { LearnDiagramView } from "./LearnLabEngines";
 import {
   Badge,
   Button,
@@ -28,6 +25,18 @@ import {
   CustomSelect
 } from "./primitives";
 import { useController } from "./shared";
+
+function prefersReducedMotion(): boolean {
+  try {
+    return (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  } catch {
+    return false;
+  }
+}
 
 export const LearnLabTab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   useController(ctrl);
@@ -45,12 +54,14 @@ export const LearnLabTab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const [sectionFilter, setSectionFilter] = useState<string>(defaultSection);
   const [search, setSearch] = useState("");
   const [activeQid, setActiveQid] = useState<string>(() => {
-    const firstB = questions.find((q) => q.id === "Q-046") ?? questions.find((q) => /Track\s*B/i.test(q.section)) ?? questions[0];
+    const firstB =
+      questions.find((q) => q.id === "Q-046") ??
+      questions.find((q) => /Track\s*B/i.test(q.section)) ??
+      questions[0];
     return firstB?.id ?? "";
   });
-  const [controlValuesByQid, setControlValuesByQid] = useState<
-    Record<string, LabControlValues>
-  >({});
+  const [stepIdx, setStepIdx] = useState<number>(0);
+  const [autoPlay, setAutoPlay] = useState<boolean>(() => !prefersReducedMotion());
 
   const sectionOptions = useMemo(
     () => [
@@ -91,32 +102,20 @@ export const LearnLabTab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
     ? ctrl.getLearnProgress(activeQuestion.id)
     : null;
 
-  const activeValues = useMemo(() => {
-    if (!activeSpec) return {};
-    return (
-      controlValuesByQid[activeSpec.questionId] ??
-      getDefaultControlValues(activeSpec)
-    );
-  }, [activeSpec, controlValuesByQid]);
-
-  const evaluation = useMemo(
-    () => (activeSpec ? evaluateLabState(activeSpec, activeValues) : null),
-    [activeSpec, activeValues]
-  );
-
+  // Reset walkthrough step when changing question
   useEffect(() => {
-    if (
-      activeQuestion &&
-      evaluation?.challengeSolved &&
-      activeProgress?.status !== "mastered"
-    ) {
-      void ctrl.setLearnProgress(activeQuestion.id, "mastered", true);
-    }
-  }, [
-    activeQuestion?.id,
-    evaluation?.challengeSolved,
-    activeProgress?.status
-  ]);
+    setStepIdx(0);
+  }, [activeQuestion?.id]);
+
+  // Gentle auto-walkthrough through diagram phases when enabled
+  useEffect(() => {
+    if (!autoPlay || !activeSpec || activeSpec.steps.length <= 1) return;
+    if (prefersReducedMotion()) return;
+    const timer = window.setInterval(() => {
+      setStepIdx((prev) => (prev + 1) % activeSpec.steps.length);
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [autoPlay, activeSpec?.questionId, activeSpec?.steps.length]);
 
   const masteredCount = useMemo(
     () =>
@@ -130,44 +129,39 @@ export const LearnLabTab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
       ? Math.round((masteredCount / filteredQuestions.length) * 100)
       : 0;
 
-  const handleControlChange = (id: string, next: number | boolean | string) => {
-    if (!activeSpec) return;
-    setControlValuesByQid((prev) => ({
-      ...prev,
-      [activeSpec.questionId]: {
-        ...(prev[activeSpec.questionId] ?? getDefaultControlValues(activeSpec)),
-        [id]: next
-      }
-    }));
-  };
-
-  const handleReset = () => {
-    if (!activeSpec) return;
-    setControlValuesByQid((prev) => ({
-      ...prev,
-      [activeSpec.questionId]: getDefaultControlValues(activeSpec)
-    }));
-  };
-
   const isGenerating =
     activeQuestion !== null && ctrl.generatingLabQid === activeQuestion.id;
 
+  const safeStepIdx = activeSpec ? clampStepIndex(activeSpec, stepIdx) : 0;
+  const activeStep = activeSpec ? activeSpec.steps[safeStepIdx] : null;
+
+  const handleSelectStep = (idx: number) => {
+    setStepIdx(idx);
+    setAutoPlay(false);
+  };
+
   return (
     <div className="cd-learn-shell">
-      {/* Left Independent Course Deck */}
+      {/* Left Independent Concept Deck */}
       <aside className="cd-learn-deck-col">
         <Card className="cd-learn-deck-card">
           <CardHeader className="cd-stack-sm">
             <div className="cd-row-between">
               <CardTitle className="cd-row-gap-xs">
-                <FlaskConical size={16} /> 课程实验目录
+                <BookOpen size={16} /> 原理图解目录
               </CardTitle>
               <Badge variant="outline" className="cd-mono cd-tabular">
                 {masteredCount} / {filteredQuestions.length}
               </Badge>
             </div>
-            <div className="cd-learn-progress-track" aria-label={`学习进度 ${pct}%`}>
-              <div className="cd-learn-progress-fill" style={{ width: `${pct}%` }} />
+            <div
+              className="cd-learn-progress-track"
+              aria-label={`学习进度 ${pct}%`}
+            >
+              <div
+                className="cd-learn-progress-fill"
+                style={{ width: `${pct}%` }}
+              />
             </div>
             <CustomSelect
               value={sectionFilter}
@@ -206,13 +200,18 @@ export const LearnLabTab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                     <span className="cd-row-gap-xs">
                       {spec ? (
                         <Badge
-                          variant={spec.source === "builtin" ? "secondary" : "amber"}
+                          variant={
+                            spec.source === "builtin" ? "secondary" : "amber"
+                          }
                           className="cd-bank-micro-badge"
                         >
-                          {spec.source === "builtin" ? "实验台" : "AI缓存"}
+                          {spec.source === "builtin" ? "图解" : "AI图解"}
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="cd-bank-micro-badge">
+                        <Badge
+                          variant="outline"
+                          className="cd-bank-micro-badge"
+                        >
                           待生成
                         </Badge>
                       )}
@@ -229,7 +228,7 @@ export const LearnLabTab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
         </Card>
       </aside>
 
-      {/* Right Interactive Lab Stage */}
+      {/* Right Calm Visual Concept Reader */}
       <section className="cd-learn-stage-col">
         {!activeQuestion ? (
           <Card>
@@ -250,30 +249,27 @@ export const LearnLabTab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                       <Badge variant="green">已学懂</Badge>
                     )}
                   </div>
-                  <div className="cd-row-gap-xs">
-                    {activeSpec && (
-                      <Button variant="outline" size="sm" onClick={handleReset}>
-                        <RotateCcw size={13} /> 重置实验
-                      </Button>
-                    )}
-                    <Button
-                      variant={activeProgress?.status === "mastered" ? "outline" : "default"}
-                      size="sm"
-                      onClick={() =>
-                        void ctrl.setLearnProgress(
-                          activeQuestion.id,
-                          activeProgress?.status === "mastered"
-                            ? "learning"
-                            : "mastered"
-                        )
-                      }
-                    >
-                      <CheckCircle2 size={13} />
-                      {activeProgress?.status === "mastered"
-                        ? "取消已学懂"
-                        : "标记已学懂"}
-                    </Button>
-                  </div>
+                  <Button
+                    variant={
+                      activeProgress?.status === "mastered"
+                        ? "outline"
+                        : "default"
+                    }
+                    size="sm"
+                    onClick={() =>
+                      void ctrl.setLearnProgress(
+                        activeQuestion.id,
+                        activeProgress?.status === "mastered"
+                          ? "learning"
+                          : "mastered"
+                      )
+                    }
+                  >
+                    <CheckCircle2 size={13} />
+                    {activeProgress?.status === "mastered"
+                      ? "取消已学懂"
+                      : "标记已学懂"}
+                  </Button>
                 </div>
                 <CardTitle className="cd-q-headline">
                   {activeQuestion.question}
@@ -281,64 +277,136 @@ export const LearnLabTab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
               </CardHeader>
 
               <CardContent className="cd-stack-md">
-                {activeSpec && evaluation ? (
+                {activeSpec ? (
                   <>
-                    <div className="cd-lab-kpi-row">
-                      {evaluation.metrics.map((m) => (
-                        <div
-                          key={m.label}
-                          className={`cd-lab-kpi-tile is-${m.tone ?? "accent"}`}
-                        >
-                          <span className="cd-lab-kpi-lbl">{m.label}</span>
-                          <span className="cd-mono cd-tabular cd-lab-kpi-val">
-                            {m.value}
-                          </span>
+                    {/* Everyday Plain-Language Analogy */}
+                    <div className="cd-learn-analogy">
+                      <div className="cd-learn-analogy-icon" aria-hidden="true">
+                        <Lightbulb size={18} />
+                      </div>
+                      <div className="cd-learn-analogy-body">
+                        <div className="cd-learn-analogy-lbl">
+                          一句话通俗理解
                         </div>
+                        <p className="cd-learn-analogy-txt">
+                          {activeSpec.analogy}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Animated Principle Diagram Frame */}
+                    <div className="cd-learn-diagram-frame">
+                      <div className="cd-learn-diagram-head">
+                        <span className="cd-bold">{activeSpec.title}</span>
+                        <button
+                          type="button"
+                          className={`cd-learn-play-btn ${
+                            autoPlay ? "is-playing" : ""
+                          }`}
+                          onClick={() => setAutoPlay((v) => !v)}
+                          aria-label={autoPlay ? "暂停自动演示" : "开启自动演示"}
+                        >
+                          {autoPlay ? <Pause size={12} /> : <Play size={12} />}
+                          <span>{autoPlay ? "自动演示中" : "已暂停"}</span>
+                        </button>
+                      </div>
+
+                      <LearnDiagramView
+                        spec={activeSpec}
+                        activeStepIndex={safeStepIdx}
+                      />
+
+                      {/* Walkthrough Step Pills */}
+                      <div
+                        className="cd-learn-steps-bar"
+                        role="tablist"
+                        aria-label="原理分步讲解"
+                      >
+                        {activeSpec.steps.map((st, idx) => (
+                          <button
+                            key={st.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={idx === safeStepIdx}
+                            className={`cd-learn-step-pill ${
+                              idx === safeStepIdx ? "is-active" : ""
+                            }`}
+                            onClick={() => handleSelectStep(idx)}
+                          >
+                            {st.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {activeStep && (
+                        <div
+                          className={`cd-learn-step-caption is-${
+                            activeStep.tone ?? "accent"
+                          }`}
+                          role="status"
+                        >
+                          {activeStep.caption}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Key Facts Row */}
+                    {activeSpec.keyFacts.length > 0 && (
+                      <div className="cd-learn-facts-grid">
+                        {activeSpec.keyFacts.map((fact) => (
+                          <div
+                            key={fact.label}
+                            className={`cd-learn-fact-tile is-${
+                              fact.tone ?? "accent"
+                            }`}
+                          >
+                            <span className="cd-learn-fact-lbl">
+                              {fact.label}
+                            </span>
+                            <span className="cd-mono cd-tabular cd-learn-fact-val">
+                              {fact.value}
+                            </span>
+                            {fact.note && (
+                              <span className="cd-learn-fact-note">
+                                {fact.note}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Open Plain-Language Teaching Sections */}
+                    <div className="cd-learn-sections">
+                      {activeSpec.sections.map((sec) => (
+                        <article
+                          key={sec.heading}
+                          className="cd-learn-section-card"
+                        >
+                          <div className="cd-row-between cd-wrap">
+                            <h3 className="cd-learn-sec-title">{sec.heading}</h3>
+                            {sec.badge && (
+                              <Badge variant="outline">{sec.badge}</Badge>
+                            )}
+                          </div>
+                          <p className="cd-learn-sec-body">{sec.body}</p>
+                          {sec.bullets && sec.bullets.length > 0 && (
+                            <ul className="cd-learn-sec-bullets">
+                              {sec.bullets.map((b, i) => (
+                                <li key={i}>{b}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </article>
                       ))}
-                    </div>
-
-                    <LearnLabEngineView
-                      spec={activeSpec}
-                      values={activeValues}
-                      onChange={handleControlChange}
-                    />
-
-                    <div
-                      className={`cd-lab-diagnosis is-${evaluation.severity}`}
-                      role="status"
-                    >
-                      <div className="cd-lab-diag-title">
-                        {evaluation.headline}
-                      </div>
-                      <div className="cd-lab-diag-detail">
-                        {evaluation.detail}
-                      </div>
-                    </div>
-
-                    <div
-                      className={`cd-lab-challenge ${
-                        evaluation.challengeSolved ? "is-solved" : ""
-                      }`}
-                    >
-                      <div className="cd-row-between cd-wrap">
-                        <span className="cd-row-gap-xs cd-bold">
-                          <Trophy size={15} /> {activeSpec.challenge.label}
-                        </span>
-                        <Badge variant={evaluation.challengeSolved ? "green" : "amber"}>
-                          {evaluation.challengeSolved ? "已通关" : "待完成"}
-                        </Badge>
-                      </div>
-                      <div className="cd-muted-xs">
-                        {activeSpec.challenge.hint}
-                      </div>
                     </div>
                   </>
                 ) : (
                   <div className="cd-lab-empty-gen">
                     <Sparkles size={22} className="cd-color-accent" />
-                    <div className="cd-bold">这道题还没有互动实验台</div>
+                    <div className="cd-bold">这道题还没有可视化原理图解</div>
                     <div className="cd-muted-xs">
-                      调用当前评分引擎生成一次 JSON 实验台，自动缓存到本地，之后永久离线秒开。
+                      调用当前评分引擎生成一次动画原理图与通俗讲解，自动缓存到本地，之后永久离线秒开。
                     </div>
                     {ctrl.labGenerateError && (
                       <div className="cd-lab-diagnosis is-error" role="alert">
@@ -352,7 +420,9 @@ export const LearnLabTab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                     )}
                     <Button
                       disabled={isGenerating}
-                      onClick={() => void ctrl.generateAndCacheLearnLab(activeQuestion)}
+                      onClick={() =>
+                        void ctrl.generateAndCacheLearnLab(activeQuestion)
+                      }
                     >
                       {isGenerating ? (
                         <>
@@ -360,7 +430,7 @@ export const LearnLabTab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
                         </>
                       ) : (
                         <>
-                          <Sparkles size={14} /> AI 生成本题互动实验台
+                          <Sparkles size={14} /> AI 生成本题原理图解
                         </>
                       )}
                     </Button>
@@ -369,14 +439,14 @@ export const LearnLabTab: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
               </CardContent>
             </Card>
 
-            {activeSpec && activeSpec.takeaways.length > 0 && (
+            {activeSpec && activeSpec.interviewTips.length > 0 && (
               <CollapsibleSectionCard
-                id={`cd-learn-takeaways-${activeQuestion.id}`}
-                title="核心原理与记忆锚点"
+                id={`cd-learn-tips-${activeQuestion.id}`}
+                title="面试答题要点与项目锚点"
                 defaultOpen={false}
               >
                 <ul className="cd-lab-takeaways">
-                  {activeSpec.takeaways.map((t, i) => (
+                  {activeSpec.interviewTips.map((t, i) => (
                     <li key={i}>{t}</li>
                   ))}
                 </ul>

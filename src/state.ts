@@ -629,12 +629,12 @@ export class DrillController {
         this.plugin.getVaultBasePath()
       );
       await this.plugin.persistCachedLearnLab(spec);
-      new Notice(`已生成并缓存 ${question.id} 互动实验台`);
+      new Notice(`已生成并缓存 ${question.id} 原理图解`);
       return spec;
     } catch (err) {
       const msg = (err as Error)?.message ?? String(err);
       this.labGenerateError = msg;
-      new Notice(`生成实验台失败：${msg}`);
+      new Notice(`生成图解失败：${msg}`);
       return null;
     } finally {
       this.generatingLabQid = null;

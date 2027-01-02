@@ -59,72 +59,143 @@ describe("formatSectionLabel", () => {
   });
 });
 
-describe("Track B 15 interactive labs (Q-046..Q-060)", () => {
-  it("defines all 15 Track B labs with valid defaults and takeaways", () => {
+describe("Track B 15 visual concept lessons (Q-046..Q-060)", () => {
+  it("defines all 15 Track B concept diagrams with analogy, steps, facts, sections and tips", () => {
+    const allowedVariants = new Set(labTypes.TRACK_B_VARIANTS);
     for (let n = 46; n <= 60; n++) {
       const qid = `Q-0${n}`;
       const spec = trackB.TRACK_B_LABS[qid];
-      assert.ok(spec, `Missing built-in lab for ${qid}`);
+      assert.ok(spec, `Missing built-in concept lesson for ${qid}`);
+      assert.equal(spec.schemaVersion, 2);
       assert.equal(spec.questionId, qid);
       assert.equal(spec.source, "builtin");
-      assert.ok(spec.controls.length >= 1, `${qid} needs controls`);
-      assert.ok(spec.takeaways.length >= 2, `${qid} needs takeaways`);
-      const defaults = labTypes.getDefaultControlValues(spec);
-      const ev = labTypes.evaluateLabState(spec, defaults);
-      assert.ok(ev.metrics.length >= 2, `${qid} must produce metrics`);
-      assert.ok(ev.headline.length > 0, `${qid} must produce diagnosis headline`);
+      assert.equal(spec.diagramKind, "custom-track-b");
+      assert.ok(allowedVariants.has(spec.variant), `${qid} invalid variant: ${spec.variant}`);
+      assert.ok(spec.analogy.trim().length >= 10, `${qid} needs plain-language analogy`);
+      assert.ok(spec.steps.length >= 3, `${qid} needs >= 3 visual walkthrough steps`);
+      assert.ok(spec.keyFacts.length >= 2, `${qid} needs >= 2 keyFacts`);
+      assert.ok(spec.sections.length >= 2, `${qid} needs >= 2 explanation sections`);
+      assert.ok(spec.interviewTips.length >= 2, `${qid} needs >= 2 interviewTips`);
+      assert.equal(labTypes.clampStepIndex(spec, -5), 0);
+      assert.equal(labTypes.clampStepIndex(spec, 999), spec.steps.length - 1);
     }
-  });
-
-  it("solves representative Track B challenges deterministically", () => {
-    // Q-046: 90Hz + mainMs 8 + renderMs 5 -> jank
-    const q46 = trackB.TRACK_B_LABS["Q-046"];
-    assert.equal(labTypes.evaluateLabState(q46, { refreshHz: "90", mainMs: 5, renderMs: 3 }).challengeSolved, false);
-    assert.equal(labTypes.evaluateLabState(q46, { refreshHz: "90", mainMs: 8, renderMs: 5 }).challengeSolved, true);
-
-    // Q-054: observer effect stripped
-    const q54 = trackB.TRACK_B_LABS["Q-054"];
-    assert.equal(labTypes.evaluateLabState(q54, { logcat: true, metricTool: true, coldStart: true }).challengeSolved, false);
-    assert.equal(labTypes.evaluateLabState(q54, { logcat: false, metricTool: false, coldStart: false }).challengeSolved, true);
-
-    // Q-058: floatDrift -> Desync
-    const q58 = trackB.TRACK_B_LABS["Q-058"];
-    assert.equal(labTypes.evaluateLabState(q58, { jitter: 40, floatDrift: false }).challengeSolved, false);
-    assert.equal(labTypes.evaluateLabState(q58, { jitter: 40, floatDrift: true }).challengeSolved, true);
   });
 });
 
-describe("Mode A AI lab generator validation & store round-trip", () => {
-  it("parses valid fenced JSON lab spec and sanitizes HTML tags", () => {
-    const raw = [
+describe("Mode A v2 AI concept diagram generator & store round-trip", () => {
+  it("parses valid pipeline, compare, layers and timeline v2 specs and strips HTML", () => {
+    const pipelineRaw = [
       "```json",
       JSON.stringify({
-        engine: "layer-lab",
-        title: "<b>SQL 索引失效</b>",
-        subtitle: "切换写法观察索引命中",
-        controls: [{ kind: "toggle", id: "fn", label: "对索引列做函数运算", defaultValue: false }],
-        layers: [{ id: "idx", label: "B+Tree 索引", sublabel: "最左前缀", controlId: "fn", faultNote: "会全表扫描" }],
-        diagnosisRules: [{ when: [{ controlId: "fn", op: "eq", value: true }], severity: "error", headline: "索引失效", detail: "退化为全表扫描" }],
-        defaultDiagnosis: { severity: "ok", headline: "命中索引", detail: "走 range 扫描" },
-        challenge: { label: "触发失效", hint: "打开开关", when: [{ controlId: "fn", op: "eq", value: true }] },
-        takeaways: ["不在索引列做函数运算"]
+        schemaVersion: 2,
+        diagramKind: "pipeline",
+        title: "<b>HTTP 请求生命周期</b>",
+        analogy: "就像寄一封跨城挂号信。",
+        steps: [
+          { id: "s1", label: "① DNS", caption: "先把域名翻译成 IP", highlightIds: ["n1"], tone: "accent" },
+          { id: "s2", label: "② TCP", caption: "三次握手建立可靠连接", highlightIds: ["n2"], tone: "ok" }
+        ],
+        keyFacts: [{ label: "握手次数", value: "3 次", note: "SYN/ACK", tone: "ok" }],
+        sections: [{ heading: "为什么需要握手", body: "确保双方收发通道都正常。" }],
+        interviewTips: ["重点提 SYN/ACK 序列号确认"],
+        pipelineNodes: [
+          { id: "n1", title: "DNS", sub: "域名解析", tone: "accent" },
+          { id: "n2", title: "TCP", sub: "三次握手", tone: "ok" }
+        ]
       }),
       "```"
     ].join("\n");
-    const spec = genMod.parseGeneratedLearnLabJson(raw, "Q-012");
-    assert.equal(spec.questionId, "Q-012");
-    assert.equal(spec.engine, "layer-lab");
-    assert.equal(spec.source, "ai-cached");
-    assert.equal(spec.title, "SQL 索引失效");
-    assert.equal(labTypes.evaluateLabState(spec, { fn: true }).challengeSolved, true);
+    const pSpec = genMod.parseGeneratedLearnLabJson(pipelineRaw, "Q-011");
+    assert.equal(pSpec.schemaVersion, 2);
+    assert.equal(pSpec.diagramKind, "pipeline");
+    assert.equal(pSpec.title, "HTTP 请求生命周期");
+    assert.equal(pSpec.source, "ai-cached");
+    assert.equal(pSpec.pipelineNodes?.length, 2);
+
+    const compareSpec = genMod.parseGeneratedLearnLabJson(
+      JSON.stringify({
+        schemaVersion: 2,
+        diagramKind: "compare",
+        title: "WHERE vs HAVING",
+        analogy: "先筛原料再熬汤，还是熬好汤再尝咸淡。",
+        steps: [
+          { id: "s1", label: "① 过滤时机", caption: "WHERE 在分组前，HAVING 在分组后" },
+          { id: "s2", label: "② 聚合函数", caption: "WHERE 不能直接用 COUNT/SUM" }
+        ],
+        sections: [{ heading: "执行顺序", body: "FROM -> WHERE -> GROUP BY -> HAVING。" }],
+        compareData: {
+          leftTitle: "WHERE",
+          rightTitle: "HAVING",
+          rows: [
+            { id: "r1", aspect: "时机", left: "分组前", right: "分组后" },
+            { id: "r2", aspect: "聚合", left: "不支持", right: "支持 COUNT/SUM" }
+          ]
+        }
+      }),
+      "Q-012"
+    );
+    assert.equal(compareSpec.diagramKind, "compare");
+    assert.equal(compareSpec.compareData?.rows.length, 2);
+
+    const layersSpec = genMod.parseGeneratedLearnLabJson(
+      JSON.stringify({
+        schemaVersion: 2,
+        diagramKind: "layers",
+        title: "OSI 模型",
+        analogy: "快递打包一层层贴面单。",
+        steps: [
+          { id: "s1", label: "① 应用层", caption: "HTTP/JSON 数据" },
+          { id: "s2", label: "② 传输层", caption: "TCP/UDP 端口与可靠性" }
+        ],
+        sections: [{ heading: "分层解耦", body: "每层只管自己职责。" }],
+        layerItems: [
+          { id: "l1", title: "应用层", sub: "HTTP", tag: "L7" },
+          { id: "l2", title: "传输层", sub: "TCP/UDP", tag: "L4" }
+        ]
+      }),
+      "Q-013"
+    );
+    assert.equal(layersSpec.diagramKind, "layers");
+    assert.equal(layersSpec.layerItems?.length, 2);
+
+    const timelineSpec = genMod.parseGeneratedLearnLabJson(
+      JSON.stringify({
+        schemaVersion: 2,
+        diagramKind: "timeline",
+        title: "超时预算",
+        analogy: "像接力跑每人都有截止时间。",
+        steps: [
+          { id: "s1", label: "① 接入", caption: "网关鉴权耗时" },
+          { id: "s2", label: "② 超线", caption: "后端慢查询触发超时" }
+        ],
+        sections: [{ heading: "级联超时", body: "下游超时不能大于上游。" }],
+        timelineLanes: [
+          { id: "t1", label: "网关", startPct: 0, widthPct: 25, valueText: "50ms", tone: "ok" },
+          { id: "t2", label: "DB", startPct: 25, widthPct: 65, valueText: "300ms", tone: "error" }
+        ],
+        timelineMarker: { pct: 70, label: "SLA 200ms" }
+      }),
+      "Q-014"
+    );
+    assert.equal(timelineSpec.diagramKind, "timeline");
+    assert.equal(timelineSpec.timelineMarker?.label, "SLA 200ms");
   });
 
-  it("rejects malformed or empty-controls AI responses", () => {
-    assert.throws(() => genMod.parseGeneratedLearnLabJson("not json at all", "Q-099"));
-    assert.throws(() => genMod.parseGeneratedLearnLabJson('{"engine":"layer-lab","controls":[]}', "Q-099"));
+  it("rejects malformed JSON and legacy v1 controls-only JSON", () => {
+    assert.throws(() => genMod.parseGeneratedLearnLabJson("not json", "Q-099"));
+    assert.throws(() =>
+      genMod.parseGeneratedLearnLabJson(
+        JSON.stringify({
+          engine: "layer-lab",
+          title: "旧版实验台",
+          controls: [{ kind: "toggle", id: "c1", label: "开关", defaultValue: false }]
+        }),
+        "Q-099"
+      )
+    );
   });
 
-  it("persists learn-progress.json and learn-labs/Q-012.json cleanly in memory adapter", async () => {
+  it("persists v2 learn-labs and safely skips stale v1 cached files", async () => {
     const files = new Map();
     const fakeApp = {
       vault: {
@@ -150,9 +221,31 @@ describe("Mode A AI lab generator validation & store round-trip", () => {
     const loadedProg = await storeMod.loadLearnProgressStore(fakeApp, settings);
     assert.equal(loadedProg.items["Q-046"].status, "mastered");
 
-    const q54 = trackB.TRACK_B_LABS["Q-054"];
-    await storeMod.saveCachedLearnLab(fakeApp, settings, { ...q54, questionId: "Q-101", source: "ai-cached" });
+    // Seed a valid v2 cache file and a stale v1 cache file
+    const v2Spec = genMod.parseGeneratedLearnLabJson(
+      JSON.stringify({
+        schemaVersion: 2,
+        diagramKind: "pipeline",
+        title: "测试图解",
+        analogy: "通俗类比测试内容。",
+        steps: [
+          { id: "s1", label: "① 步骤一", caption: "步骤一说明" },
+          { id: "s2", label: "② 步骤二", caption: "步骤二说明" }
+        ],
+        sections: [{ heading: "讲解", body: "详细内容" }],
+        pipelineNodes: [
+          { id: "n1", title: "A" },
+          { id: "n2", title: "B" }
+        ]
+      }),
+      "Q-101"
+    );
+    await storeMod.saveCachedLearnLab(fakeApp, settings, v2Spec);
+    files.set("_drill_data/learn-labs/Q-102.json", JSON.stringify({ engine: "signal-lab", controls: [] }));
+
     const cached = await storeMod.loadCachedLearnLabs(fakeApp, settings);
     assert.equal(cached["Q-101"]?.source, "ai-cached");
+    assert.equal(cached["Q-101"]?.schemaVersion, 2);
+    assert.equal(cached["Q-102"], undefined);
   });
 });
