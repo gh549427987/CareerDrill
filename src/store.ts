@@ -1,11 +1,16 @@
 import { App, normalizePath } from "obsidian";
-import { formatMockReportMarkdown } from "./mockInterview";
+import type { LearnLabSpec } from "./learnLabTypes";
+import { parseGeneratedLearnLabJson } from "./learnLabGenerator";
+import {
+  formatMockReportMarkdown
+} from "./mockInterview";
 import { formatLocalDate, getMastery } from "./sm2";
 import type {
   CareerDrillSettings,
   DrillAttempt,
   DrillQuestion,
   FactInboxStore,
+  LearnProgressStore,
   MockInterviewReport,
   MockReportStore,
   PendingFact,
@@ -483,4 +488,81 @@ export async function syncDashboardMarkdown(
   const outPath = normalizePath(`${settings.dataFolder}/刷题准确率看板.md`);
   await app.vault.adapter.write(outPath, lines.join("\n") + "\n");
   return outPath;
+}
+
+const EMPTY_LEARN_PROGRESS = (): LearnProgressStore => ({
+  version: 1,
+  updatedAt: new Date().toISOString(),
+  items: {}
+});
+
+export async function loadLearnProgressStore(
+  app: App,
+  settings: CareerDrillSettings
+): Promise<LearnProgressStore> {
+  const filePath = normalizePath(`${settings.dataFolder}/learn-progress.json`);
+  try {
+    if (!(await app.vault.adapter.exists(filePath))) {
+      return EMPTY_LEARN_PROGRESS();
+    }
+    const raw = await app.vault.adapter.read(filePath);
+    const parsed = JSON.parse(raw) as LearnProgressStore;
+    if (!parsed || typeof parsed.items !== "object") {
+      return EMPTY_LEARN_PROGRESS();
+    }
+    return parsed;
+  } catch {
+    return EMPTY_LEARN_PROGRESS();
+  }
+}
+
+export async function saveLearnProgressStore(
+  app: App,
+  settings: CareerDrillSettings,
+  store: LearnProgressStore
+): Promise<void> {
+  await ensureFolder(app, settings.dataFolder);
+  store.updatedAt = new Date().toISOString();
+  const filePath = normalizePath(`${settings.dataFolder}/learn-progress.json`);
+  await app.vault.adapter.write(filePath, JSON.stringify(store, null, 2));
+}
+
+export async function loadCachedLearnLabs(
+  app: App,
+  settings: CareerDrillSettings
+): Promise<Record<string, LearnLabSpec>> {
+  const folder = normalizePath(`${settings.dataFolder}/learn-labs`);
+  const out: Record<string, LearnLabSpec> = {};
+  try {
+    if (!(await app.vault.adapter.exists(folder))) return out;
+    const listed = await app.vault.adapter.list(folder);
+    for (const filePath of listed.files ?? []) {
+      if (!filePath.endsWith(".json")) continue;
+      const base = filePath.split(/[/\\]/).pop() ?? "";
+      const qid = base.replace(/\.json$/i, "");
+      if (!/^Q-\d{3,}$/.test(qid)) continue;
+      try {
+        const raw = await app.vault.adapter.read(filePath);
+        out[qid] = parseGeneratedLearnLabJson(raw, qid);
+      } catch {
+        // skip corrupted cache file safely
+      }
+    }
+  } catch {
+    return out;
+  }
+  return out;
+}
+
+export async function saveCachedLearnLab(
+  app: App,
+  settings: CareerDrillSettings,
+  spec: LearnLabSpec
+): Promise<void> {
+  const folder = normalizePath(`${settings.dataFolder}/learn-labs`);
+  await ensureFolder(app, folder);
+  const safeId = spec.questionId.replace(/[^A-Za-z0-9_-]/g, "");
+  if (!safeId) return;
+  const filePath = normalizePath(`${folder}/${safeId}.json`);
+  await app.vault.adapter.write(filePath, JSON.stringify(spec, null, 2));
 }

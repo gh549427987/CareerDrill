@@ -25,6 +25,7 @@ export type UiColorPalette =
   | "rose"
   | "ink";
 export type WorkspaceTab =
+  | "learn"
   | "studio"
   | "english"
   | "mock"
@@ -34,6 +35,7 @@ export type WorkspaceTab =
   | "inbox";
 
 export const WORKSPACE_TABS: readonly WorkspaceTab[] = [
+  "learn",
   "studio",
   "english",
   "mock",
@@ -42,6 +44,21 @@ export const WORKSPACE_TABS: readonly WorkspaceTab[] = [
   "analytics",
   "inbox"
 ];
+
+export type LearnMasteryStatus = "unseen" | "learning" | "mastered";
+
+export interface LearnProgressItem {
+  questionId: string;
+  status: LearnMasteryStatus;
+  challengeSolved: boolean;
+  updatedAt: string;
+}
+
+export interface LearnProgressStore {
+  version: 1;
+  updatedAt: string;
+  items: Record<string, LearnProgressItem>;
+}
 
 export function isWorkspaceTab(value: unknown): value is WorkspaceTab {
   return (

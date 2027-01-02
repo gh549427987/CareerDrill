@@ -42,6 +42,23 @@ function parseWikiLink(raw: string): { target: string; note: string; heading: st
   };
 }
 
+export function formatSectionLabel(rawSection: string): string {
+  const cleaned = String(rawSection ?? "")
+    .replace(/^[一二三四五六七八九十]+[\s、.．]+/, "")
+    .replace(/（`?Q-\d+`?[^）]*）/g, "")
+    .replace(/\(`?Q-\d+`?[^)]*\)/g, "")
+    .trim();
+  if (!cleaned) return "综合";
+  if (/测试基础与一面/.test(cleaned)) return "测试基础与快答";
+  if (/经典现场测试用例设计/.test(cleaned)) return "现场用例设计";
+  if (/测开工程化/.test(cleaned)) return "测开工程与压测";
+  if (/Track\s*B/i.test(cleaned)) return "Track B · XR / Android / 硬件";
+  if (/Track\s*D/i.test(cleaned)) return "Track D · AI 与 Agent 评测";
+  if (/高压场景决策/.test(cleaned)) return "高压决策与协作";
+  if (/外企高频|Behavioral/i.test(cleaned)) return "外企英文与行为面";
+  return cleaned;
+}
+
 export function parseQuestionBank(markdown: string): DrillQuestion[] {
   const lines = markdown.split(/\r?\n/);
   const questions: DrillQuestion[] = [];

@@ -45,13 +45,31 @@ export const FIXTURE_QUESTION_BANK_MD = `# 高频面试刷题总表（Preview �
 | \`Q-028\` | Track D | P6 | 现场设计：Text-to-SQL 企业数据 Agent 测试与安全防线？ | 卡片路由与口径对账、禁信模型身份传参（403）、只读 SQL 词法硬拦截、confirm_id 人工确认、19 位 ID 字符串保护与注入红队 | [[面试-经典测试用例设计高频题#Q-028\\|用例设计 Q-028]] |
 | \`Q-029\` | Track D | P7 | 现场设计：多步协作 AI Agent 评测与防幻觉门禁？ | 单测→FixtureTransport 零 Token 集成→Golden 集→人工；短编号锚定+防空壳排序、max_steps/预算上限、跨模型基准 | [[面试-经典测试用例设计高频题#Q-029\\|用例设计 Q-029]] |
 
-## 四、Track B · XR / Android 底层 / 智能硬件与座舱（\`Q-053\`–\`Q-055\`）
+## 三、测开工程化、后端压测与手撕代码（\`Q-031\`–\`Q-031\`）
 
 | ID | 赛道 | 难度 | 面试高频题 | 核心得分锚点（盲答后再看） | 详答直达 |
 | --- | --- | --- | --- | --- | --- |
+| \`Q-031\` | Track C | P6 | pytest Fixture 作用域、生命周期与 pytest-xdist 并发冲突？ | session>package>module>class>function + LIFO 销毁；并发用 FileLock 护共享写入、按 worker_id 分片账号池 | [[05-测试开发工程化自动化与质量平台架构]] |
+
+## 四、Track B · XR / Android 底层 / 智能硬件与座舱（\`Q-046\`–\`Q-060\`）
+
+| ID | 赛道 | 难度 | 面试高频题 | 核心得分锚点（盲答后再看） | 详答直达 |
+| --- | --- | --- | --- | --- | --- |
+| \`Q-046\` | Track B | P6 | Android 渲染流水线中 VSync 与掉帧（Jank）是如何产生的？ | App 主线程+RenderThread 合成错过 16.6ms（60Hz）/11.1ms（90Hz）VSync 窗口即丢帧，需抓 Perfetto 看阻塞帧 | [[07-Android底层XR智能硬件与车机座舱专项]] |
+| \`Q-047\` | Track B | P6 | ANR 触发阈值是多少？拿到 traces.txt 怎么定位锁死？ | 输入 5s / 前台广播 10s / 前台服务 20s；查主线程 BLOCKED 持锁对象、IO 阻塞或高 CPU 抢占 | [[07-Android底层XR智能硬件与车机座舱专项]] |
+| \`Q-048\` | Track B | P6 | Native Crash 和 Java Crash 排查区别？怎么还原 tombstone？ | Native 走 SIGSEGV/SIGABRT 无 Java 栈；须匹配同构建带符号 .so，用 ndk-stack/addr2line 还原函数行号 | [[07-Android底层XR智能硬件与车机座舱专项]] |
+| \`Q-049\` | Track B | P6 | dumpsys meminfo 看哪些分区？OOM 与 LMK 有什么区别？ | 区分 Java/Native Heap、Graphics/EGL mtrack；OOM 是单进程超上限崩，LMK 是系统整机低内存按优先级强杀后台 | [[07-Android底层XR智能硬件与车机座舱专项]] |
+| \`Q-050\` | Track B | P6 | 设备跑 20 分钟后掉帧卡顿，怎么定界温控降频（Thermal）？ | 看是否随时间台阶下跌；关联 /sys/class/thermal/thermal_zone* 温度与 cpufreq/kgsl 频率曲线确认降频 | [[07-Android底层XR智能硬件与车机座舱专项]] |
+| \`Q-051\` | Track B | P6 | 什么是 MTP 延迟、ATW 和 ASW？开启 ASW 会掩盖什么 Bug？ | 动头到光子延迟 <20ms；ATW/ASW 靠补帧防眩晕，易掩盖真实掉帧并引发边缘重影/果冻畸变 | [[07-Android底层XR智能硬件与车机座舱专项]] |
+| \`Q-052\` | Track B | P7 | 从 VR 头显切到 AI 眼镜（雷鸟/XREAL），额外必测哪 5 个维度？ | 光学波导/彩虹纹、VAD 误唤醒 FA/WER、端云协同延迟、FPV 拍摄防抖传输、全天续航低功耗模型 | [[07-Android底层XR智能硬件与车机座舱专项]] |
 | \`Q-053\` | Track B | P7 | 【王牌】无源码怎么定位闭源三方 SDK 故障？（Creed v70） | 日志+抓包分层隔离 Java/DEX/Native/云端鉴权 → libUE4.so（实测 64B 补丁）+ DEX + UMG → 双 Android 版本真机验收 | [[项目复盘-Creed单机化修复]] |
 | \`Q-054\` | Track B | P6 | 【新弹药】一体机 12 局内存涨 1GB+，怎么剥离工具观察者效应？ | 控制变量关闭 logcat + MetricTool 复测（量化虚增 200–300 MB）+ 排除首次冷启虚高（~200 MB），证伪单一归因 | [[项目复盘-勇拳冲锋性能与线下赛保障]] |
 | \`Q-055\` | Track B | P6 | 【新弹药】为什么边缘加速后 Ping 258→30ms，游戏大厅仍 250ms？ | 就近广州 PoP 消除入口 10% 丢包并恢复 Meta 登录，但回源海外物理距离未变；禁把边缘 ICMP RTT 当端到端延迟 | [[项目复盘-驼崽派对全流程QA]] |
+| \`Q-056\` | Track B | P6 | 【新弹药】Android APK 加固（UniSec）怎么验收防误判？ | GDA+IDA64+GG 10 维静态/动态闭环：classes.dex 2.38MB→257KB、metadata 加密反 il2cppdumper、核验 antihook_frida/memory_scanned 上报 | [[概念-Android应用加固与逆向检测]] |
+| \`Q-057\` | Track B | P6 | Unity Mono vs IL2CPP 区别？Profiler 怎么区分 GC vs 渲染瓶颈？ | IL2CPP AOT 防反编译易触发裁剪丢反射；周期尖峰+GC.Alloc 是 GC，特定视角 Render Thread/Overdraw 高是渲染 | [[08-游戏QA专项引擎性能联机同步与安全防外挂]] |
+| \`Q-058\` | Track B | P6 | 游戏状态同步 vs 帧同步在测试设计上有什么本质区别？ | 状态同步重服务端权威与插值平滑；帧同步重定点数一致（防 Desync）与断线追帧 | [[08-游戏QA专项引擎性能联机同步与安全防外挂]] |
+| \`Q-059\` | Track B | P6 | 智能座舱 AAOS + QNX 双系统与 HIL 台架 vs 实车路测区别？ | QNX 管安全仪表硬实时 + Android 娱乐域；HIL 可重复注入极限危险 CAN 故障，实车测真实弱网/多音区/光照 | [[07-Android底层XR智能硬件与车机座舱专项]] |
+| \`Q-060\` | Track B | P6 | 如何把多端/硬件强依赖的测试效率做上去（架构思路）？ | 逻辑下沉仿真/Mock、ADB 集群并发装包跑冒烟、异常现场日志录屏自动回传、无线频段隔离 | [[11-高阶场景题架构设计题与故障复盘模板]] |
 
 ## 五、Track D · AI 大模型与 Agent 评测工程（\`Q-070\`–\`Q-073\`）
 
@@ -60,6 +78,12 @@ export const FIXTURE_QUESTION_BANK_MD = `# 高频面试刷题总表（Preview �
 | \`Q-070\` | Track D | P7 | 【王牌】moss 为什么物理摘除直连 MCP 并做四层代码收敛？ | 仅靠 SOUL 挡不住篡改事故；摘 MCP 走确认单（TTL 600s）、修 toolsets 死配置、开 skills.write_approval、设 HERMES_WRITE_SAFE_ROOT + Hash 巡检 | [[项目复盘-企业数据Agent(moss)]] |
 | \`Q-072\` | Track D | P7 | 【王牌】KrabAgent 的“证据短编号”怎么把防幻觉变确定性断言？ | 预编 M/R/E/D/K 短编号，硬校验存在性/跨产品隔离/来源性质/逐字子串，修掉“最少错误选中空壳 JSON”排序坑 | [[项目复盘-KrabAgent]] |
 | \`Q-073\` | Track D | P7 | 【新弹药】KrabAgent 5 款游戏跨模型实盘基准关键结论与边界？ | 零降级 Paid Gemini 110/110 零失败、434/434 首次 HTTP 200、$11.42（封顶 $14.54）；诚实声明属单次横评非 pass^k CI | [[项目复盘-KrabAgent]] |
+
+## 六、高压场景决策与职场协作（\`Q-076\`–\`Q-076\`）
+
+| ID | 赛道 | 难度 | 面试高频题 | 核心得分锚点（盲答后再看） | 详答直达 |
+| --- | --- | --- | --- | --- | --- |
+| \`Q-076\` | 场景决策 | P7 | 版本上线前主流程偶现阻塞，开发/产品逼着发版怎么办？ | 先给明确结论（No-Go）→ 量化触发条件/不可恢复后果/回滚代价 → 书面选项交决策者签字 → 事后补门禁 | [[01-质量保证与发版决策]] |
 
 ## 七、广佛外企高频 Behavioral & 英文快答（\`Q-086\`–\`Q-090\`）
 

@@ -376,7 +376,7 @@ export function detectAgyCliPath(): string | null {
   return null;
 }
 
-function resolveAgyBinary(settings: CareerDrillSettings): string {
+export function resolveAgyBinary(settings: CareerDrillSettings): string {
   const configured = settings.agyCliPath.trim();
   if (configured) {
     if (fs.existsSync(configured)) return configured;

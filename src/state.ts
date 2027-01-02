@@ -52,6 +52,8 @@ import {
   type FollowUpPromptContext,
   type GradingTask,
   type InterviewerPersona,
+  type LearnMasteryStatus,
+  type LearnProgressItem,
   type Mastery,
   type MockInterviewReport,
   type MockSessionState,
@@ -71,6 +73,9 @@ import {
   type WorkspaceTab
 } from "./types";
 import { buildWeeklyReport } from "./weeklyReport";
+import { generateLearnLabWithActiveEngine } from "./learnLabGenerator";
+import { TRACK_B_LABS } from "./learnLabTrackB";
+import type { LearnLabSpec } from "./learnLabTypes";
 
 type Listener = () => void;
 
@@ -571,6 +576,70 @@ export class DrillController {
     this.plugin.settings.uiSurfaceEdition = safe;
     await this.plugin.saveSettings();
     this.notify();
+  }
+
+  generatingLabQid: string | null = null;
+  labGenerateError: string | null = null;
+
+  getLearnLabSpec(questionId: string): LearnLabSpec | null {
+    return (
+      TRACK_B_LABS[questionId] ??
+      this.plugin.cachedLearnLabs?.[questionId] ??
+      null
+    );
+  }
+
+  getLearnProgress(questionId: string): LearnProgressItem | null {
+    return this.plugin.learnProgressStore?.items?.[questionId] ?? null;
+  }
+
+  async setLearnProgress(
+    questionId: string,
+    status: LearnMasteryStatus,
+    challengeSolved?: boolean
+  ): Promise<void> {
+    if (!this.plugin.learnProgressStore) {
+      this.plugin.learnProgressStore = { version: 1, updatedAt: "", items: {} };
+    }
+    const prev = this.plugin.learnProgressStore.items[questionId];
+    this.plugin.learnProgressStore.items[questionId] = {
+      questionId,
+      status,
+      challengeSolved:
+        challengeSolved !== undefined
+          ? challengeSolved || Boolean(prev?.challengeSolved)
+          : Boolean(prev?.challengeSolved),
+      updatedAt: new Date().toISOString()
+    };
+    await this.plugin.persistLearnProgress();
+    this.notify();
+  }
+
+  async generateAndCacheLearnLab(question: DrillQuestion): Promise<LearnLabSpec | null> {
+    if (this.generatingLabQid) return null;
+    this.generatingLabQid = question.id;
+    this.labGenerateError = null;
+    this.notify();
+    try {
+      const guide = this.getSpokenGuide(question.id);
+      const spec = await generateLearnLabWithActiveEngine(
+        this.plugin.settings,
+        question,
+        guide,
+        this.plugin.getVaultBasePath()
+      );
+      await this.plugin.persistCachedLearnLab(spec);
+      new Notice(`已生成并缓存 ${question.id} 互动实验台`);
+      return spec;
+    } catch (err) {
+      const msg = (err as Error)?.message ?? String(err);
+      this.labGenerateError = msg;
+      new Notice(`生成实验台失败：${msg}`);
+      return null;
+    } finally {
+      this.generatingLabQid = null;
+      this.notify();
+    }
   }
 
   async setColorPalette(palette: UiColorPalette): Promise<void> {

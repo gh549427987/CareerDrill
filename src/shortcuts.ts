@@ -1,4 +1,5 @@
 export type ShortcutTabId =
+  | "learn"
   | "studio"
   | "mock"
   | "history"

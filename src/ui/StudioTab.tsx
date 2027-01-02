@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { Notice } from "obsidian";
 import { copyTextSafely } from "../dailySprint";
+import { formatSectionLabel } from "../parser";
 import { buildAskAiPrompt } from "./aiCoachHelpers";
 import { SmoothCollapse } from "./SmoothCollapse";
 import {
@@ -587,7 +588,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
                 <StopwatchPill ctrl={ctrl} />
               </div>
               <CardTitle className="cd-q-headline">{q.question}</CardTitle>
-              <CardDescription>{q.section}</CardDescription>
+              <CardDescription>{formatSectionLabel(q.section)}</CardDescription>
             </CardHeader>
             <CardContent className="cd-stack-md">
               {showReviewPanels &&

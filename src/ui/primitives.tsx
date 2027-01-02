@@ -281,7 +281,8 @@ export const CustomSelect: React.FC<{
   onChange: (value: string) => void;
   placeholder?: string;
   className?: string;
-}> = ({ value, options, onChange, placeholder = "请选择", className }) => {
+  ariaLabel?: string;
+}> = ({ value, options, onChange, placeholder = "请选择", className, ariaLabel }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -333,6 +334,7 @@ export const CustomSelect: React.FC<{
         className={cn("cd-select-trigger", open && "is-open")}
         aria-expanded={open}
         aria-haspopup="listbox"
+        aria-label={ariaLabel}
         onClick={() => setOpen((o) => !o)}
       >
         <span className="cd-select-label">{active?.label ?? placeholder}</span>

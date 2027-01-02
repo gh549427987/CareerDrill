@@ -11,6 +11,7 @@ import * as path from "path";
 import { normalizePersona } from "./engine";
 import { normalizeLanguageMode } from "./englishL2Coach";
 import { normalizeTargetDuration } from "./oralScaffold";
+import type { LearnLabSpec } from "./learnLabTypes";
 import { parseQuestionBank } from "./parser";
 import {
   createEmptyProjectAmmoBundle,
@@ -23,11 +24,15 @@ import {
 } from "./spokenGuideParser";
 import { DrillController } from "./state";
 import {
+  loadCachedLearnLabs,
   loadFactInbox,
+  loadLearnProgressStore,
   loadMockReports,
   loadProgressStore,
   loadRubricOverrides,
+  saveCachedLearnLab,
   saveFactInbox,
+  saveLearnProgressStore,
   saveMockReports,
   saveProgressStore,
   saveRubricOverrides
@@ -37,6 +42,7 @@ import {
   DEFAULT_SETTINGS,
   type DrillQuestion,
   type FactInboxStore,
+  type LearnProgressStore,
   type MockReportStore,
   normalizeUiColorPalette,
   normalizeUiSurfaceEdition,
@@ -60,6 +66,8 @@ export default class CareerDrillPlugin extends Plugin {
   factInbox: FactInboxStore = { version: 1, updatedAt: "", items: [] };
   rubricOverrides: RubricOverrideStore = { version: 1, updatedAt: "", rules: [] };
   mockReportStore: MockReportStore = { version: 1, updatedAt: "", reports: [] };
+  learnProgressStore: LearnProgressStore = { version: 1, updatedAt: "", items: {} };
+  cachedLearnLabs: Record<string, LearnLabSpec> = {};
   spokenGuideBundle: SpokenGuideBundle = createEmptySpokenGuideBundle();
   projectAmmoBundle: ProjectAmmoBundle = createEmptyProjectAmmoBundle();
   controller: DrillController;
@@ -165,6 +173,8 @@ export default class CareerDrillPlugin extends Plugin {
     this.factInbox = await loadFactInbox(this.app, this.settings);
     this.rubricOverrides = await loadRubricOverrides(this.app, this.settings);
     this.mockReportStore = await loadMockReports(this.app, this.settings);
+    this.learnProgressStore = await loadLearnProgressStore(this.app, this.settings);
+    this.cachedLearnLabs = await loadCachedLearnLabs(this.app, this.settings);
     await this.reloadReadOnlyKnowledge();
   }
 
@@ -224,6 +234,15 @@ export default class CareerDrillPlugin extends Plugin {
 
   async persistMockReports(): Promise<void> {
     await saveMockReports(this.app, this.settings, this.mockReportStore);
+  }
+
+  async persistLearnProgress(): Promise<void> {
+    await saveLearnProgressStore(this.app, this.settings, this.learnProgressStore);
+  }
+
+  async persistCachedLearnLab(spec: LearnLabSpec): Promise<void> {
+    this.cachedLearnLabs[spec.questionId] = spec;
+    await saveCachedLearnLab(this.app, this.settings, spec);
   }
 
   getVaultBasePath(): string {

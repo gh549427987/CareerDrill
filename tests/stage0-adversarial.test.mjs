@@ -402,7 +402,7 @@ describe("Stage 0 Adversarial: mock-obsidian.ts FixtureVault & requestUrl", () =
     const bankPath = "02-Areas/04-工作领域/01-工作参考/职业OS/05-面试题库/00-高频面试刷题总表.md";
     const md = await adapter.read(bankPath);
     const parsed = parserMod.parseQuestionBank(md, bankPath);
-    assert.ok(parsed.length >= 18 && parsed.length <= 24, `Unexpected question count: ${parsed.length}`);
+    assert.ok(parsed.length >= 18 && parsed.length <= 45, `Unexpected question count: ${parsed.length}`);
 
     const ids = new Set(parsed.map((q) => q.id));
     for (const requiredId of [

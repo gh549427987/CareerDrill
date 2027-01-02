@@ -207,7 +207,7 @@ async function main() {
       { label: /刷题工作台/, mustContain: "我的作答" },
       { label: /模拟面试/, mustContain: "Track B" },
       { label: /作答记录/, mustContain: "Q-001" },
-      { label: /题库总览/, mustContain: "TOP 24 高频题库总览" },
+      { label: /题库总览/, mustContain: "TOP 38 高频题库总览" },
       { label: /数据仪表盘/, mustContain: "" },
       { label: /经验与校准/, mustContain: "KrabAgent" }
     ];

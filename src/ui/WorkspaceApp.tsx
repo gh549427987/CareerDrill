@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   BarChart3,
   BookOpen,
+  FlaskConical,
   Globe,
   History,
   Keyboard,
@@ -16,6 +17,7 @@ import {
 import { Notice } from "obsidian";
 import { readChartThemeTokens, type ModuleStatRow } from "../chartOptions";
 import { buildQuestionMocItems } from "../moc";
+import { formatSectionLabel } from "../parser";
 import { ALT_TAB_ORDER, resolveShortcutAction } from "../shortcuts";
 import { formatLocalDate, getMastery } from "../sm2";
 import type { DrillController } from "../state";
@@ -38,6 +40,7 @@ import { CheatSheetModal } from "./CheatSheetModal";
 import { EnglishL2Tab } from "./EnglishL2Tab";
 import { FactInboxTab } from "./FactInboxTab";
 import { HistoryReviewTab } from "./HistoryReviewTab";
+import { LearnLabTab } from "./LearnLabTab";
 import { MockInterviewTab } from "./MockInterviewTab";
 import { QuestionBankTab } from "./QuestionBankTab";
 import { ShortcutCheatDialog } from "./ShortcutCheatDialog";
@@ -48,6 +51,7 @@ import { Button, TabsBar } from "./primitives";
 import { useController, useThemeSnapshot } from "./shared";
 
 const MAIN_TAB_LABELS: Record<WorkspaceTab, string> = {
+  learn: "学习工坊",
   studio: "刷题工作台",
   english: "外企英语",
   mock: "模拟面试",
@@ -644,7 +648,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
   const sectionOptions = useMemo(
     () => [
       { value: "ALL", label: `全部模块（${questions.length}）` },
-      ...sections.map((s) => ({ value: s, label: s }))
+      ...sections.map((s) => ({ value: s, label: formatSectionLabel(s) }))
     ],
     [questions.length, sections]
   );
@@ -688,6 +692,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
           activeId={tab}
           onChange={(id) => setTab(id as WorkspaceTab)}
           items={[
+            { id: "learn", label: "学习工坊", icon: <FlaskConical size={14} /> },
             { id: "studio", label: "刷题工作台", icon: <Target size={14} /> },
             { id: "english", label: "外企英语", icon: <Languages size={14} /> },
             {
@@ -794,6 +799,7 @@ export const WorkspaceApp: React.FC<{ ctrl: DrillController }> = ({ ctrl }) => {
             }`}
           >
             <div key={tab} className="cd-tab-stage">
+            {tab === "learn" && <LearnLabTab ctrl={ctrl} />}
             {tab === "studio" && (
               <StudioTab
                 ctrl={ctrl}
