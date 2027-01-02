@@ -216,6 +216,50 @@ describe("Mode A v2 AI concept diagram generator & store round-trip", () => {
     );
   });
 
+  it("unwraps live AGY CLI response envelope, rejects error status, and safely unwraps in parseGeneratedLearnLabJson", () => {
+    const inner = JSON.stringify({
+      schemaVersion: 2,
+      diagramKind: "compare",
+      title: "进程 vs 线程 vs 协程",
+      analogy: "工厂、车间工位与流水线工人的关系。",
+      steps: [
+        { id: "s1", label: "① 资源隔离", caption: "进程各自独立地址空间" },
+        { id: "s2", label: "② 轻量调度", caption: "协程在用户态切换成本最低" }
+      ],
+      sections: [{ heading: "核心差异", body: "隔离越强成本越高。" }],
+      compareData: {
+        leftTitle: "进程/线程",
+        rightTitle: "协程",
+        rows: [
+          { id: "r1", aspect: "调度", left: "内核态", right: "用户态" },
+          { id: "r2", aspect: "开销", left: "较重", right: "极轻" }
+        ]
+      }
+    });
+    const liveEnvelope = JSON.stringify({
+      conversation_id: "6e01872a-e410-45d5-a6ed-9a4b9bce6814",
+      status: "SUCCESS",
+      response: "```json\n" + inner + "\n```\n",
+      duration_seconds: 9.8,
+      num_turns: 1,
+      usage: { input_tokens: 19967, output_tokens: 73, total_tokens: 20040 }
+    });
+
+    const unwrapped = genMod.unwrapAgyLearnEnvelope(liveEnvelope);
+    assert.ok(unwrapped.includes("进程 vs 线程 vs 协程"));
+
+    const parsedDirect = genMod.parseGeneratedLearnLabJson(liveEnvelope, "Q-009");
+    assert.equal(parsedDirect.schemaVersion, 2);
+    assert.equal(parsedDirect.diagramKind, "compare");
+    assert.equal(parsedDirect.compareData?.rows.length, 2);
+
+    assert.throws(() =>
+      genMod.unwrapAgyLearnEnvelope(
+        JSON.stringify({ status: "ERROR", error: "quota exceeded" })
+      )
+    );
+  });
+
   it("rejects malformed JSON and legacy v1 controls-only JSON", () => {
     assert.throws(() => genMod.parseGeneratedLearnLabJson("not json", "Q-099"));
     assert.throws(() =>

@@ -145,11 +145,61 @@ function sanitizeSections(raw: unknown): LearnExplanationSection[] {
   return out;
 }
 
-export function parseGeneratedLearnLabJson(
+export function unwrapAgyLearnEnvelope(stdout: string): string {
+  let env: Record<string, unknown>;
+  try {
+    env = JSON.parse(String(stdout ?? "").trim()) as Record<string, unknown>;
+  } catch {
+    return stdout;
+  }
+  if (!env || typeof env !== "object" || Array.isArray(env)) {
+    return stdout;
+  }
+  if (env.status && env.status !== "SUCCESS") {
+    throw new Error(
+      `AGY CLI 返回异常状态: ${String(env.status)} ${String(env.error ?? "")}`.trim()
+    );
+  }
+  if (env.structured_output && typeof env.structured_output === "object") {
+    return JSON.stringify(env.structured_output);
+  }
+  if (typeof env.response === "string") {
+    return env.response;
+  }
+  if (typeof env.result === "string") {
+    return env.result;
+  }
+  return stdout;
+}
+
+function inferDiagramKind(obj: Record<string, unknown>): LearnDiagramKind | null {
+  const normalized = String(obj.diagramKind ?? "").trim().toLowerCase() as LearnDiagramKind;
+  if (ALLOWED_GENERIC_KINDS.has(normalized)) {
+    return normalized;
+  }
+  if (obj.compareData && typeof obj.compareData === "object") return "compare";
+  if (Array.isArray(obj.pipelineNodes) && obj.pipelineNodes.length >= 2) return "pipeline";
+  if (Array.isArray(obj.layerItems) && obj.layerItems.length >= 2) return "layers";
+  if (Array.isArray(obj.timelineLanes) && obj.timelineLanes.length >= 2) return "timeline";
+  return null;
+}
+
+function parseGeneratedLearnLabJsonInternal(
   rawText: string,
-  questionId: string
+  questionId: string,
+  depth: number
 ): LearnLabSpec {
   const obj = extractJsonObject(rawText);
+
+  // Safety unwrap if caller passed a raw AGY CLI envelope directly
+  if (
+    depth === 0 &&
+    typeof obj.response === "string" &&
+    !obj.diagramKind &&
+    !obj.controls
+  ) {
+    return parseGeneratedLearnLabJsonInternal(obj.response, questionId, 1);
+  }
 
   // Reject legacy v1 interactive-lab JSON (controls-only) cleanly
   if (
@@ -169,8 +219,8 @@ export function parseGeneratedLearnLabJson(
     throw new Error("原理图解配置版本不兼容（需要 schemaVersion: 2）。");
   }
 
-  const rawKind = String(obj.diagramKind ?? "") as LearnDiagramKind;
-  if (!ALLOWED_GENERIC_KINDS.has(rawKind)) {
+  const rawKind = inferDiagramKind(obj);
+  if (!rawKind || !ALLOWED_GENERIC_KINDS.has(rawKind)) {
     throw new Error("diagramKind 必须为 pipeline / compare / layers / timeline。");
   }
 
@@ -309,6 +359,13 @@ export function parseGeneratedLearnLabJson(
   return base;
 }
 
+export function parseGeneratedLearnLabJson(
+  rawText: string,
+  questionId: string
+): LearnLabSpec {
+  return parseGeneratedLearnLabJsonInternal(rawText, questionId, 0);
+}
+
 export function buildLearnLabPrompt(
   question: DrillQuestion,
   guide?: SpokenGuideEntry | null
@@ -412,14 +469,9 @@ export async function generateLearnLabWithActiveEngine(
           return;
         }
         try {
-          const env = JSON.parse(stdout) as { result?: string; structured_output?: unknown };
-          if (env.structured_output) {
-            resolve(JSON.stringify(env.structured_output));
-            return;
-          }
-          resolve(typeof env.result === "string" ? env.result : stdout);
-        } catch {
-          resolve(stdout);
+          resolve(unwrapAgyLearnEnvelope(stdout));
+        } catch (err) {
+          reject(err);
         }
       });
     });
